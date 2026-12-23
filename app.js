@@ -1,313 +1,475 @@
-// Luxora client. All draws, points and accounts are decided by the server.
+// Luxora client. Draws, points, accounts and settings are all decided by the server.
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let ME = null, SHOP = {boxes: [], pk: null}, CAT = '高爆赏', AUTO = null, BUSY = false;
-const CATS = ['高爆赏', '卡牌', '零食', '潮玩'];
+const esc = s => String(s ?? '').replace(/[&<>"'`]/g, c => '&#' + c.charCodeAt(0) + ';');
+const num = v => Math.max(0, Number(String(v ?? '').replace(/[,，。]/g, '.')) || 0);
+const fmt = n => String(Math.round((Number(n) || 0) * 1000) / 1000);
+const CATS = ['高爆赏', '卡牌', '零食', '潮玩'], catName = c => c === '卡牌' ? 'PK' : c;
+const RANK = { SP: 3, A: 2, B: 1, C: 0 };
+let ME = null, SHOP = { boxes: [], pk: null }, CAT = '高爆赏', auto = 0, busy = false, editing = false, openId = '';
 
 async function api(name, body) {
-  const r = await fetch('/api/' + name, {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify(body || {}), credentials: 'same-origin'
-  });
-  let j = {};
+  let r, j = {};
+  try { r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); }
+  catch (e) { throw new Error('连不上服务器，请检查网络再试'); }
   try { j = await r.json(); } catch (e) {}
-  if (!r.ok) throw Object.assign(new Error(j.error || '出错了，请再试'), {code: r.status});
+  if (!r.ok) throw Object.assign(new Error(j.error || '出错了，请再试一次'), { code: r.status });
   return j;
 }
-function say(msg) { $('sayText').textContent = msg; $('say').classList.add('show'); }
-$('sayOk').onclick = () => $('say').classList.remove('show');
+function say(msg) {
+  const old = $('sayBox'); if (old) old.remove();
+  const o = document.createElement('div'); o.id = 'sayBox';
+  o.innerHTML = '<div role="alertdialog"><p></p><button class="btn">知道了</button></div>';
+  o.querySelector('p').textContent = msg; o.querySelector('button').onclick = () => o.remove();
+  document.body.appendChild(o);
+}
+function fail(e) { if (e.code === 401 && ME) { ME = null; paint(); askLogin(e.message); } else say(e.message); }
+const boxOf = id => SHOP.boxes.find(b => b.id === id);
+const pic = (x, h) => x.img ? `<img src="/img/${esc(x.img)}" alt="" style="width:100%;height:${h}px;object-fit:contain">` : `<span class="te">${esc(x.e || '🎁')}</span>`;
+const show = (html, full) => { $('modal').innerHTML = html; $('ov').classList.toggle('full', !!full); $('ov').classList.add('show'); $('modal').scrollTop = 0; };
+const hide = () => { editing = false; openId = ''; auto = 0; $('ov').classList.remove('show'); };
+$('ov').onclick = e => { if (e.target.id === 'ov' && !editing) hide(); };
+
 function apply(j) {
-  if (j.me) { ME = j.me; $('pts').textContent = ME.pts; }
-  if (j.shop) SHOP = j.shop;
-  $('adminBtn').hidden = !(ME && (ME.role === 'main' || ME.role === 'master'));
+  if (j.shop && JSON.stringify(j.shop) !== JSON.stringify(SHOP)) { SHOP = j.shop; renderGrid(); }
+  if ('me' in j) {
+    ME = j.me;
+    if (ME) {
+      const key = 'luxora-given-' + ME.id; let old = null;
+      try { old = localStorage.getItem(key); localStorage.setItem(key, ME.given); } catch (e) {}
+      const d = old === null ? 0 : Math.round((ME.given - Number(old)) * 100) / 100;
+      if (d) say(d > 0 ? `收到 ${d} 积分，现在有 ${fmt(ME.pts)} 积分。` : `管理员扣了 ${-d} 积分，现在有 ${fmt(ME.pts)} 积分。`);
+    }
+  }
+  paint();
+}
+function paint() {
+  $('pts').textContent = ME ? fmt(ME.pts) : '0';
+  $('adminBtn').hidden = !(ME && ME.role !== 'user');
+  $('adminBtn').textContent = ME && ME.role === 'master' ? 'Master' : '后台';
   $('daily').disabled = !!(ME && ME.daily);
   $('daily').textContent = ME && ME.daily ? '今天已领取' : '每日免费领 20 积分';
 }
-const boxOf = id => SHOP.boxes.find(b => b.id === id);
-const fmt = n => (Math.round(n * 100) / 100).toString();
 
 // ---------- login
 function askLogin(msg) {
-  $('modal').innerHTML = `<h2>登录</h2><div class="d">${esc(msg || '请输入你的用户名和密码。没有户口请找管理员开。')}</div>
-    <label class="f">用户名<input id="lid" autocomplete="username"></label>
+  editing = true;
+  show(`<h2>登录</h2><div class="d">${esc(msg || '请输入用户名和密码。没有户口，请找管理员开。')}</div>
+    <form id="lf"><label class="f">用户名<input id="lid" autocomplete="username" autocapitalize="off" autocorrect="off"></label>
     <label class="f">密码<input id="lpw" type="password" autocomplete="current-password"></label>
-    <div class="res" id="lerr"></div>
-    <div class="row"><button class="btn" id="lgo">登录</button></div>`;
-  $('ov').classList.add('show');
-  const go = async () => {
-    try {
-      const j = await api('login', {id: $('lid').value.trim(), pw: $('lpw').value});
-      apply(j); $('ov').classList.remove('show'); render();
-    } catch (e) { $('lerr').textContent = e.message; }
+    <div class="res" id="lerr"></div><div class="row"><button class="btn alt" type="button" id="lx">先看看</button><button class="btn" id="lgo">登录</button></div></form>`);
+  $('lx').onclick = hide;
+  $('lf').onsubmit = async e => {
+    e.preventDefault(); $('lgo').disabled = true;
+    try { const j = await api('login', { id: $('lid').value, pw: $('lpw').value }); hide(); apply(j); }
+    catch (x) { $('lerr').textContent = x.message; $('lgo').disabled = false; }
   };
-  $('lgo').onclick = go;
-  $('lpw').onkeydown = e => { if (e.key === 'Enter') go(); };
 }
 
 // ---------- shop
 function renderTabs() {
-  $('tabs').innerHTML = CATS.map(c => `<button class="tab ${c === CAT ? 'on' : ''}" data-c="${c}">${c === '卡牌' ? 'PK' : c}</button>`).join('');
-  document.querySelectorAll('.tab').forEach(b => b.onclick = () => { CAT = b.dataset.c; render(); });
+  $('tabs').innerHTML = CATS.map(c => `<button class="tab ${c === CAT ? 'on' : ''}" data-c="${c}">${catName(c)}</button>`).join('');
+  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { CAT = b.dataset.c; renderTabs(); renderGrid(); });
 }
-function render() {
-  renderTabs();
-  const list = SHOP.boxes.filter(b => CAT === '高爆赏' || b.cat === CAT);
-  $('grid').innerHTML = list.map(b => `
-    <div class="card" data-id="${esc(b.id)}">
-      <div class="art" style="background:${esc(b.bg || '#ffd23f')}">${b.img ? `<img src="/img/${esc(b.img)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc(b.e || '🎁')}</div>
-      <div class="body"><div class="name">${esc(b.name)}</div><div class="desc">${esc(b.desc)}</div>
-      <div class="price">${fmt(b.cost)} <small>积分 / 抽</small></div></div>
-    </div>`).join('') || '<div class="res">这里还没有盲盒</div>';
-  document.querySelectorAll('.card').forEach(c => c.onclick = () => openBox(c.dataset.id));
-  if (CAT === '卡牌' && SHOP.pk) {
-    $('grid').insertAdjacentHTML('beforebegin', '');
-    $('grid').insertAdjacentHTML('beforeend', `<div class="card" id="pkCard" style="grid-column:1/-1;flex-direction:row;align-items:center;gap:12px;padding:12px;cursor:pointer">
-      <div style="font-size:44px">🎲</div><div style="flex:1"><div class="name">1 号 还是 2 号</div>
-      <div class="desc">每次 ${fmt(SHOP.pk.cost)} 积分，猜对拿 ${fmt(SHOP.pk.reward)} 积分</div></div></div>`);
-    $('pkCard').onclick = openPk;
-  }
+function renderGrid() {
+  const list = SHOP.boxes.filter(b => CAT === '高爆赏' || b.cat === CAT), k = SHOP.pk;
+  const pk = CAT === '卡牌' && k ? `<div class="pks">${k.rows.map((r, i) => `<div class="card pk" data-pk="${i}"><div class="pki" style="background:${esc(r.bg || '#ffd23f')}">${r.img ? `<img src="/img/${esc(r.img)}" alt="">` : esc(r.e)}</div><div style="flex:1;min-width:0"><div class="name">${esc(r.n)}</div><div class="desc">每次 ${fmt(k.cost)} 积分，猜对拿 ${fmt(k.reward)}</div></div></div>`).join('')}</div>` : '';
+  $('grid').innerHTML = pk + list.map(b => `<div class="card" data-id="${esc(b.id)}"><div class="art" style="background:${esc(b.bg)}">${b.img ? `<img src="/img/${esc(b.img)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc(b.e)}</div>
+    <div class="body"><div class="name">${esc(b.name)}</div><div class="desc">${esc(b.desc)}</div><div class="price">${fmt(b.cost)} <small>积分 / 抽</small></div></div></div>`).join('');
+  $('grid').querySelectorAll('[data-id]').forEach(c => c.onclick = () => openBox(c.dataset.id));
+  $('grid').querySelectorAll('[data-pk]').forEach(c => c.onclick = () => openGuess(+c.dataset.pk));
 }
-
+const statOf = b => (ME && ME.stats[b.id]) || { sp: 0, a: 0, total: 0 };
+function pityText(b) {
+  const c = statOf(b);
+  return [['SP', b.pitySp, c.sp], ['A', b.pityA, c.a]].filter(t => t[1] && b.pool.some(x => x.t === t[0] && !x.per))
+    .map(t => `再抽 ${Math.max(1, t[1] - t[2])} 次内必中 ${t[0]}`).join(' · ');
+}
 function openBox(id) {
   const b = boxOf(id); if (!b) return;
+  openId = id; editing = false;
   const total = b.pool.reduce((s, x) => s + (x.per ? 0 : x.w), 0) || 1;
-  const sorted = [...b.pool].sort((x, y) => (y.t === 'SP') - (x.t === 'SP') || (y.t === 'A') - (x.t === 'A'));
-  const st = (ME && ME.stats && ME.stats[b.id]) || {sp: 0, a: 0, total: 0};
-  const pity = [];
-  if (b.pitySp) pity.push(`距离必中 SP：还差 ${Math.max(0, b.pitySp - st.sp)} 抽`);
-  if (b.pityA) pity.push(`距离必中 A：还差 ${Math.max(0, b.pityA - st.a)} 抽`);
-  $('modal').innerHTML = `<h2>${esc(b.name)}</h2><div class="d">${esc(b.desc)} · 每抽 ${fmt(b.cost)} 积分</div>
-    <div class="d" style="font-weight:700">${esc(pity.join(' · '))}</div>
-    <div class="tiles">${sorted.map(x => `<div class="tile"><div class="tp">${esc(x.t)}</div><span class="te">${x.img ? `<img src="/img/${esc(x.img)}" alt="" style="width:100%;height:80px;object-fit:contain">` : esc(x.e)}</span><div>${esc(x.n)}</div><div class="sub">${x.per ? '保底奖' : (Math.round(x.w / total * 10000) / 100) + '%'} · 回收 ${fmt(x.sell)} 积分</div></div>`).join('')}</div>
-    <div class="res" id="res"></div>
-    <div class="row">
-      <button class="btn alt" id="close">关闭</button>
-      <button class="btn" id="d1">抽一次（${fmt(b.cost)}）</button>
-      <button class="btn alt" id="a1">自动</button>
-      <button class="btn" id="d10">10连抽（${fmt(b.cost * 10)}）</button>
-      <button class="btn alt" id="a10">自动</button>
-    </div>`;
-  $('ov').classList.add('show');
-  $('close').onclick = () => { stopAuto(); $('ov').classList.remove('show'); };
-  $('d1').onclick = () => doDraw(b.id, 1);
-  $('d10').onclick = () => doDraw(b.id, 10);
-  $('a1').onclick = () => toggleAuto(b.id, 1);
-  $('a10').onclick = () => toggleAuto(b.id, 10);
+  show(`<h2>${esc(b.name)}</h2><div class="d">${esc(b.desc)} · 每抽 ${fmt(b.cost)} 积分</div>
+    <div class="d" id="pity" style="font-weight:700"></div>
+    <div style="margin:10px 0"><button class="btn alt" id="dataBtn">查看抽奖数据</button></div>
+    <div class="tiers">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile"><div class="tp">${x.t}</div>${pic(x, 90)}<div>${esc(x.n)}</div><div style="font-weight:700;margin-top:4px">${fmt(x.bonus || x.sell)} 积分</div><div class="sub">${x.per ? `每 ${x.per} 抽出 ${x.times} 次` : fmt(x.w / total * 100) + '%'}</div></div>`).join('')}</div>
+    <div class="row pdB"><button class="btn alt" id="close">关闭</button>
+      <button class="btn" id="draw">抽一次（${fmt(b.cost)} 积分）</button><button class="btn alt" data-auto="1">自动</button>
+      <button class="btn" id="draw10">10连抽（${fmt(b.cost * 10)} 积分）</button><button class="btn alt" data-auto="10">自动</button></div>
+    <div id="hist" hidden></div>`, true);
+  $('pity').textContent = pityText(b);
+  $('close').onclick = hide;
+  $('draw').onclick = () => doDraw(id, 1); $('draw10').onclick = () => doDraw(id, 10);
+  $('dataBtn').onclick = () => openHist(b);
+  syncAuto();
+}
+function openHist(b) {
+  const c = statOf(b), h = $('hist');
+  const stat = (l, v, s, bg) => `<div class="st" style="background:${bg}"><b>${l}</b><strong>${v}</strong><span>${s}</span></div>`;
+  const bar = (l, v, max) => `<div class="hb"><b>${l}</b><div><i style="width:${Math.min(100, v / (max || 100) * 100)}%"></i></div><span>${v} 抽</span></div>`;
+  h.innerHTML = `<div class="li"><b style="font-size:18px">抽奖数据</b><button class="btn alt" id="histX">收起</button></div>
+    <div class="sts">${stat('总抽数', c.total, '次', '#fff')}${stat('SP', c.sp, '未中抽数（中了归 0）', '#f5873a')}${stat('A', c.a, '未中抽数（中了归 0）', '#ffd23f')}</div>${bar('SP', c.sp, b.pitySp)}${bar('A', c.a, b.pityA)}`;
+  h.hidden = false; $('histX').onclick = () => { h.hidden = true; };
 }
 
-// ---------- draw
-async function doDraw(boxId, n) {
-  if (BUSY) return;
-  if (!ME) return askLogin();
-  BUSY = true;
+// ---------- draw and auto
+function syncAuto() { document.querySelectorAll('[data-auto]').forEach(b => { const on = +b.dataset.auto === auto; b.textContent = on ? '停' : '自动'; b.classList.toggle('alt', !on); }); }
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-auto]'); if (!t) return;
+  const n = +t.dataset.auto; auto = auto === n ? 0 : n; syncAuto();
+  if (auto && !busy) doDraw(openId, n);
+});
+async function doDraw(id, n) {
+  if (busy) return;
+  const stopAuto = () => { auto = 0; syncAuto(); };
+  if (!ME) { stopAuto(); askLogin(); return; }
+  busy = true; let last = null, note = '';
   try {
-    const j = await api('draw', {box: boxId, n});
-    apply(j);
-    await playSlot(boxOf(boxId), j.items, n);
-    return true;
-  } catch (e) {
-    stopAuto();
-    if (e.code === 401) return askLogin(e.message);
-    say(e.message);
-    return false;
-  } finally { BUSY = false; }
+    for (;;) {
+      const b = boxOf(id); if (!b) throw new Error('这个盲盒已经下架了');
+      const cost = Math.round(b.cost * n * 100) / 100;
+      if (ME.pts < cost) {
+        if (last) { note = '积分不够，自动停了'; break; }
+        throw new Error(`积分不够：你有 ${fmt(ME.pts)} 积分，这次要 ${fmt(cost)} 积分。可以去仓库卖东西，或领每日积分。`);
+      }
+      const j = await api('draw', { box: id, n });
+      last = j.items; apply(j);
+      await playSlot(b, last);
+      if (auto !== n) break;
+    }
+  } catch (e) { fail(e); }
+  stopAuto(); busy = false;
+  const s = $('slot'); if (s) s.remove(); __snd.stop();
+  if (openId === id && $('pity') && boxOf(id)) $('pity').textContent = pityText(boxOf(id));
+  if (last) popWin(last, note);
 }
-
-function playSlot(box, items, n) {
+function popWin(list, note) {
+  const many = list.length > 1;
+  $('winBox').innerHTML = `<h2 style="margin:0 0 10px">${many ? '10连抽结果' : '恭喜抽到'}</h2><div class="tiers" style="grid-template-columns:${many ? 'repeat(3,1fr)' : '1fr'}">${[...list].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile">${pic(x, many ? 70 : 140)}<div>${esc(x.n)}</div></div>`).join('')}</div>
+    <div class="d">已放进仓库</div>${note ? `<b>${note}</b>` : ''}<div class="row" style="justify-content:center"><button class="btn">好</button></div>`;
+  $('win').classList.add('show'); $('win').onclick = () => $('win').classList.remove('show');
+}
+function playSlot(box, list) {
   return new Promise(resolve => {
-    const hit = items.map(i => box.pool[i]);
-    const big = hit.some(x => x.t === 'SP');
-    const reels = $('reels');
-    reels.innerHTML = '';
-    const strips = hit.map((x, k) => {
-      const wrap = document.createElement('div');
-      wrap.className = 'reel' + (n === 1 ? ' one' : '');
-      const s = document.createElement('div'); s.className = 's';
-      // a row of random pool items, the winner is the last one
-      const cells = [];
-      for (let i = 0; i < 18; i++) cells.push(box.pool[Math.floor(Math.random() * box.pool.length)]);
-      cells.push(x);
-      s.innerHTML = cells.map(c => `<div class="c">${c.img ? `<img src="/img/${esc(c.img)}" alt="" style="width:90%;height:90%;object-fit:contain">` : esc(c.e)}</div>`).join('');
-      wrap.appendChild(s); reels.appendChild(wrap);
-      return {s, wrap, x};
+    const many = list.length > 1, pool = box.pool, rnd = () => pool[Math.floor(Math.random() * pool.length)];
+    const H = Math.max(34, Math.floor(many ? Math.min(66, (innerHeight - 290) / 6) : Math.min(130, (innerHeight - 290) / 3)));
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const cell = x => `<div class="slC">${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : esc(x.e || '🎁')}</div>`;
+    const old = $('slot'); if (old) old.remove();
+    __snd.start();
+    const ov = document.createElement('div'); ov.id = 'slot'; ov.style.setProperty('--h', H + 'px');
+    ov.innerHTML = `<div class="slM"><div class="slU"></div><div class="slT"><b>LUXORA</b><span><em>♥</em> ♠ 幸运转轮 ♣ <em>♦</em></span></div><div class="slG" style="grid-template-columns:repeat(${many ? 5 : 1},1fr)"></div><div class="slN">转动中…</div></div>
+      <div class="slB"><button class="btn alt" id="slSkip">跳过</button><button class="btn alt" id="slMute">${__snd.muted() ? '开声音' : '关声音'}</button><button class="btn" data-auto="${list.length}"></button></div>`;
+    document.body.appendChild(ov); syncAuto();
+    const g = ov.querySelector('.slG'), U = ov.querySelector('.slU'), timers = [];
+    const reels = list.map((it, i) => {
+      const w = document.createElement('div'); w.className = 'slW'; if (!many) w.style.width = Math.round(H * 1.7) + 'px';
+      const dur = calm ? 1 : many ? 1300 + i * 380 : 2800, cells = Math.max(6, Math.round(dur / 1000 * 17));
+      const s = document.createElement('div'); s.className = 'slS';
+      s.innerHTML = Array.from({ length: cells }, (_, k) => cell(k === 2 ? it : rnd())).join(''); // the prize sits on the middle line
+      w.appendChild(s); g.appendChild(w);
+      const y = v => 'translateY(' + v + 'px)'; s.style.transform = y(-H);
+      const an = s.animate([{ transform: y(-(cells - 3) * H), easing: 'linear' }, { transform: y(-H * .72), offset: 1 - Math.min(.9, 260 / dur), easing: 'ease-out' }, { transform: y(-H) }], { duration: dur });
+      const r = { done: false, stop() { if (r.done) return; r.done = true; an.cancel(); w.classList.add('on'); if (it.t === 'SP') w.classList.add('sp'); __snd.ding(it.t === 'SP', i); if (reels.every(q => q.done)) finish(); } };
+      timers.push(setTimeout(r.stop, dur));
+      return r;
     });
-    $('slN').textContent = '';
-    $('slot').classList.add('show');
-    $('slAuto').textContent = AUTO ? '停' : '自动';
-    let done = false;
-    const finish = () => {
-      if (done) return; done = true;
-      strips.forEach(q => { q.s.style.transition = 'none'; q.s.style.transform = `translateY(-${18 * 88}px)`; });
-      const lines = hit.filter(x => x.t !== 'C').map(x => x.n);
-      $('slN').textContent = big ? '中大奖！' + (lines[0] || '') : hit.map(x => x.n).join('、');
-      if (big) strips.forEach(q => q.x.t === 'SP' && q.wrap.classList.add('sp'));
-      clearTimeout(timer);
-      setTimeout(() => { $('slot').classList.remove('show'); showWin(hit); resolve(); }, big ? 1400 : 700);
-    };
-    strips.forEach((q, k) => {
-      setTimeout(() => {
-        q.s.style.transform = `translateY(-${18 * 88}px)`;
-      }, 60 + k * 120);
-    });
-    const timer = setTimeout(finish, 1400 + n * 200);
-    $('slSkip').onclick = finish;
+    const bw = U.clientWidth, bh = U.clientHeight, nx = Math.round((bw - 36) / 26), ny = Math.round((bh - 36) / 26);
+    const bulb = (x, y) => { const d = document.createElement('i'); d.style.cssText = `left:${x}px;top:${y}px;animation-delay:${-(U.children.length % 3) * .3}s`; U.appendChild(d); };
+    for (let k = 0; k <= nx; k++) bulb(18 + (bw - 36) * k / nx, 0);
+    for (let k = 0; k <= ny; k++) bulb(bw, 18 + (bh - 36) * k / ny);
+    for (let k = nx; k >= 0; k--) bulb(18 + (bw - 36) * k / nx, bh);
+    for (let k = ny; k >= 0; k--) bulb(0, 18 + (bh - 36) * k / ny);
+    function finish() {
+      __snd.end(); ov.querySelector('.slN').textContent = many ? '10 连抽完成' : '抽到：' + list[0].n;
+      setTimeout(() => { const hit = list.find(x => x.t === 'SP'); if (hit) window.celebrate(hit); setTimeout(resolve, hit ? 3900 : 0); }, 1100);
+    }
+    $('slSkip').onclick = () => { timers.forEach(clearTimeout); reels.forEach(r => r.stop()); };
+    $('slMute').onclick = () => { $('slMute').textContent = __snd.toggle() ? '开声音' : '关声音'; };
   });
 }
-$('slAuto').onclick = () => { if (AUTO) stopAuto(); else { /* only stops; start from a draw button */ } };
+window.celebrate = function (item) {
+  const f = document.createElement('div'); f.className = 'cel';
+  f.innerHTML = `<div id="spBig">SP</div><div id="spMsg">恭喜抽到 ${esc(item.n)}！</div><div id="spReveal">${item.img ? `<img src="/img/${esc(item.img)}" alt="">` : esc(item.e)}</div>`;
+  document.body.appendChild(f);
+  const big = f.querySelector('#spBig');
+  big.animate([{ transform: 'scale(.3)' }, { transform: 'scale(1.6)', offset: .85 }, { transform: 'scale(5)', opacity: 0 }], { duration: 1600, fill: 'forwards' });
+  f.querySelector('#spMsg').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 1400, fill: 'both' });
+  f.querySelector('#spReveal').animate([{ transform: 'scale(0)' }, { transform: 'scale(1)' }], { duration: 500, delay: 1700, easing: 'cubic-bezier(.2,1.6,.4,1)', fill: 'both' });
+  setTimeout(() => f.remove(), 3850);
+};
 
-function showWin(hit) {
-  if (AUTO) return; // auto mode never pops up a window
-  const list = hit.map(x => `${x.t === 'SP' ? '🌟 ' : ''}${esc(x.n)}`).join('<br>');
-  $('modal').innerHTML = `<h2>抽到了</h2><div class="res" style="font-size:16px;line-height:1.7">${list}</div>
-    <div class="row"><button class="btn alt" id="wclose">继续</button></div>`;
-  $('ov').classList.add('show');
-  $('wclose').onclick = () => { if (!AUTO) $('ov').classList.remove('show'); };
-  if (!AUTO) return;
-}
-
-// ---------- auto
-function toggleAuto(boxId, n) {
-  if (AUTO) { stopAuto(); return; }
-  AUTO = {boxId, n};
-  $('slAuto').textContent = '停';
-  step();
-}
-function stopAuto() { AUTO = null; }
-async function step() {
-  if (!AUTO) return;
-  const {boxId, n} = AUTO;
-  const b = boxOf(boxId);
-  if (!b || !ME || ME.pts < b.cost * n) { stopAuto(); say('积分不够，自动停了'); return; }
-  const ok = await doDraw(boxId, n);
-  if (ok && AUTO) setTimeout(step, 300); else stopAuto();
-}
-
-// ---------- bag
+// ---------- bag, daily, account, install
 function openBag() {
   if (!ME) return askLogin();
-  const bag = ME.bag || [];
-  const sum = bag.reduce((s, b) => s + (Number(b.v) || 0), 0);
-  $('modal').innerHTML = `<h2>仓库</h2><div class="d">卖掉的东西会变成积分。卖掉后就不在仓库了。</div>
-    ${bag.length ? bag.map(b => `<div class="li"><span>${esc(b.e)} ${esc(b.n)}</span><button class="btn alt" data-sell="${esc(b.id)}">卖 +${fmt(b.v)}</button></div>`).join('') : '<div class="res">仓库还是空的</div>'}
-    <div class="row">${bag.length ? `<button class="btn" id="sellAll">全部卖掉 +${fmt(sum)}</button>` : ''}<button class="btn alt" id="bclose">关闭</button></div>`;
-  $('ov').classList.add('show');
-  $('bclose').onclick = () => $('ov').classList.remove('show');
-  document.querySelectorAll('[data-sell]').forEach(el => el.onclick = async () => {
-    try { apply(await api('sell', {item: el.dataset.sell})); openBag(); } catch (e) { say(e.message); }
-  });
-  if ($('sellAll')) $('sellAll').onclick = async () => {
-    if (!$('sellAll').dataset.arm) { $('sellAll').dataset.arm = 1; $('sellAll').textContent = '再按一次确认'; return; }
-    try { apply(await api('sell', {all: true})); openBag(); } catch (e) { say(e.message); }
-  };
+  const bag = ME.bag, sum = bag.reduce((s, b) => s + b.v, 0);
+  show(`<h2>仓库</h2><div class="d">卖掉的东西会变成积分，卖掉就没有了，要再抽到才有。</div>
+    ${bag.map(b => `<div class="li"><span class="bi">${b.img ? `<img src="/img/${esc(b.img)}" alt="">` : esc(b.e)} ${esc(b.n)}</span><button class="btn alt" data-sell="${b.id}">卖 +${fmt(b.v)}</button></div>`).join('') || '<div class="res">仓库还是空的</div>'}
+    <div class="row">${bag.length ? `<button class="btn" id="sellAll">全部卖掉 +${fmt(sum)}</button>` : ''}<button class="btn alt" id="bclose">关闭</button></div>`, true);
+  const sell = async (btn, body) => { btn.disabled = true; try { apply(await api('sell', body)); openBag(); } catch (e) { btn.disabled = false; fail(e); } };
+  $('bclose').onclick = hide;
+  document.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => sell(b, { item: b.dataset.sell }));
+  if ($('sellAll')) twice($('sellAll'), '再按一次确认全部卖掉', b => sell(b, { all: true }));
 }
+function twice(btn, text, fn) { const t = btn.textContent; let on = false; btn.onclick = () => { if (on) return fn(btn); on = true; btn.textContent = text; setTimeout(() => { on = false; btn.textContent = t; }, 3000); }; }
 $('bagBtn').onclick = openBag;
-
-// ---------- daily and PK
-$('daily').onclick = async () => {
-  if (!ME) return askLogin();
-  try { apply(await api('daily')); render(); say('领到 20 积分'); } catch (e) { say(e.message); }
-};
-function openPk() {
-  if (!ME) return askLogin();
-  const k = SHOP.pk;
-  $('modal').innerHTML = `<h2>1 号还是 2 号</h2><div class="d">每次 ${fmt(k.cost)} 积分，猜对拿 ${fmt(k.reward)} 积分。纯运气。</div>
-    <div class="res" id="res">选一个</div>
-    <div class="row" style="justify-content:center"><button class="btn" id="p1">${esc(k.n1)}</button><button class="btn" id="p2">${esc(k.n2)}</button></div>
-    <div class="row"><button class="btn alt" id="pclose">关闭</button></div>`;
-  $('ov').classList.add('show');
-  $('pclose').onclick = () => $('ov').classList.remove('show');
-  const play = async pick => {
-    try {
-      const j = await api('pk', {pick});
-      apply(j);
-      $('res').textContent = (j.win ? '猜对了！' : '没猜中。') + `开出 ${j.ans} 号`;
-    } catch (e) { $('res').textContent = e.message; }
-  };
-  $('p1').onclick = () => play(1); $('p2').onclick = () => play(2);
-}
-
-// ---------- account
+$('daily').onclick = async () => { if (!ME) return askLogin(); try { apply(await api('daily')); say('领到 20 积分。'); } catch (e) { fail(e); } };
 $('accBtn').onclick = () => {
   if (!ME) return askLogin();
-  $('modal').innerHTML = `<h2>${esc(ME.name)}</h2><div class="d">ID：${esc(ME.id)} · 身份：${{main: '主管理员', master: '管理员', user: '玩家'}[ME.role]}</div>
-    <div class="li"><span>积分</span><b>${fmt(ME.pts)}</b></div>
-    <div class="li"><span>仓库</span><b>${(ME.bag || []).length} 件</b></div>
-    <div class="row"><button class="btn alt" id="chpw">改密码</button><button class="btn alt" id="logout">登出</button><button class="btn alt" id="aclose">关闭</button></div>`;
-  $('ov').classList.add('show');
-  $('aclose').onclick = () => $('ov').classList.remove('show');
-  $('logout').onclick = async () => { await api('logout'); location.reload(); };
-  $('chpw').onclick = () => {
-    $('modal').innerHTML = `<h2>改密码</h2><label class="f">旧密码<input id="op" type="password"></label><label class="f">新密码（至少 6 个字）<input id="np" type="password"></label><div class="row"><button class="btn alt" id="aclose2">取消</button><button class="btn" id="cpw">保存</button></div>`;
-    $('aclose2').onclick = () => $('ov').classList.remove('show');
-    $('cpw').onclick = async () => {
-      try { await api('password', {old: $('op').value, pw: $('np').value}); say('密码已改'); $('ov').classList.remove('show'); }
-      catch (e) { say(e.message); }
-    };
+  show(`<div style="text-align:center"><div class="ava">🙂</div><h2>${esc(ME.name)}</h2><div class="d">用户名：${esc(ME.id)} · ${{ main: 'Main', master: 'Master', user: '玩家' }[ME.role]}<br>只用虚拟积分，不能提现</div></div>
+    <div class="ac" style="background:var(--yellow)"><div>我的积分<strong>${fmt(ME.pts)}</strong></div></div>
+    <div class="ac"><div>我的仓库<strong>${ME.bag.length} 件</strong></div><button class="btn alt" id="accBag">打开仓库</button></div>
+    <div class="row">${ME.role === 'main' ? '' : '<button class="btn alt" id="chpw">改密码</button>'}<button class="btn alt" id="logout">登出</button><button class="btn alt" id="aX">关闭</button></div>`);
+  $('aX').onclick = hide; $('accBag').onclick = openBag;
+  $('logout').onclick = async () => { try { await api('logout'); location.reload(); } catch (e) { fail(e); } };
+  if ($('chpw')) $('chpw').onclick = () => {
+    show(`<h2>改密码</h2><label class="f">旧密码<input id="op" type="password"></label><label class="f">新密码（最少 6 个字）<input id="np" type="password"></label><div class="row"><button class="btn alt" id="cX">取消</button><button class="btn" id="cOk">保存</button></div>`);
+    $('cX').onclick = hide; $('cOk').onclick = async () => { try { await api('password', { old: $('op').value, pw: $('np').value }); hide(); say('密码改好了。'); } catch (e) { fail(e); } };
   };
 };
+let prompt_ = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt_ = e; });
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('installBtn').hidden = true;
+$('installBtn').onclick = () => {
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  show(`<h2>装到手机主页</h2><div class="d" style="font-size:15px;line-height:1.9">${ios ? '1. 用 Safari 打开这个页面<br>2. 点底部的“分享”按钮<br>3. 选“添加到主屏幕”' : '1. 用 Chrome 打开这个页面<br>2. 点右上角菜单<br>3. 选“安装应用”或“添加到主屏幕”'}</div><div class="row"><button class="btn alt" id="iX">关闭</button>${prompt_ ? '<button class="btn" id="iGo">直接安装</button>' : ''}</div>`);
+  $('iX').onclick = hide; if ($('iGo')) $('iGo').onclick = () => { prompt_.prompt(); prompt_ = null; hide(); };
+};
 
-// ---------- admin (main and master)
-$('adminBtn').onclick = openAdmin;
-async function openAdmin() {
-  let list = [];
-  try { list = (await api('users')).users; } catch (e) { say(e.message); return; }
-  const isMain = ME.role === 'main';
-  $('modal').innerHTML = `<h2>后台 · ${isMain ? 'Main' : 'Master'}</h2>
-    <div class="d">${isMain ? '你可以开 Master 和玩家户口，也能调积分。' : '你可以开玩家户口，并给玩家加减积分。'}</div>
-    <div class="user"><b>开新户口</b>
-      <label class="f">用户名（3-20 个英文字母或数字）<input id="nid"></label>
-      <label class="f">名字<input id="nname"></label>
-      <label class="f">密码（至少 6 个字）<input id="npw" type="password"></label>
-      <label class="f">开户口时送的积分<input id="npts" type="number" value="0" min="0"></label>
-      ${isMain ? '<label class="f">身份<select id="nrole"><option value="user">玩家</option><option value="master">Master</option></select></label>' : ''}
-      <div class="row"><button class="btn" id="addU">开户口</button></div>
-    </div>
-    <div class="d" style="font-weight:700">我开的户口</div>
-    ${list.map(u => `<div class="user ${u.ok ? '' : 'off'}" data-u="${esc(u.id)}">
-      <div class="h"><div><b>${esc(u.name)}</b> <span class="sub">${esc(u.id)} · ${u.role === 'master' ? 'Master' : '玩家'} · ${u.ok ? '正常' : '已停用'}</span></div><b>${fmt(u.pts)} 积分</b></div>
-      <div class="row" style="justify-content:flex-start">
-        <input type="number" class="amt" placeholder="积分" style="width:90px;font:inherit;padding:6px;border:2px solid var(--ink);border-radius:8px">
-        <button class="btn alt" data-act="give">加/扣</button>
-        <button class="btn alt" data-act="tog">${u.ok ? '停用' : '开通'}</button>
-        <button class="btn alt" data-act="pw">重设密码</button>
-        <button class="btn alt" data-act="del">删除</button>
-      </div></div>`).join('') || '<div class="res">还没有户口</div>'}
-    <div class="row"><button class="btn alt" id="aX">关闭</button></div>`;
-  $('ov').classList.add('show');
-  $('aX').onclick = () => $('ov').classList.remove('show');
-  $('addU').onclick = async () => {
-    try {
-      await api('addUser', {id: $('nid').value.trim().toLowerCase(), name: $('nname').value, pw: $('npw').value, pts: Number($('npts').value) || 0, role: isMain && $('nrole') ? $('nrole').value : 'user'});
-      say('户口已开'); openAdmin();
-    } catch (e) { say(e.message); }
+// ---------- PK
+function openGuess(i) {
+  const k = SHOP.pk, r = k.rows[i] || {}; if (!ME) return askLogin();
+  const face = (n, img) => `${img ? `<img src="/img/${esc(img)}" alt="" style="width:60px;height:60px;object-fit:contain;display:block;margin:0 auto">` : ''}${esc(n)}`;
+  show(`${r.img ? `<img src="/img/${esc(r.img)}" alt="" style="width:100%;max-height:180px;object-fit:contain">` : ''}<h2>${esc(r.n)}</h2><div class="d">每次 ${fmt(k.cost)} 积分，猜对拿 ${fmt(k.reward)} 积分。${esc(k.n1)} 开出的机率 ${fmt(k.p1)}%，${esc(k.n2)} 开出的机率 ${fmt(100 - k.p1)}%。</div>
+    <div class="res" id="gres">选一个</div><div class="row" style="justify-content:center"><button class="btn" id="g1">${face(k.n1, k.img1)}</button><button class="btn" id="g2">${face(k.n2, k.img2)}</button></div>
+    <div class="d" id="gstat" style="text-align:center;margin-top:10px"></div><div class="row"><button class="btn alt" id="gX">关闭</button></div>`);
+  const stat = () => { $('gstat').textContent = `猜对 ${ME.pk.w} 次 · 猜错 ${ME.pk.l} 次`; }; stat();
+  const play = async pick => {
+    $('g1').disabled = $('g2').disabled = true;
+    try { const j = await api('pk', { pick }); apply(j); if (!$('gres')) return; $('gres').textContent = `开出 ${j.ans === 1 ? k.n1 : k.n2}，${j.win ? `猜对了！+${fmt(k.reward)} 积分` : '没猜中。'}`; stat(); } catch (e) { fail(e); }
+    if ($('g1')) $('g1').disabled = $('g2').disabled = false;
   };
-  document.querySelectorAll('[data-u] [data-act]').forEach(btn => btn.onclick = async () => {
-    const id = btn.closest('[data-u]').dataset.u, act = btn.dataset.act;
-    try {
-      if (act === 'give') {
-        const n = Number(btn.parentElement.querySelector('.amt').value);
-        if (!n) return say('请先填积分（负数是扣分）');
-        await api('points', {id, n});
-      } else if (act === 'tog') await api('toggleUser', {id});
-      else if (act === 'pw') {
-        const pw = prompt('新密码（至少 6 个字）');
-        if (!pw) return;
-        await api('resetPw', {id, pw});
-      } else if (act === 'del') {
-        if (!btn.dataset.arm) { btn.dataset.arm = 1; btn.textContent = '再按确认'; return; }
-        await api('delUser', {id});
-      }
-      openAdmin();
-    } catch (e) { say(e.message); }
+  $('g1').onclick = () => play(1); $('g2').onclick = () => play(2); $('gX').onclick = hide;
+}
+
+// ---------- back office
+$('adminBtn').onclick = openPanel;
+function openPanel() {
+  if (ME.role === 'master') return openUsers('user');
+  editing = false;
+  const card = (id, t, d) => `<button class="btn alt pn" id="${id}">${t}<span>${d}</span></button>`;
+  show(`<h2>后台 · Main</h2><div class="d">你是最高级，全部都可以控制。</div>
+    ${ME.noVolume ? '<div class="warn">还没有加 Volume：每次更新，户口、积分和设置都会清空。请在 Railway 给 luxora 加 Volume，路径填 /data。</div>' : ''}
+    ${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
+    <div class="row"><button class="btn alt" id="pnS">给自己加 100 积分</button><button class="btn alt" id="pnX">关闭</button></div>`);
+  $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnP').onclick = openPkAdmin; $('pnX').onclick = hide;
+  $('pnS').onclick = async () => { try { await api('points', { id: 'main', n: 100 }); apply(await api('me')); } catch (e) { fail(e); } };
+}
+async function openUsers(role) {
+  editing = true;
+  const main = ME.role === 'main', mas = role === 'master';
+  let list; try { list = (await api('users')).users.filter(u => u.role === role); } catch (e) { return fail(e); }
+  show(`<h2>${mas ? 'Master 户口' : main ? '用户户口' : '后台 · Master'}</h2><div class="d">${mas ? 'Master 可以开用户、放分、扣分、停用自己开的用户。不可以改盲盒、机率和 PK。' : '积分是免费送的，只能在游戏里玩，不能买卖，也不能换钱。'}</div>
+    <div class="pr"><label class="f">用户名（3 到 20 个英文字母或数字）<input id="uId" autocomplete="off" autocapitalize="off" autocorrect="off"></label><label class="f">名字<input id="uName" maxlength="20" autocomplete="off"></label><label class="f">密码（最少 6 个字，开好后给他）<input id="uPw" autocomplete="off" autocapitalize="off"></label>
+      <label class="f">多放多少积分（新户口已送 50）<input id="uPts" inputmode="decimal" value="0"></label><div class="row"><button class="btn" id="uAdd">开户口</button></div></div>
+    <h2 style="margin:16px 0 8px">全部户口 (${list.length})</h2>
+    ${list.map(u => `<div class="pr" data-u="${esc(u.id)}"><b style="font-size:16px">${esc(u.name)}</b>${u.ok ? '' : '（已停用）'}<div class="sub">用户名：${esc(u.id)}${main && u.by !== 'main' ? ' · 由 ' + esc(u.by) + ' 开' : ''}</div><div style="margin:4px 0 8px">现在有 <b>${fmt(u.pts)}</b> 积分<div class="sub">${u.log.slice(0, 3).map(l => new Date(l.at).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }) + ' ' + (l.n > 0 ? '+' : '') + l.n + '（' + esc(l.by) + '）').join('、')}</div></div>
+      <div class="ln"><input class="am" inputmode="decimal" placeholder="积分"><button class="btn" data-a="1">放分</button><button class="btn alt" data-a="-1">扣分</button></div>
+      <div class="ln"><input class="np" placeholder="新密码" autocomplete="off" autocapitalize="off"><button class="btn alt" data-a="pw">改密码</button></div>
+      <div class="row"><button class="btn alt" data-a="tog">${u.ok ? '停用' : '开通'}</button><button class="btn alt" data-a="del">删除</button></div></div>`).join('') || '<div class="d">还没有户口。</div>'}
+    <div class="row"><button class="btn alt" id="uX">${main ? '返回' : '关闭'}</button></div>`);
+  $('uX').onclick = main ? openPanel : hide;
+  const run = async (btn, name, body, ok) => { btn.disabled = true; try { await api(name, body); const y = $('modal').scrollTop; await openUsers(role); $('modal').scrollTop = y; if (ok) say(ok); } catch (e) { btn.disabled = false; fail(e); } };
+  $('uAdd').onclick = () => { const id = $('uId').value.trim().toLowerCase(); run($('uAdd'), 'addUser', { id, name: $('uName').value, pw: $('uPw').value, pts: num($('uPts').value), role }, `户口开好了。用户名：${id}。把用户名和密码给他就可以登录。`); };
+  document.querySelectorAll('[data-u]').forEach(el => {
+    const id = el.dataset.u, q = a => el.querySelector(`[data-a="${a}"]`);
+    ['1', '-1'].forEach(s => q(s).onclick = () => { const n = num(el.querySelector('.am').value); if (!n) return say('请填多少积分。'); run(q(s), 'points', { id, n: n * s }); });
+    q('pw').onclick = () => run(q('pw'), 'resetPw', { id, pw: el.querySelector('.np').value }, '密码改好了。');
+    q('tog').onclick = () => run(q('tog'), 'toggleUser', { id });
+    twice(q('del'), '再按一次删除', b => run(b, 'delUser', { id }));
   });
+}
+async function upload(file) {
+  const bmp = await createImageBitmap(file);
+  for (const [max, ql] of [[700, .85], [600, .7], [400, .7]]) {
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    const data = c.toDataURL('image/jpeg', ql); if (data.length < 780e3) return (await api('upload', { data })).id;
+  }
+  throw new Error('图片太大');
+}
+// wire a file input: upload, then hand the picture id to `done`
+function wireUp(el, msg, saveBtn, done) {
+  el.onchange = async () => {
+    if (!el.files[0]) return; saveBtn.disabled = true; msg.textContent = '上传中…';
+    try { done(await upload(el.files[0])); msg.textContent = '图片已上传，记得按保存'; } catch (e) { msg.textContent = '上传失败，请换一张照片再试'; }
+    saveBtn.disabled = false;
+  };
+}
+function openBoxes() {
+  editing = true;
+  show(`<h2>盲盒和机率</h2><div class="d">选一个盲盒来修改，或新增一个。</div>${SHOP.boxes.map(b => `<div class="li"><span>${esc(b.name)}</span><button class="btn alt" data-e="${esc(b.id)}">编辑</button></div>`).join('')}
+    <div class="row"><button class="btn alt" id="bX">返回</button><button class="btn" id="bNew">+ 新盲盒</button></div>`);
+  document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => editBox(boxOf(b.dataset.e)));
+  $('bX').onclick = openPanel;
+  $('bNew').onclick = () => editBox({ id: '', name: '新盲盒', desc: '', cat: '高爆赏', cost: 30, pitySp: 0, pityA: 0, img: '', pool: [{ n: 'SP 大奖', e: '🌟', t: 'SP', w: 5, sell: 30 }, { n: '普通奖品', e: '🎁', t: 'B', w: 95, sell: 6 }] });
+}
+function editBox(b) {
+  editing = true; let img = b.img;
+  const rows = b.pool.map(x => ({ ...x })), sum = () => rows.reduce((s, x) => s + num(x.w), 0), t0 = sum() || 1;
+  rows.forEach(x => { x.w = +(x.w / t0 * 100).toFixed(3); });
+  const isQ = x => Math.floor(num(x.per)) > 0;
+  show(`<h2>编辑盲盒</h2><label class="f">名字<input id="aName" value="${esc(b.name)}"></label><label class="f">说明<input id="aDesc" value="${esc(b.desc)}"></label><label class="f">每抽积分<input id="aCost" inputmode="decimal" value="${b.cost}"></label>
+    <label class="f">抽满几次必中 SP（0 = 不保底）<input id="aSp" inputmode="numeric" value="${b.pitySp}"></label><label class="f">抽满几次必中 A（0 = 不保底）<input id="aA" inputmode="numeric" value="${b.pityA}"></label>
+    <label class="f">分类<select id="aCat">${CATS.map(c => `<option value="${c}" ${c === b.cat ? 'selected' : ''}>${catName(c)}</option>`).join('')}</select></label><label class="f">照片（不选就保留原来的）<input id="aImg" type="file" accept="image/*"></label>
+    <div class="d">每个奖品填自己的中奖机率，全部加起来要等于 100%。机率会公开给玩家看。</div><div class="f" id="aTot"></div><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
+    <div class="res" id="aMsg"></div><div class="row">${b.id ? '<button class="btn alt" id="aDel">删除盲盒</button>' : ''}<button class="btn alt" id="aX">返回</button><button class="btn" id="aOk">保存</button></div>`);
+  const total = () => { $('aTot').textContent = rows.some(isQ) ? '已设次数的奖品按次数出，其余奖品按机率的比例分' : '目前合计：' + +sum().toFixed(3) + '%'; };
+  const paintRows = () => {
+    $('aRows').innerHTML = rows.map((x, i) => `<div class="pr" data-i="${i}"><div class="g"><input data-k="e" value="${esc(x.e)}" aria-label="图标"><input data-k="n" value="${esc(x.n)}" aria-label="奖品名字"></div>
+      <div class="h"><label>等级 <select data-k="t">${['SP', 'A', 'B', 'C'].map(t => `<option ${t === x.t ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>机率% <input data-k="w" inputmode="decimal" value="${esc(x.w)}"></label></div>
+      <div class="h"><label>卖出得积分 <input data-k="sell" inputmode="decimal" value="${esc(x.sell || 0)}"></label><label>送积分 <input data-k="bonus" inputmode="decimal" value="${esc(x.bonus || 0)}"></label></div>
+      <div class="h"><label>每 <input data-k="per" inputmode="numeric" value="${esc(x.per || 0)}"> 次</label><label>出 <input data-k="times" inputmode="numeric" value="${esc(x.times || 1)}"> 次</label></div><div class="sub">次数填 0 = 用上面的机率</div>
+      <div class="h">${x.img ? `<img src="/img/${esc(x.img)}" alt="" style="width:48px;height:48px;object-fit:contain">` : ''}<label>图片 <input type="file" accept="image/*" data-up style="width:180px"></label><button class="btn alt" data-rm>删</button></div></div>`).join('');
+    $('aRows').querySelectorAll('[data-i]').forEach(el => {
+      const x = rows[el.dataset.i];
+      el.querySelectorAll('[data-k]').forEach(f => f.oninput = () => { x[f.dataset.k] = f.value; total(); });
+      el.querySelector('[data-rm]').onclick = () => { rows.splice(+el.dataset.i, 1); paintRows(); };
+      wireUp(el.querySelector('[data-up]'), $('aMsg'), $('aOk'), id => { x.img = id; if ($('aRows')) paintRows(); });
+    });
+    total();
+  };
+  paintRows();
+  $('aAdd').onclick = () => { rows.push({ n: '新奖品', e: '🎁', t: 'B', w: 0, sell: 0 }); paintRows(); };
+  $('aX').onclick = openBoxes;
+  wireUp($('aImg'), $('aMsg'), $('aOk'), id => { img = id; });
+  $('aOk').onclick = async () => {
+    const box = { id: b.id, name: $('aName').value, desc: $('aDesc').value, cost: num($('aCost').value), pitySp: num($('aSp').value), pityA: num($('aA').value), cat: $('aCat').value, img, pool: rows.map(x => ({ ...x, w: num(x.w), sell: num(x.sell), bonus: num(x.bonus), per: num(x.per), times: num(x.times) || 1 })) };
+    if (!rows.some(isQ) && Math.abs(sum() - 100) > .01) { $('aMsg').textContent = `机率合计是 ${+sum().toFixed(3)}%，要改成 100% 才能保存`; return; }
+    $('aOk').disabled = true;
+    try { apply(await api('saveBox', { box })); openBoxes(); } catch (e) { $('aMsg').textContent = e.message; $('aOk').disabled = false; }
+  };
+  if ($('aDel')) twice($('aDel'), '再按一次确认删除', async () => { try { apply(await api('delBox', { id: b.id })); openBoxes(); } catch (e) { fail(e); } });
+}
+function openPkAdmin() {
+  editing = true; const k = JSON.parse(JSON.stringify(SHOP.pk));
+  const f = (id, l, v, m) => `<label class="f">${l}<input id="${id}" value="${esc(v)}" ${m ? 'inputmode="decimal"' : ''}></label>`, up = (id, l) => `<label class="f">${l}<input id="${id}" type="file" accept="image/*"></label>`;
+  show(`<h2>PK 设置</h2>${f('kc', '每次积分', k.cost, 1)}${f('kr', '猜对奖励积分', k.reward, 1)}${f('k1', '第一个号码的名字', k.n1)}${f('k2', '第二个号码的名字', k.n2)}${f('kp', '第一个号码开出的机率（%，会公开显示）', k.p1, 1)}
+    ${k.rows.map((r, i) => f('kn' + i, `第 ${i + 1} 个对战名字`, r.n) + up('kf' + i, `第 ${i + 1} 个对战图片`)).join('')}${up('ki1', '第一个号码图片')}${up('ki2', '第二个号码图片')}
+    <div class="res" id="kMsg"></div><div class="row"><button class="btn alt" id="kX">返回</button><button class="btn" id="kOk">保存</button></div>`);
+  $('kX').onclick = openPanel;
+  k.rows.forEach((r, i) => wireUp($('kf' + i), $('kMsg'), $('kOk'), id => { r.img = id; }));
+  wireUp($('ki1'), $('kMsg'), $('kOk'), id => { k.img1 = id; }); wireUp($('ki2'), $('kMsg'), $('kOk'), id => { k.img2 = id; });
+  $('kOk').onclick = async () => {
+    const pk = { ...k, cost: num($('kc').value), reward: num($('kr').value), n1: $('k1').value, n2: $('k2').value, p1: num($('kp').value), rows: k.rows.map((r, i) => ({ ...r, n: $('kn' + i).value })) };
+    $('kOk').disabled = true;
+    try { apply(await api('savePk', { pk })); openPanel(); } catch (e) { $('kMsg').textContent = e.message; $('kOk').disabled = false; }
+  };
 }
 
 // ---------- start
-(async function start() {
-  try {
-    const j = await api('me');
-    apply(j);
-    if (!j.me) { if (!j.setup) { say('服务器还没设 MAIN_PASSWORD，请找管理员在 Railway 设定。'); } else askLogin(); }
-    render();
-  } catch (e) { say('连不上服务器，请刷新再试'); }
+const refresh = async () => { if (busy || !ME || document.hidden) return; try { const j = await api('me'); if (!busy) apply(j); } catch (e) {} };
+setInterval(refresh, 30000); document.addEventListener('visibilitychange', refresh);
+(async () => {
+  renderTabs();
+  try { const j = await api('me'); apply(j); if (j.setup) say('还没有设 MAIN_PASSWORD，请到 Railway 的 Variables 设定。'); else if (!j.me) askLogin(); }
+  catch (e) { say(e.message); }
+})();
+
+// ---------- sound and big-win effects
+(function(){
+  let ac = null, out = null, loop = null, beat = 0, next = 0, lastDing = 0, off = false;
+  try{ off = localStorage.getItem('luxora-mute') === '1'; }catch(e){}
+  function init(){
+    try{
+      if(!ac){
+        const C = window.AudioContext || window.webkitAudioContext; if(!C) return;
+        ac = new C(); out = ac.createGain(); out.gain.value = off ? 0 : .5;
+        const k = ac.createDynamicsCompressor(); out.connect(k); k.connect(ac.destination);
+      }
+      if(ac.state !== 'running') ac.resume().catch(() => {});
+    }catch(e){ ac = null; }
+  }
+  document.addEventListener('click', init, true);
+  document.addEventListener('visibilitychange', () => { if(ac){ (document.hidden ? ac.suspend() : ac.resume()).catch(() => {}); } });
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  function note(m, t, len, vol, type, to){
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'triangle';
+    o.frequency.setValueAtTime(hz(m), t); if(to) o.frequency.exponentialRampToValueAtTime(hz(to), t + len);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .02);
+  }
+  function noise(t, len, vol, freq){
+    const b = ac.createBuffer(1, Math.ceil(ac.sampleRate * len), ac.sampleRate), d = b.getChannelData(0);
+    for(let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; g.gain.value = vol; s.connect(f); f.connect(g); g.connect(out); s.start(t);
+  }
+  const ROOT = [60, 57, 65, 67], ARP = [0, 7, 12, 16, 19, 16, 12, 7];
+  function sched(){
+    if(!ac) return;
+    if(next < ac.currentTime) next = ac.currentTime + .03;
+    while(next < ac.currentTime + .25){
+      const r = ROOT[Math.floor(beat / 8) % 4], k = beat % 8;
+      note(r + ARP[k] + (r === 57 && ARP[k] === 16 ? -1 : 0), next, .2, .16, 'triangle');
+      if(k % 4 === 0) note(r - 24, next, .26, .32, 'sine');
+      if(k % 2 === 1) noise(next, .04, .12, 7000);
+      beat++; next += .125;
+    }
+  }
+  const S = window.__snd = {
+    start(){ S.stop(); if(!ac) return; beat = 0; next = 0; sched(); loop = setInterval(sched, 90); },
+    stop(){ if(loop){ clearInterval(loop); loop = null; } },
+    ding(sp, i){
+      if(navigator.vibrate) try{ navigator.vibrate(sp ? 80 : 15); }catch(e){}
+      if(!ac || performance.now() - lastDing < 60) return; lastDing = performance.now();
+      const t = ac.currentTime, m = 84 + [0, 2, 4, 7, 9][i % 5];
+      note(m, t, .5, .4, 'sine'); note(m + 12, t, .3, .14, 'sine');
+      if(sp) [0, 4, 7, 12].forEach((x, k) => note(84 + x, t + .08 * k, .5, .3, 'triangle'));
+    },
+    end(){ S.stop(); if(ac) [72, 76, 79].forEach((m, k) => note(m, ac.currentTime + .06 * k, .5, .25)); },
+    win(){
+      if(navigator.vibrate) try{ navigator.vibrate([0, 100, 1300, 300, 80, 200]); }catch(e){}
+      if(!ac) return; const t = ac.currentTime, b = t + 1.4;
+      note(48, t, 1.4, .3, 'sawtooth', 84);
+      noise(b, .9, .9, 300); note(40, b, .7, .7, 'sine', 24);
+      [[72,0],[72,.14],[72,.28],[76,.42],[79,.66],[76,.9],[79,1.04],[84,1.2]].forEach(([m, d], k) => { const L = k === 7 ? 1.2 : .26; note(m, b + d, L, .3, 'square'); note(m - 12, b + d, L, .3); note(m + 7, b + d, L, .14); });
+      for(let i = 0; i < 26; i++) note(88 + Math.random() * 12, b + .2 + i * .085, .14, .1, 'sine');
+    },
+    muted: () => off,
+    toggle(){ off = !off; if(out) out.gain.value = off ? 0 : .5; try{ localStorage.setItem('luxora-mute', off ? '1' : '0'); }catch(e){} return off; }
+  };
+  const base = window.celebrate;
+  window.celebrate = function(item){
+    base(item); S.win();
+    const m = document.getElementById('spMsg'), f = m && m.parentNode; if(!f) return;
+    f.style.background = 'rgba(42,7,16,.93)'; f.style.zIndex = 75;
+    m.style.color = '#ffe08a'; m.style.fontSize = '26px'; m.style.textAlign = 'center'; m.style.padding = '0 16px'; m.style.position = 'relative';
+    document.getElementById('spReveal').style.position = 'relative';
+    const ray = document.createElement('div'); ray.className = 'fxRay'; f.prepend(ray);
+    const t = document.createElement('div'); t.className = 'fxBig'; t.textContent = '中大奖！'; f.appendChild(t);
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){ ray.style.animation = 'none'; return; }
+    const c = document.createElement('canvas'); c.className = 'fxCoin'; f.appendChild(c);
+    const W = c.width = innerWidth, Hh = c.height = innerHeight, x = c.getContext('2d');
+    const P = Array.from({length:110}, (_, i) => i < 50
+      ? {x:W / 2, y:Hh * .5, vx:(Math.random() - .5) * 900, vy:-300 - Math.random() * 800, d:0}
+      : {x:Math.random() * W, y:-30, vx:(Math.random() - .5) * 60, vy:150 + Math.random() * 200, d:Math.random() * 1.5});
+    P.forEach(p => { p.r = 9 + Math.random() * 11; p.a = Math.random() * 6; p.s = 5 + Math.random() * 8; });
+    let t0 = 0, last = 0;
+    const tick = now => {
+      if(!c.isConnected) return;
+      if(!t0) t0 = last = now;
+      const T = (now - t0) / 1000 - 1.4, dt = Math.min(.05, (now - last) / 1000); last = now;
+      x.clearRect(0, 0, W, Hh);
+      if(T > 0) P.forEach(p => {
+        if(T < p.d) return;
+        p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.s * dt;
+        x.save(); x.translate(p.x, p.y); x.scale(Math.max(.15, Math.abs(Math.cos(p.a))), 1);
+        x.beginPath(); x.arc(0, 0, p.r, 0, 7); x.fillStyle = '#ffd23f'; x.fill(); x.lineWidth = 2.5; x.strokeStyle = '#b8790f'; x.stroke();
+        x.beginPath(); x.arc(0, 0, p.r * .55, 0, 7); x.strokeStyle = '#e09a1a'; x.stroke(); x.restore();
+      });
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
 })();

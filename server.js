@@ -16,7 +16,7 @@ const SEED = {
     { id: 'b2', name: '食光宝盒', desc: '零食主题', cat: '零食', cost: 0.8, pitySp: 0, pityA: 0, img: '', bg: '#ffd23f', e: '🍪', pool: [P('零食大礼包', '🎁', 'SP', 0.5, 60), P('巧克力礼盒', '🍫', 'A', 4, 8), P('饼干盒', '🍪', 'B', 25, 1.5), P('糖果', '🍬', 'C', 70.5, 0.1)] },
     { id: 'b3', name: '陀螺战斗赏', desc: '玩具主题', cat: '潮玩', cost: 1, pitySp: 50, pityA: 10, img: '', bg: '#7ff0b0', e: '🌀', pool: [P('传说陀螺', '🌀', 'SP', 1, 40), P('金属陀螺', '⚙️', 'A', 5, 6), P('发射器', '🚀', 'B', 24, 1.5), P('贴纸', '🏷️', 'C', 70, 0.1)] }
   ],
-  pk: { cost: 10, reward: 20, n1: '1 号', n2: '2 号', p1: 50, rows: [{ n: '星海对决', e: '🚀', img: '' }, { n: '火焰竞技', e: '🔥', img: '' }, { n: '月影神秘', e: '🌙', img: '' }] }
+  pk: { cost: 10, reward: 20, n1: '1 号', n2: '2 号', p1: 50, img1: '', img2: '', rows: [{ n: '星海对决', e: '🚀', img: '', bg: '#7ff0b0' }, { n: '火焰竞技', e: '🔥', img: '', bg: '#ffd23f' }, { n: '月影神秘', e: '🌙', img: '', bg: '#ff8a3d' }] }
 };
 let db;
 try { db = JSON.parse(fs.readFileSync(FILE, 'utf8')); }
@@ -64,10 +64,10 @@ function roll(box, u) {
   return item;
 }
 
-const MAIN = 'main';
+const MAIN = 'main', u_pk = u => u.pk || (u.pk = { w: 0, l: 0 });
 function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main', role: 'main', ok: true, pts: 1000, bag: [], pity: {}, log: [] }); }
 const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { sp: c.sp, a: c.a, total: c.total }]));
-const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, e: b.e, img: b.img, v: b.v })), stats: stats(u), daily: u.daily === today(), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
+const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, e: b.e, img: b.img, v: b.v })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, daily: u.daily === today(), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
 const shop = () => ({ boxes: db.boxes, pk: db.pk });
 const fails = new Map();
 const cookie = (req, tok, age) => `sid=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}` + (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
@@ -84,10 +84,10 @@ const row = (id, u) => ({ id, name: u.name, role: u.role, ok: u.ok, pts: u.pts, 
 
 const API = {
   // ---- players
-  me: { any: 1, fn: w => ({ me: w ? me(w.id, w.u) : null, shop: w ? shop() : null, setup: !MAIN_PASS }) },
+  me: { any: 1, fn: w => ({ me: w ? me(w.id, w.u) : null, shop: shop(), setup: !MAIN_PASS }) },
   login: { any: 1, fn: async (w, b, req, res) => {
     const id = txt(b.id, 20).toLowerCase(), pw = String(b.pw || '').slice(0, 100);
-    const key = (String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket.remoteAddress) + '|' + id, f = fails.get(key) || { n: 0, t: 0 };
+    const key = (req.headers['x-real-ip'] || req.socket.remoteAddress) + '|' + id, f = fails.get(key) || { n: 0, t: 0 };
     if (f.n >= 6 && Date.now() - f.t < 10 * 60e3) throw new Bad('试太多次了，请等 10 分钟再试', 429);
     let u = null;
     if (id === MAIN) { if (MAIN_PASS && same(pw, MAIN_PASS)) u = mainUser(); }
@@ -114,8 +114,8 @@ const API = {
     if (w.u.bag.length + n > BAG_MAX) throw new Bad('仓库满了，请先卖掉一些东西');
     w.u.pts = r2(w.u.pts - cost);
     const items = Array.from({ length: n }, () => roll(box, w.u));
-    items.forEach(x => w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, e: x.e, img: x.img, v: x.sell }));
-    save(); return { items: items.map(x => box.pool.indexOf(x)), me: me(w.id, w.u) };
+    items.forEach(x => w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, e: x.e, img: x.img, v: x.bonus || x.sell }));
+    save(); return { items: items.map(x => ({ n: x.n, e: x.e, img: x.img, t: x.t })), me: me(w.id, w.u) };
   } },
   sell: { fn: (w, b) => {
     const out = b.all ? w.u.bag : w.u.bag.filter(x => x.id === b.item); if (!out.length) throw new Bad('这个东西已经不在仓库了');
@@ -126,7 +126,7 @@ const API = {
   pk: { fn: (w, b) => {
     const k = db.pk, pick = b.pick === 2 ? 2 : 1; if (w.u.pts < k.cost) throw new Bad(`积分不够，要 ${k.cost} 积分`);
     const ans = rnd() * 100 < k.p1 ? 1 : 2, win = ans === pick;
-    w.u.pts = r2(w.u.pts - k.cost + (win ? k.reward : 0)); save(); return { ans, win, me: me(w.id, w.u) };
+    w.u.pts = r2(w.u.pts - k.cost + (win ? k.reward : 0)); u_pk(w.u)[win ? 'w' : 'l']++; save(); return { ans, win, me: me(w.id, w.u) };
   } },
   // ---- main and master
   users: { role: ['main', 'master'], fn: w => ({ users: Object.entries(db.users).filter(([, u]) => u.role !== 'main' && (w.u.role === 'main' || (u.role === 'user' && u.by === w.id))).map(([id, u]) => row(id, u)) }) },
@@ -143,7 +143,7 @@ const API = {
   points: { role: ['main', 'master'], fn: (w, b) => {
     const u = b.id === MAIN && w.id === MAIN ? w.u : target(w, b.id), n = r2(num(Math.abs(Number(b.n)), 1e5)) * (Number(b.n) < 0 ? -1 : 1);
     if (!n) throw new Bad('请填 0.01 到 100000 的积分');
-    const real = r2(Math.max(-u.pts, n)); u.pts = r2(u.pts + real);
+    const real = r2(Math.max(-u.pts, n)); u.pts = r2(u.pts + real); u.given = r2((u.given || 0) + real);
     u.log = [{ at: Date.now(), n: real, by: w.id }, ...(u.log || [])].slice(0, 50); save(); return { pts: u.pts };
   } },
   toggleUser: { role: ['main', 'master'], fn: (w, b) => { const u = target(w, b.id); u.ok = !u.ok; if (!u.ok) endSessions(b.id); save(); return {}; } },
@@ -152,12 +152,14 @@ const API = {
   // ---- main only: odds, prizes, PK, pictures
   saveBox: { role: ['main'], fn: (w, b) => {
     const x = b.box || {}, old = db.boxes.find(o => o.id === x.id);
-    const pool = (Array.isArray(x.pool) ? x.pool : []).slice(0, 60).map(p => { const per = Math.floor(num(p.per, 1e5)); return { n: txt(p.n) || '奖品', e: txt(p.e, 8) || '🎁', t: ['SP', 'A', 'B', 'C'].includes(p.t) ? p.t : 'C', w: num(p.w), sell: r2(num(p.sell)), per, times: Math.max(1, Math.floor(num(p.times, 1e5))), img: imgId(p.img) }; });
+    const pool = (Array.isArray(x.pool) ? x.pool : []).slice(0, 60).map(p => { const per = Math.floor(num(p.per, 1e5)); return { n: txt(p.n) || '奖品', e: txt(p.e, 8) || '🎁', t: ['SP', 'A', 'B', 'C'].includes(p.t) ? p.t : 'C', w: num(p.w), sell: r2(num(p.sell)), bonus: r2(num(p.bonus)), per, times: Math.max(1, Math.floor(num(p.times, 1e5))), img: imgId(p.img) }; });
     if (!pool.length) throw new Bad('最少要有一个奖品');
     if (pool.some(p => p.per && p.times > p.per)) throw new Bad('“出几次”不能比“每几次”大');
     if (!pool.some(p => !p.per && p.w > 0)) throw new Bad('最少要有一个用机率的奖品');
+    const has = t => pool.some(p => p.t === t && !p.per && p.w > 0);
+    if ((num(x.pitySp) >= 1 && !has('SP')) || (num(x.pityA) >= 1 && !has('A'))) throw new Bad('设了保底，就要有一个对应等级、用机率的奖品');
     const cost = r2(num(x.cost, 1e5)); if (!cost) throw new Bad('请填每抽要多少积分');
-    const box = { id: old ? old.id : 'b' + crypto.randomBytes(5).toString('hex'), name: txt(x.name) || '新盲盒', desc: txt(x.desc, 80), cat: ['高爆赏', '零食', '潮玩'].includes(x.cat) ? x.cat : '高爆赏', cost, pitySp: Math.floor(num(x.pitySp, 1e5)), pityA: Math.floor(num(x.pityA, 1e5)), img: imgId(x.img), bg: old ? old.bg : '#ffd23f', e: old ? old.e : '🎁', pool };
+    const box = { id: old ? old.id : 'b' + crypto.randomBytes(5).toString('hex'), name: txt(x.name) || '新盲盒', desc: txt(x.desc, 80), cat: ['高爆赏', '卡牌', '零食', '潮玩'].includes(x.cat) ? x.cat : '高爆赏', cost, pitySp: Math.floor(num(x.pitySp, 1e5)), pityA: Math.floor(num(x.pityA, 1e5)), img: imgId(x.img), bg: old ? old.bg : '#ffd23f', e: old ? old.e : '🎁', pool };
     if (old) db.boxes[db.boxes.indexOf(old)] = box; else db.boxes.push(box);
     save(); return { shop: shop() };
   } },
@@ -165,7 +167,7 @@ const API = {
   savePk: { role: ['main'], fn: (w, b) => {
     const k = b.pk || {}, p1 = Number(k.p1); if (!(p1 >= 0 && p1 <= 100)) throw new Bad('机率要 0 到 100');
     const cost = r2(num(k.cost, 1e5)); if (!cost) throw new Bad('请填每次要多少积分');
-    db.pk = { cost, reward: r2(num(k.reward, 1e5)), n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', p1, rows: (Array.isArray(k.rows) ? k.rows : []).slice(0, 10).map(r => ({ n: txt(r.n) || '对战', e: txt(r.e, 8) || '🎲', img: imgId(r.img) })) };
+    db.pk = { cost, reward: r2(num(k.reward, 1e5)), n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', p1, img1: imgId(k.img1), img2: imgId(k.img2), rows: (Array.isArray(k.rows) ? k.rows : []).slice(0, 10).map(r => ({ n: txt(r.n) || '对战', e: txt(r.e, 8) || '🎲', img: imgId(r.img), bg: /^#[0-9a-f]{6}$/i.test(r.bg) ? r.bg : '#ffd23f' })) };
     save(); return { shop: shop() };
   } },
   upload: { role: ['main'], fn: (w, b) => {
@@ -183,7 +185,7 @@ function session(req) {
 }
 const body = req => new Promise((ok, no) => { let n = 0; const c = []; req.on('data', d => { n += d.length; if (n > 1e6) { no(new Bad('太大了', 413)); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}') || {}); } catch (e) { no(new Bad('资料不对')); } }); req.on('error', no); });
 const PAGE = { '/': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'], '/icon.png': ['icon.png', 'image/png'] };
-const MANIFEST = JSON.stringify({ name: 'Luxora', short_name: 'Luxora', start_url: '/', display: 'standalone', background_color: '#ffffff', theme_color: '#ffffff', icons: [{ src: '/icon.png', sizes: '512x512', type: 'image/png' }] });
+const MANIFEST = JSON.stringify({ name: 'Luxora', short_name: 'Luxora', start_url: '/', display: 'standalone', background_color: '#0c0a14', theme_color: '#0c0a14', icons: [{ src: '/icon.png', sizes: '512x512', type: 'image/png' }] });
 
 http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'same-origin');
