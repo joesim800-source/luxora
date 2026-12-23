@@ -84,14 +84,20 @@ function pityText(b) {
   return [['SP', b.pitySp, c.sp], ['A', b.pityA, c.a]].filter(t => t[1] && b.pool.some(x => x.t === t[0] && !x.per))
     .map(t => `再抽 ${Math.max(1, t[1] - t[2])} 次内必中 ${t[0]}`).join(' · ');
 }
+// real chance of each prize per draw: counted prizes take their share first, the others split what is left
+function oddsOf(b) {
+  const per = x => Math.min(1, x.times / x.per), left = Math.max(0, 1 - b.pool.reduce((s, x) => s + (x.per ? per(x) : 0), 0));
+  const total = b.pool.reduce((s, x) => s + (x.per ? 0 : x.w), 0) || 1;
+  return x => { const v = (x.per ? per(x) : left * x.w / total) * 100; return v > 0 && v < .001 ? '<0.001%' : fmt(v) + '%'; };
+}
 function openBox(id) {
   const b = boxOf(id); if (!b) return;
   openId = id; editing = false;
-  const total = b.pool.reduce((s, x) => s + (x.per ? 0 : x.w), 0) || 1;
+  const odds = oddsOf(b);
   show(`<h2>${esc(bn(b))}</h2><div class="d">${esc(bd(b))} · 每抽 ${fmt(b.cost)} 积分</div>
     <div class="d" id="pity" style="font-weight:700"></div>
     <div style="margin:10px 0"><button class="btn alt" id="dataBtn">查看抽奖数据</button></div>
-    <div class="tiers">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile"><div class="tp">${x.t}</div>${pic(x, 90)}<div>${esc(nm(x))}</div><div style="font-weight:700;margin-top:4px">${fmt(x.bonus || x.sell)} 积分</div><div class="sub">${x.per ? `每 ${x.per} 抽出 ${x.times} 次` : fmt(x.w / total * 100) + '%'}</div></div>`).join('')}</div>
+    <div class="tiers">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile"><div class="tp">${x.t}</div><div class="pw">${pic(x, 90)}<span class="od">${esc(odds(x))}</span></div><div>${esc(nm(x))}</div><div style="font-weight:700;margin-top:4px">${fmt(x.bonus || x.sell)} 积分</div>${x.per ? `<div class="sub">每 ${x.per} 抽出 ${x.times} 次</div>` : ''}</div>`).join('')}</div>
     <div class="row pdB"><button class="btn alt" id="close">关闭</button>
       <button class="btn" id="draw">抽一次（${fmt(b.cost)} 积分）</button><button class="btn alt" data-auto="1">自动</button>
       <button class="btn" id="draw10">10连抽（${fmt(b.cost * 10)} 积分）</button><button class="btn alt" data-auto="10">自动</button></div>

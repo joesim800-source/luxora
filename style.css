@@ -149,3 +149,6 @@ header{padding:10px 14px}.logo{font-size:20px}.logo img{width:38px;height:38px;b
 .rs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}.rs div{border:2px solid var(--ink);border-radius:12px;padding:8px 4px;text-align:center}.rs span{display:block;font-size:12px}.rs strong{font-size:19px;font-variant-numeric:tabular-nums}
 .rt{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin-top:6px}.rt th{font-size:12px;text-align:right;padding:6px 4px;border-bottom:3px solid var(--ink);white-space:nowrap}.rt td{text-align:right;padding:8px 4px;border-bottom:1px solid #d8d6e0;vertical-align:top}.rt th:first-child,.rt td:first-child{text-align:left;overflow-wrap:anywhere}.rt small{display:block;color:#666;font-size:12px}.rt tfoot td{font-weight:800;border-top:3px solid var(--ink);border-bottom:0;background:#fff6d6}
 .pdR{position:sticky;bottom:0;background:#fff;padding:10px 0 16px;margin:0}
+/* odds on the lower left of each prize picture */
+.pw{position:relative;height:90px;display:flex;align-items:center;justify-content:center;margin-bottom:6px}.pw .te{font-size:44px}.pw img{display:block}
+.od{position:absolute;left:-4px;bottom:0;background:rgba(18,12,30,.9);color:#ffd977;font-size:12px;font-weight:800;line-height:1;padding:4px 7px;border-radius:7px;font-variant-numeric:tabular-nums}
