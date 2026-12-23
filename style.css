@@ -126,3 +126,5 @@ header{display:flex;align-items:center;justify-content:space-between;padding:14p
 
 .pdB{position:sticky;bottom:0;background:#fff;padding:10px 0 18px;margin:0;border-top:2px solid var(--ink)}
 .hr .btn{padding:7px 11px;font-size:13px;white-space:nowrap}@media(max-width:420px){.logo{font-size:19px}.logo i{width:34px;height:34px}header{padding:12px 10px}}
+.eye{display:block;position:relative}.f .eye input{padding-right:50px}
+.eye button{position:absolute;right:2px;top:0;bottom:0;width:46px;border:0;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
