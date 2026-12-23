@@ -16,7 +16,6 @@ document.addEventListener('click', e => {
 const DICT = {
   '后台': 'Admin', '每日免费领 20 积分': 'Claim 20 free pts', '今天已领取': 'Claimed today', '装到主页': 'Install', '仓库': 'Storage', '我的户口': 'Account', '我的积分': 'My points', '积分': 'pts',
   '高爆赏': 'Hot', '零食': 'Snacks', '潮玩': 'Toys', '知道了': 'OK', '好': 'OK', '关闭': 'Close', '取消': 'Cancel', '保存': 'Save', '返回': 'Back', '编辑': 'Edit', '删除': 'Delete', '删': 'Delete',
-  'Luxora 演示页面：只使用虚拟积分，不收费，抽到的是虚拟物品，不能兑换现金。': 'Luxora demo: virtual points only, free to play. Prizes are virtual items and cannot be exchanged for cash.',
   '登录': 'Log in', '用户名': 'Username', '密码': 'Password', '先看看': 'Just browse', '请输入用户名和密码。没有户口，请找管理员开。': 'Enter your username and password. No account? Ask the admin to open one.',
   '显示密码': 'Show password', '隐藏密码': 'Hide password', '连不上服务器，请检查网络再试': 'Cannot reach the server. Check your connection and try again.', '出错了，请再试一次': 'Something went wrong. Please try again.',
   '还没有设 MAIN_PASSWORD，请到 Railway 的 Variables 设定。': 'MAIN_PASSWORD is not set. Set it in Railway under Variables.',
