@@ -1,0 +1,212 @@
+// Luxora: free-points blind box game. No packages needed.
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const PORT = process.env.PORT || 3000;
+const VOL = process.env.RAILWAY_VOLUME_MOUNT_PATH;
+const DIR = process.env.DATA_DIR || VOL || path.join(__dirname, 'data');
+const MAIN_PASS = process.env.MAIN_PASSWORD || '';
+const FILE = path.join(DIR, 'data.json'), IMG = path.join(DIR, 'img');
+fs.mkdirSync(IMG, { recursive: true });
+
+const START_PTS = 50, DAILY = 20, BAG_MAX = 3000;
+const P = (n, e, t, w, sell, per = 0, times = 1) => ({ n, e, t, w, sell, per, times, img: '' });
+const SEED = {
+  users: {}, sessions: {},
+  boxes: [
+    { id: 'b1', name: '热浪传说', desc: '火凤凰系列', cat: '高爆赏', cost: 1.5, pitySp: 0, pityA: 0, img: '', bg: '#ff7a59', e: '🔥', pool: [P('火凤凰', '🔥', 'SP', 0.1, 300), P('月影卡', '🌙', 'SP', 0.4, 100), P('海浪卡', '🌊', 'A', 3, 15), P('星光卡', '⭐', 'A', 5, 9), P('草叶卡', '🍃', 'B', 20, 2), P('小礼物', '🎁', 'C', 71.5, 0.1)] },
+    { id: 'b2', name: '食光宝盒', desc: '零食主题', cat: '零食', cost: 0.8, pitySp: 0, pityA: 0, img: '', bg: '#ffd23f', e: '🍪', pool: [P('零食大礼包', '🎁', 'SP', 0.5, 60), P('巧克力礼盒', '🍫', 'A', 4, 8), P('饼干盒', '🍪', 'B', 25, 1.5), P('糖果', '🍬', 'C', 70.5, 0.1)] },
+    { id: 'b3', name: '陀螺战斗赏', desc: '玩具主题', cat: '潮玩', cost: 1, pitySp: 50, pityA: 10, img: '', bg: '#7ff0b0', e: '🌀', pool: [P('传说陀螺', '🌀', 'SP', 1, 40), P('金属陀螺', '⚙️', 'A', 5, 6), P('发射器', '🚀', 'B', 24, 1.5), P('贴纸', '🏷️', 'C', 70, 0.1)] }
+  ],
+  pk: { cost: 10, reward: 20, n1: '1 号', n2: '2 号', p1: 50, rows: [{ n: '星海对决', e: '🚀', img: '' }, { n: '火焰竞技', e: '🔥', img: '' }, { n: '月影神秘', e: '🌙', img: '' }] }
+};
+let db;
+try { db = JSON.parse(fs.readFileSync(FILE, 'utf8')); }
+catch (e) { if (fs.existsSync(FILE)) { console.error('data.json cannot be read, not overwriting it'); process.exit(1); } db = SEED; }
+let timer = null;
+function flush() { clearTimeout(timer); timer = null; fs.writeFileSync(FILE + '.tmp', JSON.stringify(db)); fs.renameSync(FILE + '.tmp', FILE); }
+function save() { if (!timer) timer = setTimeout(() => { try { flush(); } catch (e) { console.error('save failed', e.message); } }, 150); }
+for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { try { flush(); } catch (e) {} process.exit(0); });
+
+const r2 = n => Math.round(n * 100) / 100;
+const num = (v, max = 1e6) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0; };
+const txt = (v, n = 40) => String(v ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, n);
+const imgId = v => /^[a-f0-9]{24}$/.test(v || '') ? v : '';
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+const rnd = () => crypto.randomInt(2 ** 40) / 2 ** 40;
+const today = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+const hash = (p, salt) => new Promise((ok, no) => crypto.scrypt(p, salt, 32, (e, k) => e ? no(e) : ok(k.toString('hex'))));
+const same = (a, b) => crypto.timingSafeEqual(Buffer.from(sha(a)), Buffer.from(sha(b)));
+class Bad extends Error { constructor(m, c = 400) { super(m); this.code = c; } }
+
+function pickFrom(list) {
+  let r = rnd() * list.reduce((s, x) => s + x.w, 0);
+  return list.find(x => (r -= x.w) < 0) || list[list.length - 1];
+}
+// quota prizes: exactly `times` hits in every `per` draws; the others go by chance
+function roll(box, u) {
+  const c = u.pity[box.id] || (u.pity[box.id] = { sp: 0, a: 0, total: 0, q: {} });
+  const list = box.pool.map((x, i) => ({ x, i })).filter(o => o.x.per > 0).map(({ x, i }) => {
+    let s = c.q[i];
+    if (!s || s.n !== x.per || s.t !== x.times || s.left <= 0) s = c.q[i] = { n: x.per, t: x.times, left: x.per, hits: x.times };
+    return { x, s };
+  });
+  let hit = list.filter(o => o.s.hits > 0 && o.s.hits >= o.s.left)[0];
+  if (!hit) { let r = rnd(); hit = list.find(o => (r -= o.s.hits / o.s.left) < 0); }
+  const rest = box.pool.filter(x => !x.per && x.w > 0);
+  let item = hit ? hit.x : pickFrom(rest.length ? rest : box.pool);
+  if (hit) hit.s.hits--;
+  list.forEach(o => o.s.left--);
+  c.sp++; c.a++; c.total++;
+  const of = t => box.pool.filter(x => x.t === t && !x.per && x.w > 0);
+  if (!hit && box.pitySp && c.sp >= box.pitySp && of('SP').length) item = pickFrom(of('SP'));
+  else if (!hit && item.t !== 'SP' && box.pityA && c.a >= box.pityA && of('A').length) item = pickFrom(of('A'));
+  if (item.t === 'SP') c.sp = 0;
+  if (item.t === 'A') c.a = 0;
+  return item;
+}
+
+const MAIN = 'main';
+function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main', role: 'main', ok: true, pts: 1000, bag: [], pity: {}, log: [] }); }
+const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { sp: c.sp, a: c.a, total: c.total }]));
+const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, e: b.e, img: b.img, v: b.v })), stats: stats(u), daily: u.daily === today(), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
+const shop = () => ({ boxes: db.boxes, pk: db.pk });
+const fails = new Map();
+const cookie = (req, tok, age) => `sid=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}` + (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
+
+function target(who, id) { // an account that `who` may manage
+  const u = db.users[String(id)];
+  if (!u || !Object.hasOwn(db.users, String(id)) || u.role === 'main') throw new Bad('找不到这个户口');
+  if (who.u.role !== 'main' && (u.role !== 'user' || u.by !== who.id)) throw new Bad('你不能管理这个户口', 403);
+  return u;
+}
+const endSessions = id => { for (const [k, s] of Object.entries(db.sessions)) if (s.id === id) delete db.sessions[k]; };
+const passOk = p => { if (typeof p !== 'string' || p.length < 6 || p.length > 100) throw new Bad('密码最少 6 个字'); return p; };
+const row = (id, u) => ({ id, name: u.name, role: u.role, ok: u.ok, pts: u.pts, by: u.by, log: (u.log || []).slice(0, 5) });
+
+const API = {
+  // ---- players
+  me: { any: 1, fn: w => ({ me: w ? me(w.id, w.u) : null, shop: w ? shop() : null, setup: !MAIN_PASS }) },
+  login: { any: 1, fn: async (w, b, req, res) => {
+    const id = txt(b.id, 20).toLowerCase(), pw = String(b.pw || '').slice(0, 100);
+    const key = (String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket.remoteAddress) + '|' + id, f = fails.get(key) || { n: 0, t: 0 };
+    if (f.n >= 6 && Date.now() - f.t < 10 * 60e3) throw new Bad('试太多次了，请等 10 分钟再试', 429);
+    let u = null;
+    if (id === MAIN) { if (MAIN_PASS && same(pw, MAIN_PASS)) u = mainUser(); }
+    else { const x = Object.hasOwn(db.users, id) ? db.users[id] : null; const h = await hash(pw, x ? x.salt : 'x'); if (x && same(h, x.hash)) u = x; }
+    if (!u) { if (fails.size > 5000) fails.clear(); fails.set(key, { n: Date.now() - f.t < 10 * 60e3 ? f.n + 1 : 1, t: Date.now() }); throw new Bad('用户名或密码不对', 401); }
+    if (!u.ok) throw new Bad('这个户口停用了，请联系管理员', 403);
+    fails.delete(key);
+    const tok = crypto.randomBytes(24).toString('hex');
+    for (const [k, s] of Object.entries(db.sessions)) if (s.exp < Date.now()) delete db.sessions[k];
+    db.sessions[sha(tok)] = { id, exp: Date.now() + 30 * 864e5, mp: id === MAIN ? sha(MAIN_PASS) : undefined };
+    res.setHeader('Set-Cookie', cookie(req, tok, 30 * 86400)); save();
+    return { me: me(id, u), shop: shop() };
+  } },
+  logout: { any: 1, fn: (w, b, req, res) => { if (w) delete db.sessions[w.key]; res.setHeader('Set-Cookie', cookie(req, '', 0)); save(); return {}; } },
+  password: { fn: async (w, b) => {
+    if (w.id === MAIN) throw new Bad('Main 的密码要在 Railway 的 Variables 改');
+    if (!same(await hash(String(b.old || ''), w.u.salt), w.u.hash)) throw new Bad('旧密码不对');
+    w.u.hash = await hash(passOk(b.pw), w.u.salt); save(); return {};
+  } },
+  draw: { fn: (w, b) => {
+    const box = db.boxes.find(x => x.id === b.box), n = b.n === 10 ? 10 : 1; if (!box) throw new Bad('找不到这个盲盒');
+    const cost = r2(box.cost * n);
+    if (w.u.pts < cost) throw new Bad(`积分不够：你有 ${w.u.pts} 积分，这次要 ${cost} 积分。可以去仓库卖东西，或领每日积分。`);
+    if (w.u.bag.length + n > BAG_MAX) throw new Bad('仓库满了，请先卖掉一些东西');
+    w.u.pts = r2(w.u.pts - cost);
+    const items = Array.from({ length: n }, () => roll(box, w.u));
+    items.forEach(x => w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, e: x.e, img: x.img, v: x.sell }));
+    save(); return { items: items.map(x => box.pool.indexOf(x)), me: me(w.id, w.u) };
+  } },
+  sell: { fn: (w, b) => {
+    const out = b.all ? w.u.bag : w.u.bag.filter(x => x.id === b.item); if (!out.length) throw new Bad('这个东西已经不在仓库了');
+    w.u.pts = r2(w.u.pts + out.reduce((s, x) => s + x.v, 0)); w.u.bag = b.all ? [] : w.u.bag.filter(x => x.id !== b.item);
+    save(); return { me: me(w.id, w.u) };
+  } },
+  daily: { fn: w => { if (w.u.daily === today()) throw new Bad('今天已经领了'); w.u.daily = today(); w.u.pts = r2(w.u.pts + DAILY); save(); return { me: me(w.id, w.u) }; } },
+  pk: { fn: (w, b) => {
+    const k = db.pk, pick = b.pick === 2 ? 2 : 1; if (w.u.pts < k.cost) throw new Bad(`积分不够，要 ${k.cost} 积分`);
+    const ans = rnd() * 100 < k.p1 ? 1 : 2, win = ans === pick;
+    w.u.pts = r2(w.u.pts - k.cost + (win ? k.reward : 0)); save(); return { ans, win, me: me(w.id, w.u) };
+  } },
+  // ---- main and master
+  users: { role: ['main', 'master'], fn: w => ({ users: Object.entries(db.users).filter(([, u]) => u.role !== 'main' && (w.u.role === 'main' || (u.role === 'user' && u.by === w.id))).map(([id, u]) => row(id, u)) }) },
+  addUser: { role: ['main', 'master'], fn: async (w, b) => {
+    const id = txt(b.id, 20).toLowerCase(), role = w.u.role === 'main' && b.role === 'master' ? 'master' : 'user';
+    if (!/^[a-z0-9_]{3,20}$/.test(id) ) throw new Bad('用户名要 3 到 20 个英文字母或数字');
+    passOk(b.pw);
+    const salt = crypto.randomBytes(16).toString('hex'), h = await hash(b.pw, salt);
+    if (id === MAIN || Object.hasOwn(db.users, id)) throw new Bad('这个用户名有人用了');
+    const n = r2(num(b.pts, 1e5));
+    db.users[id] = { name: txt(b.name, 20) || id, role, by: w.id, ok: true, salt, hash: h, pts: r2(START_PTS + n), bag: [], pity: {}, log: n ? [{ at: Date.now(), n, by: w.id }] : [] };
+    save(); return {};
+  } },
+  points: { role: ['main', 'master'], fn: (w, b) => {
+    const u = b.id === MAIN && w.id === MAIN ? w.u : target(w, b.id), n = r2(num(Math.abs(Number(b.n)), 1e5)) * (Number(b.n) < 0 ? -1 : 1);
+    if (!n) throw new Bad('请填 0.01 到 100000 的积分');
+    const real = r2(Math.max(-u.pts, n)); u.pts = r2(u.pts + real);
+    u.log = [{ at: Date.now(), n: real, by: w.id }, ...(u.log || [])].slice(0, 50); save(); return { pts: u.pts };
+  } },
+  toggleUser: { role: ['main', 'master'], fn: (w, b) => { const u = target(w, b.id); u.ok = !u.ok; if (!u.ok) endSessions(b.id); save(); return {}; } },
+  resetPw: { role: ['main', 'master'], fn: async (w, b) => { const u = target(w, b.id); u.hash = await hash(passOk(b.pw), u.salt); endSessions(b.id); save(); return {}; } },
+  delUser: { role: ['main', 'master'], fn: (w, b) => { target(w, b.id); delete db.users[b.id]; endSessions(b.id); save(); return {}; } },
+  // ---- main only: odds, prizes, PK, pictures
+  saveBox: { role: ['main'], fn: (w, b) => {
+    const x = b.box || {}, old = db.boxes.find(o => o.id === x.id);
+    const pool = (Array.isArray(x.pool) ? x.pool : []).slice(0, 60).map(p => { const per = Math.floor(num(p.per, 1e5)); return { n: txt(p.n) || '奖品', e: txt(p.e, 8) || '🎁', t: ['SP', 'A', 'B', 'C'].includes(p.t) ? p.t : 'C', w: num(p.w), sell: r2(num(p.sell)), per, times: Math.max(1, Math.floor(num(p.times, 1e5))), img: imgId(p.img) }; });
+    if (!pool.length) throw new Bad('最少要有一个奖品');
+    if (pool.some(p => p.per && p.times > p.per)) throw new Bad('“出几次”不能比“每几次”大');
+    if (!pool.some(p => !p.per && p.w > 0)) throw new Bad('最少要有一个用机率的奖品');
+    const cost = r2(num(x.cost, 1e5)); if (!cost) throw new Bad('请填每抽要多少积分');
+    const box = { id: old ? old.id : 'b' + crypto.randomBytes(5).toString('hex'), name: txt(x.name) || '新盲盒', desc: txt(x.desc, 80), cat: ['高爆赏', '零食', '潮玩'].includes(x.cat) ? x.cat : '高爆赏', cost, pitySp: Math.floor(num(x.pitySp, 1e5)), pityA: Math.floor(num(x.pityA, 1e5)), img: imgId(x.img), bg: old ? old.bg : '#ffd23f', e: old ? old.e : '🎁', pool };
+    if (old) db.boxes[db.boxes.indexOf(old)] = box; else db.boxes.push(box);
+    save(); return { shop: shop() };
+  } },
+  delBox: { role: ['main'], fn: (w, b) => { db.boxes = db.boxes.filter(x => x.id !== b.id); save(); return { shop: shop() }; } },
+  savePk: { role: ['main'], fn: (w, b) => {
+    const k = b.pk || {}, p1 = Number(k.p1); if (!(p1 >= 0 && p1 <= 100)) throw new Bad('机率要 0 到 100');
+    const cost = r2(num(k.cost, 1e5)); if (!cost) throw new Bad('请填每次要多少积分');
+    db.pk = { cost, reward: r2(num(k.reward, 1e5)), n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', p1, rows: (Array.isArray(k.rows) ? k.rows : []).slice(0, 10).map(r => ({ n: txt(r.n) || '对战', e: txt(r.e, 8) || '🎲', img: imgId(r.img) })) };
+    save(); return { shop: shop() };
+  } },
+  upload: { role: ['main'], fn: (w, b) => {
+    const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(b.data || ''), buf = m && Buffer.from(m[1], 'base64');
+    if (!buf || buf.length > 600e3 || buf[0] !== 0xff || buf[1] !== 0xd8) throw new Bad('这张图片不能用，请换一张');
+    const id = crypto.randomBytes(12).toString('hex'); fs.writeFileSync(path.join(IMG, id + '.jpg'), buf); return { id };
+  } }
+};
+
+function session(req) {
+  const m = /(?:^|;\s*)sid=([a-f0-9]{48})/.exec(req.headers.cookie || ''); if (!m) return null;
+  const key = sha(m[1]), s = db.sessions[key]; if (!s || s.exp < Date.now()) return null;
+  if (s.id === MAIN && s.mp !== sha(MAIN_PASS)) return null; // changing MAIN_PASSWORD signs everyone out of main
+  const u = Object.hasOwn(db.users, s.id) && db.users[s.id]; return u && u.ok ? { id: s.id, u, key } : null;
+}
+const body = req => new Promise((ok, no) => { let n = 0; const c = []; req.on('data', d => { n += d.length; if (n > 1e6) { no(new Bad('太大了', 413)); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}') || {}); } catch (e) { no(new Bad('资料不对')); } }); req.on('error', no); });
+const PAGE = { '/': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'], '/icon.png': ['icon.png', 'image/png'] };
+const MANIFEST = JSON.stringify({ name: 'Luxora', short_name: 'Luxora', start_url: '/', display: 'standalone', background_color: '#ffffff', theme_color: '#ffffff', icons: [{ src: '/icon.png', sizes: '512x512', type: 'image/png' }] });
+
+http.createServer(async (req, res) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'same-origin');
+  const url = req.url.split('?')[0];
+  const json = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+  try {
+    if (url.startsWith('/api/')) {
+      const name = url.slice(5), a = Object.hasOwn(API, name) && API[name];
+      if (!a) throw new Bad('没有这个功能', 404);
+      if (req.method !== 'POST' || !/^application\/json/.test(req.headers['content-type'] || '')) throw new Bad('不支持', 405);
+      const b = await body(req), w = session(req);
+      if (!a.any && !w) throw new Bad('请先登录', 401);
+      if (a.role && !a.role.includes(w.u.role)) throw new Bad('你没有权限', 403);
+      return json(200, await a.fn(w, b, req, res));
+    }
+    if (url === '/manifest.json') { res.writeHead(200, { 'Content-Type': 'application/manifest+json' }); return res.end(MANIFEST); }
+    const im = /^\/img\/([a-f0-9]{24})$/.exec(url);
+    const f = im ? [path.join(IMG, im[1] + '.jpg'), 'image/jpeg'] : PAGE[url] && [path.join(__dirname, PAGE[url][0]), PAGE[url][1]];
+    if (!f || !fs.existsSync(f[0])) { res.writeHead(404); return res.end('404'); }
+    res.writeHead(200, { 'Content-Type': f[1], 'Cache-Control': im ? 'public, max-age=31536000, immutable' : 'no-cache' });
+    fs.createReadStream(f[0]).pipe(res);
+  } catch (e) {
+    if (!(e instanceof Bad)) console.error(e);
+    if (!res.headersSent) json(e instanceof Bad ? e.code : 500, { error: e instanceof Bad ? e.message : '服务器出错，请再试一次' });
+  }
+}).listen(PORT, '0.0.0.0', () => { console.log('Luxora on ' + PORT + ', data in ' + DIR); if (!MAIN_PASS) console.log('Set MAIN_PASSWORD to sign in as main'); });

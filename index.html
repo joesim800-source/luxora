@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Luxora 虚拟盲盒商城（演示）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="logo"><i>🎁</i>Luxora</div>
+  <div class="hr">
+    <button class="btn alt" id="adminBtn" hidden>后台</button>
+    <button class="btn" id="daily">每日免费领 20 积分</button>
+  </div>
+</header>
+<div class="tabs" id="tabs"></div>
+<div class="grid" id="grid"></div>
+<div class="bar">
+  <button class="btn alt" id="bagBtn">仓库</button>
+  <button class="btn alt" id="accBtn">我的账户</button>
+  <span class="pts">积分：<b id="pts">0</b></span>
+</div>
+<div class="note">Luxora 演示页面：只使用虚拟积分，不收费，抽到的是虚拟物品，不能兑换现金。</div>
+
+<div class="overlay" id="ov"><div class="modal" id="modal"></div></div>
+<div class="overlay" id="say"><div class="modal sm"><div id="sayText"></div><div class="row"><button class="btn" id="sayOk">知道了</button></div></div></div>
+<div class="overlay" id="slot"><div class="slM"><div class="slT"><b>LUXORA</b></div><div class="slG" id="reels"></div><div class="slN" id="slN"></div><div class="slB"><button class="btn" id="slSkip">跳过</button><button class="btn alt" id="slAuto">自动</button></div></div></div>
+
+<script src="app.js"></script>
+</body>
+</html>
