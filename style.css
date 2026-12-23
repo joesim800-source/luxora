@@ -152,3 +152,4 @@ header{padding:10px 14px}.logo{font-size:20px}.logo img{width:38px;height:38px;b
 /* odds on the lower left of each prize picture */
 .pw{position:relative;height:90px;display:flex;align-items:center;justify-content:center;margin-bottom:6px}.pw .te{font-size:44px}.pw img{display:block}
 .od{position:absolute;left:-4px;bottom:0;background:rgba(18,12,30,.9);color:#ffd977;font-size:12px;font-weight:800;line-height:1;padding:4px 7px;border-radius:7px;font-variant-numeric:tabular-nums}
+.rl{font-size:14px;font-weight:700;background:#fff6d6;border-radius:8px;padding:6px 10px;margin:4px 0 10px}.pr input:disabled{background:#eceaf2;color:#555}
