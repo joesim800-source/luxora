@@ -67,7 +67,7 @@ function roll(box, u) {
 const MAIN = 'main', u_pk = u => u.pk || (u.pk = { w: 0, l: 0 });
 function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main', role: 'main', ok: true, pts: 1000, bag: [], pity: {}, log: [] }); }
 const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { sp: c.sp, a: c.a, total: c.total }]));
-const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, e: b.e, img: b.img, v: b.v })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, daily: u.daily === today(), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
+const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, daily: u.daily === today(), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
 const shop = () => ({ boxes: db.boxes, pk: db.pk });
 const fails = new Map();
 const cookie = (req, tok, age) => `sid=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}` + (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
@@ -114,8 +114,8 @@ const API = {
     if (w.u.bag.length + n > BAG_MAX) throw new Bad('仓库满了，请先卖掉一些东西');
     w.u.pts = r2(w.u.pts - cost);
     const items = Array.from({ length: n }, () => roll(box, w.u));
-    items.forEach(x => w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, e: x.e, img: x.img, v: x.bonus || x.sell }));
-    save(); return { items: items.map(x => ({ n: x.n, e: x.e, img: x.img, t: x.t })), me: me(w.id, w.u) };
+    items.forEach(x => w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.bonus || x.sell }));
+    save(); return { items: items.map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t })), me: me(w.id, w.u) };
   } },
   sell: { fn: (w, b) => {
     const out = b.all ? w.u.bag : w.u.bag.filter(x => x.id === b.item); if (!out.length) throw new Bad('这个东西已经不在仓库了');
@@ -152,14 +152,14 @@ const API = {
   // ---- main only: odds, prizes, PK, pictures
   saveBox: { role: ['main'], fn: (w, b) => {
     const x = b.box || {}, old = db.boxes.find(o => o.id === x.id);
-    const pool = (Array.isArray(x.pool) ? x.pool : []).slice(0, 60).map(p => { const per = Math.floor(num(p.per, 1e5)); return { n: txt(p.n) || '奖品', e: txt(p.e, 8) || '🎁', t: ['SP', 'A', 'B', 'C'].includes(p.t) ? p.t : 'C', w: num(p.w), sell: r2(num(p.sell)), bonus: r2(num(p.bonus)), per, times: Math.max(1, Math.floor(num(p.times, 1e5))), img: imgId(p.img) }; });
+    const pool = (Array.isArray(x.pool) ? x.pool : []).slice(0, 60).map(p => { const per = Math.floor(num(p.per, 1e5)); return { n: txt(p.n) || '奖品', en: txt(p.en), e: txt(p.e, 8) || '🎁', t: ['SP', 'A', 'B', 'C'].includes(p.t) ? p.t : 'C', w: num(p.w), sell: r2(num(p.sell)), bonus: r2(num(p.bonus)), per, times: Math.max(1, Math.floor(num(p.times, 1e5))), img: imgId(p.img) }; });
     if (!pool.length) throw new Bad('最少要有一个奖品');
     if (pool.some(p => p.per && p.times > p.per)) throw new Bad('“出几次”不能比“每几次”大');
     if (!pool.some(p => !p.per && p.w > 0)) throw new Bad('最少要有一个用机率的奖品');
     const has = t => pool.some(p => p.t === t && !p.per && p.w > 0);
     if ((num(x.pitySp) >= 1 && !has('SP')) || (num(x.pityA) >= 1 && !has('A'))) throw new Bad('设了保底，就要有一个对应等级、用机率的奖品');
     const cost = r2(num(x.cost, 1e5)); if (!cost) throw new Bad('请填每抽要多少积分');
-    const box = { id: old ? old.id : 'b' + crypto.randomBytes(5).toString('hex'), name: txt(x.name) || '新盲盒', desc: txt(x.desc, 80), cat: ['高爆赏', '卡牌', '零食', '潮玩'].includes(x.cat) ? x.cat : '高爆赏', cost, pitySp: Math.floor(num(x.pitySp, 1e5)), pityA: Math.floor(num(x.pityA, 1e5)), img: imgId(x.img), bg: old ? old.bg : '#ffd23f', e: old ? old.e : '🎁', pool };
+    const box = { id: old ? old.id : 'b' + crypto.randomBytes(5).toString('hex'), name: txt(x.name) || '新盲盒', desc: txt(x.desc, 80), nameEn: txt(x.nameEn), descEn: txt(x.descEn, 120), cat: ['高爆赏', '卡牌', '零食', '潮玩'].includes(x.cat) ? x.cat : '高爆赏', cost, pitySp: Math.floor(num(x.pitySp, 1e5)), pityA: Math.floor(num(x.pityA, 1e5)), img: imgId(x.img), bg: old ? old.bg : '#ffd23f', e: old ? old.e : '🎁', pool };
     if (old) db.boxes[db.boxes.indexOf(old)] = box; else db.boxes.push(box);
     save(); return { shop: shop() };
   } },
@@ -167,7 +167,7 @@ const API = {
   savePk: { role: ['main'], fn: (w, b) => {
     const k = b.pk || {}, p1 = Number(k.p1); if (!(p1 >= 0 && p1 <= 100)) throw new Bad('机率要 0 到 100');
     const cost = r2(num(k.cost, 1e5)); if (!cost) throw new Bad('请填每次要多少积分');
-    db.pk = { cost, reward: r2(num(k.reward, 1e5)), n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', p1, img1: imgId(k.img1), img2: imgId(k.img2), rows: (Array.isArray(k.rows) ? k.rows : []).slice(0, 10).map(r => ({ n: txt(r.n) || '对战', e: txt(r.e, 8) || '🎲', img: imgId(r.img), bg: /^#[0-9a-f]{6}$/i.test(r.bg) ? r.bg : '#ffd23f' })) };
+    db.pk = { cost, reward: r2(num(k.reward, 1e5)), n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', p1, en1: txt(k.en1, 20), en2: txt(k.en2, 20), img1: imgId(k.img1), img2: imgId(k.img2), rows: (Array.isArray(k.rows) ? k.rows : []).slice(0, 10).map(r => ({ n: txt(r.n) || '对战', en: txt(r.en), e: txt(r.e, 8) || '🎲', img: imgId(r.img), bg: /^#[0-9a-f]{6}$/i.test(r.bg) ? r.bg : '#ffd23f' })) };
     save(); return { shop: shop() };
   } },
   upload: { role: ['main'], fn: (w, b) => {
@@ -184,7 +184,7 @@ function session(req) {
   const u = Object.hasOwn(db.users, s.id) && db.users[s.id]; return u && u.ok ? { id: s.id, u, key } : null;
 }
 const body = req => new Promise((ok, no) => { let n = 0; const c = []; req.on('data', d => { n += d.length; if (n > 1e6) { no(new Bad('太大了', 413)); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}') || {}); } catch (e) { no(new Bad('资料不对')); } }); req.on('error', no); });
-const PAGE = { '/': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'], '/icon.png': ['icon.png', 'image/png'] };
+const PAGE = { '/': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/lang.js': ['lang.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'], '/icon.png': ['icon.png', 'image/png'] };
 const MANIFEST = JSON.stringify({ name: 'Luxora', short_name: 'Luxora', start_url: '/', display: 'standalone', background_color: '#0c0a14', theme_color: '#0c0a14', icons: [{ src: '/icon.png', sizes: '512x512', type: 'image/png' }] });
 
 http.createServer(async (req, res) => {

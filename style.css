@@ -128,3 +128,17 @@ header{display:flex;align-items:center;justify-content:space-between;padding:14p
 .hr .btn{padding:7px 11px;font-size:13px;white-space:nowrap}@media(max-width:420px){.logo{font-size:19px}.logo i{width:34px;height:34px}header{padding:12px 10px}}
 .eye{display:block;position:relative}.f .eye input{padding-right:50px}
 .eye button{position:absolute;right:2px;top:0;bottom:0;width:46px;border:0;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+/* layout */
+body{max-width:900px;margin:0 auto;padding-bottom:calc(76px + env(safe-area-inset-bottom))}html{background:#fff}
+header{padding:10px 14px}.logo{font-size:20px}.logo img{width:38px;height:38px;border-radius:10px;display:block}
+.lang{display:inline-flex;border:2px solid var(--ink);border-radius:999px;overflow:hidden;background:#fff;vertical-align:middle}
+.lang button{font:700 13px/1 inherit;font-family:inherit;display:flex;align-items:center;gap:5px;border:0;background:none;color:var(--ink);padding:8px 9px;cursor:pointer;opacity:.5}
+.lang button.on{background:var(--yellow);opacity:1}.lang svg{width:21px;height:14px;border-radius:2px;display:block}
+.hero{margin:14px 14px 0;padding:14px 16px;border-radius:20px;border:3px solid var(--ink);background:radial-gradient(circle at 15% 0,#4a2468,#1c1230 60%,#0c0a14);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hero small{display:block;font-size:13px;color:#e7d9b0}.hero b{font-size:32px;line-height:1.15;color:#ffd977;font-variant-numeric:tabular-nums}
+.hero .btn{font-size:14px;padding:10px 14px;box-shadow:none;border-color:#ffd977}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:14px}.tab{padding:9px 2px;font-size:15px;white-space:nowrap}
+.grid{gap:14px;padding:0 14px 20px}.art{height:130px}.body{padding:10px 12px 12px;gap:4px}.name{font-size:16px;overflow-wrap:anywhere}.note{padding:0 16px 16px}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:6px 10px calc(6px + env(safe-area-inset-bottom));display:flex;gap:6px;border-top:3px solid var(--ink)}
+.bar button{flex:1;font:inherit;font-size:13px;font-weight:700;color:var(--ink);border:0;background:none;border-radius:12px;padding:6px 2px;cursor:pointer}.bar button:active{background:var(--yellow)}.bar i{display:block;font-style:normal;font-size:22px;line-height:1.2}
+.pr .g span{display:none}.pr .g [data-k=en]{grid-column:2}

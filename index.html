@@ -23,26 +23,24 @@
 </head>
 <body>
 <div id="intro"><div class="ry"></div><div class="gl"></div><i style="left:12%;top:70%;animation-delay:0.1s"></i><i style="left:22%;top:40%;animation-delay:0.7s"></i><i style="left:30%;top:80%;animation-delay:0.4s"></i><i style="left:41%;top:25%;animation-delay:0.9s"></i><i style="left:55%;top:74%;animation-delay:0.2s"></i><i style="left:63%;top:34%;animation-delay:0.6s"></i><i style="left:72%;top:82%;animation-delay:0.8s"></i><i style="left:80%;top:50%;animation-delay:0.3s"></i><i style="left:88%;top:68%;animation-delay:1s"></i><i style="left:50%;top:88%;animation-delay:0.5s"></i><i style="left:18%;top:20%;animation-delay:1.1s"></i><i style="left:84%;top:22%;animation-delay:0.45s"></i><svg xmlns="http://www.w3.org/2000/svg" viewBox="80 145 352 290" aria-hidden="true"><defs><linearGradient id="iG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".5" stop-color="#d4a237"/><stop offset="1" stop-color="#7a4f0e"/></linearGradient><linearGradient id="iW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a2a14"/><stop offset="1" stop-color="#3d1408"/></linearGradient></defs><path d="M96 250 Q96 160 256 160 Q416 160 416 250 Z" fill="url(#iW)" stroke="url(#iG)" stroke-width="12" stroke-linejoin="round"/><rect x="96" y="250" width="320" height="170" rx="14" fill="url(#iW)" stroke="url(#iG)" stroke-width="12"/><rect x="150" y="250" width="16" height="170" fill="url(#iG)"/><rect x="346" y="250" width="16" height="170" fill="url(#iG)"/><path d="M236 262 L236 240 Q236 222 256 222 Q276 222 276 240" fill="none" stroke="url(#iG)" stroke-width="10" stroke-linecap="round"/><rect x="226" y="262" width="60" height="50" rx="8" fill="none" stroke="url(#iG)" stroke-width="8"/><text x="256" y="385" font-size="120" font-weight="900" font-family="Georgia,serif" text-anchor="middle" fill="url(#iG)">X</text></svg><b>LUXORA</b><u></u></div>
-<script>(function(){var o=document.getElementById('intro'),t=setTimeout(go,2200);function go(){clearTimeout(t);o.classList.add('out');setTimeout(function(){o.remove()},520)}o.onclick=go})()</script>
+<script>(function(){var o=document.getElementById('intro'),t=setTimeout(go,2200);function go(){clearTimeout(t);o.classList.add('out');setTimeout(function(){o.remove()},520)}o.onclick=go;try{if(sessionStorage.getItem('luxora-nointro')){sessionStorage.removeItem('luxora-nointro');clearTimeout(t);o.remove()}}catch(e){}})()</script>
 <header>
-  <div class="logo"><i>🎁</i>Luxora</div>
-  <div class="hr">
-    <button class="btn alt" id="adminBtn" hidden>后台</button>
-    <button class="btn" id="daily">每日免费领 20 积分</button>
-  </div>
+  <div class="logo"><img src="/icon.png" alt="">Luxora</div>
+  <div class="hr"><span id="flags"></span><button class="btn alt" id="adminBtn" hidden>后台</button></div>
 </header>
+<div class="hero"><div><small>我的积分</small><b id="pts">0</b></div><button class="btn" id="daily">每日免费领 20 积分</button></div>
 <div class="tabs" id="tabs"></div>
-<div style="padding:0 16px 14px"><button class="btn alt" id="installBtn">装到手机主页</button></div>
 <div class="grid" id="grid"></div>
-<div class="bar">
-  <button class="btn alt" id="bagBtn">仓库</button>
-  <button class="btn alt" id="accBtn">My Account</button>
-  <span class="pts">积分：<b id="pts">0</b></span>
-</div>
 <div class="note">Luxora 演示页面：只使用虚拟积分，不收费，抽到的是虚拟物品，不能兑换现金。</div>
+<nav class="bar">
+  <button id="bagBtn"><i>🎁</i><span>仓库</span></button>
+  <button id="accBtn"><i>👤</i><span>我的户口</span></button>
+  <button id="installBtn"><i>📲</i><span>装到主页</span></button>
+</nav>
 <div class="overlay" id="win"><div class="modal" id="winBox"></div></div>
 <div class="overlay" id="ov"><div class="modal" id="modal"></div></div>
 
+<script src="lang.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

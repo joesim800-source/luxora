@@ -53,7 +53,7 @@ function paint() {
 // ---------- login
 function askLogin(msg) {
   editing = true;
-  show(`<h2>登录</h2><div class="d">${esc(msg || '请输入用户名和密码。没有户口，请找管理员开。')}</div>
+  show(`<div class="li"><h2>登录</h2>${flags()}</div><div class="d">${esc(msg || '请输入用户名和密码。没有户口，请找管理员开。')}</div>
     <form id="lf"><label class="f">用户名<input id="lid" autocomplete="username" autocapitalize="off" autocorrect="off"></label>
     <label class="f">密码<input id="lpw" type="password" autocomplete="current-password"></label>
     <div class="res" id="lerr"></div><div class="row"><button class="btn alt" type="button" id="lx">先看看</button><button class="btn" id="lgo">登录</button></div></form>`);
@@ -72,9 +72,9 @@ function renderTabs() {
 }
 function renderGrid() {
   const list = SHOP.boxes.filter(b => CAT === '高爆赏' || b.cat === CAT), k = SHOP.pk;
-  const pk = CAT === '卡牌' && k ? `<div class="pks">${k.rows.map((r, i) => `<div class="card pk" data-pk="${i}"><div class="pki" style="background:${esc(r.bg || '#ffd23f')}">${r.img ? `<img src="/img/${esc(r.img)}" alt="">` : esc(r.e)}</div><div style="flex:1;min-width:0"><div class="name">${esc(r.n)}</div><div class="desc">每次 ${fmt(k.cost)} 积分，猜对拿 ${fmt(k.reward)}</div></div></div>`).join('')}</div>` : '';
+  const pk = CAT === '卡牌' && k ? `<div class="pks">${k.rows.map((r, i) => `<div class="card pk" data-pk="${i}"><div class="pki" style="background:${esc(r.bg || '#ffd23f')}">${r.img ? `<img src="/img/${esc(r.img)}" alt="">` : esc(r.e)}</div><div style="flex:1;min-width:0"><div class="name">${esc(nm(r))}</div><div class="desc">每次 ${fmt(k.cost)} 积分，猜对拿 ${fmt(k.reward)}</div></div></div>`).join('')}</div>` : '';
   $('grid').innerHTML = pk + list.map(b => `<div class="card" data-id="${esc(b.id)}"><div class="art" style="background:${esc(b.bg)}">${b.img ? `<img src="/img/${esc(b.img)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc(b.e)}</div>
-    <div class="body"><div class="name">${esc(b.name)}</div><div class="desc">${esc(b.desc)}</div><div class="price">${fmt(b.cost)} <small>积分 / 抽</small></div></div></div>`).join('');
+    <div class="body"><div class="name">${esc(bn(b))}</div><div class="desc">${esc(bd(b))}</div><div class="price">${fmt(b.cost)} <small>积分 / 抽</small></div></div></div>`).join('');
   $('grid').querySelectorAll('[data-id]').forEach(c => c.onclick = () => openBox(c.dataset.id));
   $('grid').querySelectorAll('[data-pk]').forEach(c => c.onclick = () => openGuess(+c.dataset.pk));
 }
@@ -88,10 +88,10 @@ function openBox(id) {
   const b = boxOf(id); if (!b) return;
   openId = id; editing = false;
   const total = b.pool.reduce((s, x) => s + (x.per ? 0 : x.w), 0) || 1;
-  show(`<h2>${esc(b.name)}</h2><div class="d">${esc(b.desc)} · 每抽 ${fmt(b.cost)} 积分</div>
+  show(`<h2>${esc(bn(b))}</h2><div class="d">${esc(bd(b))} · 每抽 ${fmt(b.cost)} 积分</div>
     <div class="d" id="pity" style="font-weight:700"></div>
     <div style="margin:10px 0"><button class="btn alt" id="dataBtn">查看抽奖数据</button></div>
-    <div class="tiers">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile"><div class="tp">${x.t}</div>${pic(x, 90)}<div>${esc(x.n)}</div><div style="font-weight:700;margin-top:4px">${fmt(x.bonus || x.sell)} 积分</div><div class="sub">${x.per ? `每 ${x.per} 抽出 ${x.times} 次` : fmt(x.w / total * 100) + '%'}</div></div>`).join('')}</div>
+    <div class="tiers">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile"><div class="tp">${x.t}</div>${pic(x, 90)}<div>${esc(nm(x))}</div><div style="font-weight:700;margin-top:4px">${fmt(x.bonus || x.sell)} 积分</div><div class="sub">${x.per ? `每 ${x.per} 抽出 ${x.times} 次` : fmt(x.w / total * 100) + '%'}</div></div>`).join('')}</div>
     <div class="row pdB"><button class="btn alt" id="close">关闭</button>
       <button class="btn" id="draw">抽一次（${fmt(b.cost)} 积分）</button><button class="btn alt" data-auto="1">自动</button>
       <button class="btn" id="draw10">10连抽（${fmt(b.cost * 10)} 积分）</button><button class="btn alt" data-auto="10">自动</button></div>
@@ -144,7 +144,7 @@ async function doDraw(id, n) {
 }
 function popWin(list, note) {
   const many = list.length > 1;
-  $('winBox').innerHTML = `<h2 style="margin:0 0 10px">${many ? '10连抽结果' : '恭喜抽到'}</h2><div class="tiers" style="grid-template-columns:${many ? 'repeat(3,1fr)' : '1fr'}">${[...list].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile">${pic(x, many ? 70 : 140)}<div>${esc(x.n)}</div></div>`).join('')}</div>
+  $('winBox').innerHTML = `<h2 style="margin:0 0 10px">${many ? '10连抽结果' : '恭喜抽到'}</h2><div class="tiers" style="grid-template-columns:${many ? 'repeat(3,1fr)' : '1fr'}">${[...list].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile">${pic(x, many ? 70 : 140)}<div>${esc(nm(x))}</div></div>`).join('')}</div>
     <div class="d">已放进仓库</div>${note ? `<b>${note}</b>` : ''}<div class="row" style="justify-content:center"><button class="btn">好</button></div>`;
   $('win').classList.add('show'); $('win').onclick = () => $('win').classList.remove('show');
 }
@@ -180,7 +180,7 @@ function playSlot(box, list) {
     for (let k = nx; k >= 0; k--) bulb(18 + (bw - 36) * k / nx, bh);
     for (let k = ny; k >= 0; k--) bulb(0, 18 + (bh - 36) * k / ny);
     function finish() {
-      __snd.end(); ov.querySelector('.slN').textContent = many ? '10 连抽完成' : '抽到：' + list[0].n;
+      __snd.end(); ov.querySelector('.slN').textContent = many ? '10 连抽完成' : '抽到：' + nm(list[0]);
       setTimeout(() => { const hit = list.find(x => x.t === 'SP'); if (hit) window.celebrate(hit); setTimeout(resolve, hit ? 3900 : 0); }, 1100);
     }
     $('slSkip').onclick = () => { timers.forEach(clearTimeout); reels.forEach(r => r.stop()); };
@@ -189,7 +189,7 @@ function playSlot(box, list) {
 }
 window.celebrate = function (item) {
   const f = document.createElement('div'); f.className = 'cel';
-  f.innerHTML = `<div id="spBig">SP</div><div id="spMsg">恭喜抽到 ${esc(item.n)}！</div><div id="spReveal">${item.img ? `<img src="/img/${esc(item.img)}" alt="">` : esc(item.e)}</div>`;
+  f.innerHTML = `<div id="spBig">SP</div><div id="spMsg">恭喜抽到 ${esc(nm(item))}！</div><div id="spReveal">${item.img ? `<img src="/img/${esc(item.img)}" alt="">` : esc(item.e)}</div>`;
   document.body.appendChild(f);
   const big = f.querySelector('#spBig');
   big.animate([{ transform: 'scale(.3)' }, { transform: 'scale(1.6)', offset: .85 }, { transform: 'scale(5)', opacity: 0 }], { duration: 1600, fill: 'forwards' });
@@ -203,7 +203,7 @@ function openBag() {
   if (!ME) return askLogin();
   const bag = ME.bag, sum = bag.reduce((s, b) => s + b.v, 0);
   show(`<h2>仓库</h2><div class="d">卖掉的东西会变成积分，卖掉就没有了，要再抽到才有。</div>
-    ${bag.map(b => `<div class="li"><span class="bi">${b.img ? `<img src="/img/${esc(b.img)}" alt="">` : esc(b.e)} ${esc(b.n)}</span><button class="btn alt" data-sell="${b.id}">卖 +${fmt(b.v)}</button></div>`).join('') || '<div class="res">仓库还是空的</div>'}
+    ${bag.map(b => `<div class="li"><span class="bi">${b.img ? `<img src="/img/${esc(b.img)}" alt="">` : esc(b.e)} <span>${esc(nm(b))}</span></span><button class="btn alt" data-sell="${b.id}">卖 +${fmt(b.v)}</button></div>`).join('') || '<div class="res">仓库还是空的</div>'}
     <div class="row">${bag.length ? `<button class="btn" id="sellAll">全部卖掉 +${fmt(sum)}</button>` : ''}<button class="btn alt" id="bclose">关闭</button></div>`, true);
   const sell = async (btn, body) => { btn.disabled = true; try { apply(await api('sell', body)); openBag(); } catch (e) { btn.disabled = false; fail(e); } };
   $('bclose').onclick = hide;
@@ -237,15 +237,15 @@ $('installBtn').onclick = () => {
 
 // ---------- PK
 function openGuess(i) {
-  const k = SHOP.pk, r = k.rows[i] || {}; if (!ME) return askLogin();
+  const k = SHOP.pk, r = k.rows[i] || {}, s1 = LANG === 'en' && k.en1 || k.n1, s2 = LANG === 'en' && k.en2 || k.n2; if (!ME) return askLogin();
   const face = (n, img) => `${img ? `<img src="/img/${esc(img)}" alt="" style="width:60px;height:60px;object-fit:contain;display:block;margin:0 auto">` : ''}${esc(n)}`;
-  show(`${r.img ? `<img src="/img/${esc(r.img)}" alt="" style="width:100%;max-height:180px;object-fit:contain">` : ''}<h2>${esc(r.n)}</h2><div class="d">每次 ${fmt(k.cost)} 积分，猜对拿 ${fmt(k.reward)} 积分。${esc(k.n1)} 开出的机率 ${fmt(k.p1)}%，${esc(k.n2)} 开出的机率 ${fmt(100 - k.p1)}%。</div>
-    <div class="res" id="gres">选一个</div><div class="row" style="justify-content:center"><button class="btn" id="g1">${face(k.n1, k.img1)}</button><button class="btn" id="g2">${face(k.n2, k.img2)}</button></div>
+  show(`${r.img ? `<img src="/img/${esc(r.img)}" alt="" style="width:100%;max-height:180px;object-fit:contain">` : ''}<h2>${esc(nm(r))}</h2><div class="d">每次 ${fmt(k.cost)} 积分，猜对拿 ${fmt(k.reward)} 积分。${esc(s1)} 开出的机率 ${fmt(k.p1)}%，${esc(s2)} 开出的机率 ${fmt(100 - k.p1)}%。</div>
+    <div class="res" id="gres">选一个</div><div class="row" style="justify-content:center"><button class="btn" id="g1">${face(s1, k.img1)}</button><button class="btn" id="g2">${face(s2, k.img2)}</button></div>
     <div class="d" id="gstat" style="text-align:center;margin-top:10px"></div><div class="row"><button class="btn alt" id="gX">关闭</button></div>`);
   const stat = () => { $('gstat').textContent = `猜对 ${ME.pk.w} 次 · 猜错 ${ME.pk.l} 次`; }; stat();
   const play = async pick => {
     $('g1').disabled = $('g2').disabled = true;
-    try { const j = await api('pk', { pick }); apply(j); if (!$('gres')) return; $('gres').textContent = `开出 ${j.ans === 1 ? k.n1 : k.n2}，${j.win ? `猜对了！+${fmt(k.reward)} 积分` : '没猜中。'}`; stat(); } catch (e) { fail(e); }
+    try { const j = await api('pk', { pick }); apply(j); if (!$('gres')) return; $('gres').textContent = `开出 ${j.ans === 1 ? s1 : s2}，${j.win ? `猜对了！+${fmt(k.reward)} 积分` : '没猜中。'}`; stat(); } catch (e) { fail(e); }
     if ($('g1')) $('g1').disabled = $('g2').disabled = false;
   };
   $('g1').onclick = () => play(1); $('g2').onclick = () => play(2); $('gX').onclick = hide;
@@ -272,7 +272,7 @@ async function openUsers(role) {
     <div class="pr"><label class="f">用户名（3 到 20 个英文字母或数字）<input id="uId" autocomplete="off" autocapitalize="off" autocorrect="off"></label><label class="f">名字<input id="uName" maxlength="20" autocomplete="off"></label><label class="f">密码（最少 6 个字，开好后给他）<input id="uPw" autocomplete="off" autocapitalize="off"></label>
       <label class="f">多放多少积分（新户口已送 50）<input id="uPts" inputmode="decimal" value="0"></label><div class="row"><button class="btn" id="uAdd">开户口</button></div></div>
     <h2 style="margin:16px 0 8px">全部户口 (${list.length})</h2>
-    ${list.map(u => `<div class="pr" data-u="${esc(u.id)}"><b style="font-size:16px">${esc(u.name)}</b>${u.ok ? '' : '（已停用）'}<div class="sub">用户名：${esc(u.id)}${main && u.by !== 'main' ? ' · 由 ' + esc(u.by) + ' 开' : ''}</div><div style="margin:4px 0 8px">现在有 <b>${fmt(u.pts)}</b> 积分<div class="sub">${u.log.slice(0, 3).map(l => new Date(l.at).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }) + ' ' + (l.n > 0 ? '+' : '') + l.n + '（' + esc(l.by) + '）').join('、')}</div></div>
+    ${list.map(u => `<div class="pr" data-u="${esc(u.id)}"><b style="font-size:16px">${esc(u.name)}</b>${u.ok ? '' : '（已停用）'}<div class="sub">用户名：${esc(u.id)}${main && u.by !== 'main' ? ' · 由 ' + esc(u.by) + ' 开' : ''}</div><div style="margin:4px 0 8px"><span>现在有</span> <b>${fmt(u.pts)}</b> <span>积分</span><div class="sub">${u.log.slice(0, 3).map(l => new Date(l.at).toLocaleDateString(LANG === 'en' ? 'en-GB' : 'zh-CN', { month: 'numeric', day: 'numeric' }) + ' ' + (l.n > 0 ? '+' : '') + l.n + '（' + esc(l.by) + '）').join(LANG === 'en' ? ', ' : '、')}</div></div>
       <div class="ln"><input class="am" inputmode="decimal" placeholder="积分"><button class="btn" data-a="1">放分</button><button class="btn alt" data-a="-1">扣分</button></div>
       <div class="ln"><input class="np" placeholder="新密码" autocomplete="off" autocapitalize="off"><button class="btn alt" data-a="pw">改密码</button></div>
       <div class="row"><button class="btn alt" data-a="tog">${u.ok ? '停用' : '开通'}</button><button class="btn alt" data-a="del">删除</button></div></div>`).join('') || '<div class="d">还没有户口。</div>'}
@@ -308,7 +308,7 @@ function wireUp(el, msg, saveBtn, done) {
 }
 function openBoxes() {
   editing = true;
-  show(`<h2>盲盒和机率</h2><div class="d">选一个盲盒来修改，或新增一个。</div>${SHOP.boxes.map(b => `<div class="li"><span>${esc(b.name)}</span><button class="btn alt" data-e="${esc(b.id)}">编辑</button></div>`).join('')}
+  show(`<h2>盲盒和机率</h2><div class="d">选一个盲盒来修改，或新增一个。</div>${SHOP.boxes.map(b => `<div class="li"><span>${esc(bn(b))}</span><button class="btn alt" data-e="${esc(b.id)}">编辑</button></div>`).join('')}
     <div class="row"><button class="btn alt" id="bX">返回</button><button class="btn" id="bNew">+ 新盲盒</button></div>`);
   document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => editBox(boxOf(b.dataset.e)));
   $('bX').onclick = openPanel;
@@ -319,14 +319,14 @@ function editBox(b) {
   const rows = b.pool.map(x => ({ ...x })), sum = () => rows.reduce((s, x) => s + num(x.w), 0), t0 = sum() || 1;
   rows.forEach(x => { x.w = +(x.w / t0 * 100).toFixed(3); });
   const isQ = x => Math.floor(num(x.per)) > 0;
-  show(`<h2>编辑盲盒</h2><label class="f">名字<input id="aName" value="${esc(b.name)}"></label><label class="f">说明<input id="aDesc" value="${esc(b.desc)}"></label><label class="f">每抽积分<input id="aCost" inputmode="decimal" value="${b.cost}"></label>
+  show(`<h2>编辑盲盒</h2><label class="f">名字<input id="aName" value="${esc(b.name)}"></label><label class="f">英文名字（可以不填）<input id="aNameE" value="${esc(b.nameEn)}"></label><label class="f">说明<input id="aDesc" value="${esc(b.desc)}"></label><label class="f">英文说明（可以不填）<input id="aDescE" value="${esc(b.descEn)}"></label><label class="f">每抽积分<input id="aCost" inputmode="decimal" value="${b.cost}"></label>
     <label class="f">抽满几次必中 SP（0 = 不保底）<input id="aSp" inputmode="numeric" value="${b.pitySp}"></label><label class="f">抽满几次必中 A（0 = 不保底）<input id="aA" inputmode="numeric" value="${b.pityA}"></label>
     <label class="f">分类<select id="aCat">${CATS.map(c => `<option value="${c}" ${c === b.cat ? 'selected' : ''}>${catName(c)}</option>`).join('')}</select></label><label class="f">照片（不选就保留原来的）<input id="aImg" type="file" accept="image/*"></label>
     <div class="d">每个奖品填自己的中奖机率，全部加起来要等于 100%。机率会公开给玩家看。</div><div class="f" id="aTot"></div><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
     <div class="res" id="aMsg"></div><div class="row">${b.id ? '<button class="btn alt" id="aDel">删除盲盒</button>' : ''}<button class="btn alt" id="aX">返回</button><button class="btn" id="aOk">保存</button></div>`);
   const total = () => { $('aTot').textContent = rows.some(isQ) ? '已设次数的奖品按次数出，其余奖品按机率的比例分' : '目前合计：' + +sum().toFixed(3) + '%'; };
   const paintRows = () => {
-    $('aRows').innerHTML = rows.map((x, i) => `<div class="pr" data-i="${i}"><div class="g"><input data-k="e" value="${esc(x.e)}" aria-label="图标"><input data-k="n" value="${esc(x.n)}" aria-label="奖品名字"></div>
+    $('aRows').innerHTML = rows.map((x, i) => `<div class="pr" data-i="${i}"><div class="g"><input data-k="e" value="${esc(x.e)}" aria-label="图标"><input data-k="n" value="${esc(x.n)}" aria-label="奖品名字"><span></span><input data-k="en" value="${esc(x.en)}" placeholder="英文名（可以不填）" aria-label="英文名（可以不填）"></div>
       <div class="h"><label>等级 <select data-k="t">${['SP', 'A', 'B', 'C'].map(t => `<option ${t === x.t ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>机率% <input data-k="w" inputmode="decimal" value="${esc(x.w)}"></label></div>
       <div class="h"><label>卖出得积分 <input data-k="sell" inputmode="decimal" value="${esc(x.sell || 0)}"></label><label>送积分 <input data-k="bonus" inputmode="decimal" value="${esc(x.bonus || 0)}"></label></div>
       <div class="h"><label>每 <input data-k="per" inputmode="numeric" value="${esc(x.per || 0)}"> 次</label><label>出 <input data-k="times" inputmode="numeric" value="${esc(x.times || 1)}"> 次</label></div><div class="sub">次数填 0 = 用上面的机率</div>
@@ -344,7 +344,7 @@ function editBox(b) {
   $('aX').onclick = openBoxes;
   wireUp($('aImg'), $('aMsg'), $('aOk'), id => { img = id; });
   $('aOk').onclick = async () => {
-    const box = { id: b.id, name: $('aName').value, desc: $('aDesc').value, cost: num($('aCost').value), pitySp: num($('aSp').value), pityA: num($('aA').value), cat: $('aCat').value, img, pool: rows.map(x => ({ ...x, w: num(x.w), sell: num(x.sell), bonus: num(x.bonus), per: num(x.per), times: num(x.times) || 1 })) };
+    const box = { id: b.id, name: $('aName').value, desc: $('aDesc').value, nameEn: $('aNameE').value, descEn: $('aDescE').value, cost: num($('aCost').value), pitySp: num($('aSp').value), pityA: num($('aA').value), cat: $('aCat').value, img, pool: rows.map(x => ({ ...x, w: num(x.w), sell: num(x.sell), bonus: num(x.bonus), per: num(x.per), times: num(x.times) || 1 })) };
     if (!rows.some(isQ) && Math.abs(sum() - 100) > .01) { $('aMsg').textContent = `机率合计是 ${+sum().toFixed(3)}%，要改成 100% 才能保存`; return; }
     $('aOk').disabled = true;
     try { apply(await api('saveBox', { box })); openBoxes(); } catch (e) { $('aMsg').textContent = e.message; $('aOk').disabled = false; }
@@ -354,20 +354,21 @@ function editBox(b) {
 function openPkAdmin() {
   editing = true; const k = JSON.parse(JSON.stringify(SHOP.pk));
   const f = (id, l, v, m) => `<label class="f">${l}<input id="${id}" value="${esc(v)}" ${m ? 'inputmode="decimal"' : ''}></label>`, up = (id, l) => `<label class="f">${l}<input id="${id}" type="file" accept="image/*"></label>`;
-  show(`<h2>PK 设置</h2>${f('kc', '每次积分', k.cost, 1)}${f('kr', '猜对奖励积分', k.reward, 1)}${f('k1', '第一个号码的名字', k.n1)}${f('k2', '第二个号码的名字', k.n2)}${f('kp', '第一个号码开出的机率（%，会公开显示）', k.p1, 1)}
-    ${k.rows.map((r, i) => f('kn' + i, `第 ${i + 1} 个对战名字`, r.n) + up('kf' + i, `第 ${i + 1} 个对战图片`)).join('')}${up('ki1', '第一个号码图片')}${up('ki2', '第二个号码图片')}
+  show(`<h2>PK 设置</h2>${f('kc', '每次积分', k.cost, 1)}${f('kr', '猜对奖励积分', k.reward, 1)}${f('k1', '第一个号码的名字', k.n1)}${f('k1e', '第一个号码的英文名（可以不填）', k.en1)}${f('k2', '第二个号码的名字', k.n2)}${f('k2e', '第二个号码的英文名（可以不填）', k.en2)}${f('kp', '第一个号码开出的机率（%，会公开显示）', k.p1, 1)}
+    ${k.rows.map((r, i) => f('kn' + i, `第 ${i + 1} 个对战名字`, r.n) + f('ke' + i, `第 ${i + 1} 个对战英文名（可以不填）`, r.en) + up('kf' + i, `第 ${i + 1} 个对战图片`)).join('')}${up('ki1', '第一个号码图片')}${up('ki2', '第二个号码图片')}
     <div class="res" id="kMsg"></div><div class="row"><button class="btn alt" id="kX">返回</button><button class="btn" id="kOk">保存</button></div>`);
   $('kX').onclick = openPanel;
   k.rows.forEach((r, i) => wireUp($('kf' + i), $('kMsg'), $('kOk'), id => { r.img = id; }));
   wireUp($('ki1'), $('kMsg'), $('kOk'), id => { k.img1 = id; }); wireUp($('ki2'), $('kMsg'), $('kOk'), id => { k.img2 = id; });
   $('kOk').onclick = async () => {
-    const pk = { ...k, cost: num($('kc').value), reward: num($('kr').value), n1: $('k1').value, n2: $('k2').value, p1: num($('kp').value), rows: k.rows.map((r, i) => ({ ...r, n: $('kn' + i).value })) };
+    const pk = { ...k, cost: num($('kc').value), reward: num($('kr').value), n1: $('k1').value, n2: $('k2').value, en1: $('k1e').value, en2: $('k2e').value, p1: num($('kp').value), rows: k.rows.map((r, i) => ({ ...r, n: $('kn' + i).value, en: $('ke' + i).value })) };
     $('kOk').disabled = true;
     try { apply(await api('savePk', { pk })); openPanel(); } catch (e) { $('kMsg').textContent = e.message; $('kOk').disabled = false; }
   };
 }
 
 // ---------- start
+$('flags').innerHTML = flags();
 const refresh = async () => { if (busy || !ME || document.hidden) return; try { const j = await api('me'); if (!busy) apply(j); } catch (e) {} };
 setInterval(refresh, 30000); document.addEventListener('visibilitychange', refresh);
 (async () => {
