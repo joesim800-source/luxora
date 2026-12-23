@@ -64,6 +64,16 @@ function roll(box, u) {
   return item;
 }
 
+// daily play figures per player: l logins, p plays, s points spent, w points won, g points given by an admin
+if (!db.days) db.days = {};
+function rec(id, u, add) {
+  if (u.role !== 'user') return;
+  const d = today(); if (!db.days[d]) { db.days[d] = {}; Object.keys(db.days).sort().slice(0, -400).forEach(k => delete db.days[k]); }
+  const x = db.days[d][id] || (db.days[d][id] = { l: 0, p: 0, s: 0, w: 0, g: 0 }); x.n = u.name; x.by = u.by;
+  for (const k in add) x[k] = r2(x[k] + add[k]);
+}
+// a visit counts as a login when the player was away for 30 minutes or more
+function seen(id, u, force) { const t = Date.now(); if (force || t - (u.seen || 0) > 30 * 60e3) { rec(id, u, { l: 1 }); save(); } u.seen = t; }
 const MAIN = 'main', u_pk = u => u.pk || (u.pk = { w: 0, l: 0 });
 function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main', role: 'main', ok: true, pts: 1000, bag: [], pity: {}, log: [] }); }
 const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { sp: c.sp, a: c.a, total: c.total }]));
@@ -84,7 +94,7 @@ const row = (id, u) => ({ id, name: u.name, role: u.role, ok: u.ok, pts: u.pts, 
 
 const API = {
   // ---- players
-  me: { any: 1, fn: w => ({ me: w ? me(w.id, w.u) : null, shop: shop(), setup: !MAIN_PASS }) },
+  me: { any: 1, fn: w => (w && seen(w.id, w.u), { me: w ? me(w.id, w.u) : null, shop: shop(), setup: !MAIN_PASS }) },
   login: { any: 1, fn: async (w, b, req, res) => {
     const id = txt(b.id, 20).toLowerCase(), pw = String(b.pw || '').slice(0, 100);
     const key = (req.headers['x-real-ip'] || req.socket.remoteAddress) + '|' + id, f = fails.get(key) || { n: 0, t: 0 };
@@ -94,7 +104,7 @@ const API = {
     else { const x = Object.hasOwn(db.users, id) ? db.users[id] : null; const h = await hash(pw, x ? x.salt : 'x'); if (x && same(h, x.hash)) u = x; }
     if (!u) { if (fails.size > 5000) fails.clear(); fails.set(key, { n: Date.now() - f.t < 10 * 60e3 ? f.n + 1 : 1, t: Date.now() }); throw new Bad('用户名或密码不对', 401); }
     if (!u.ok) throw new Bad('这个户口停用了，请联系管理员', 403);
-    fails.delete(key);
+    fails.delete(key); seen(id, u, true);
     const tok = crypto.randomBytes(24).toString('hex');
     for (const [k, s] of Object.entries(db.sessions)) if (s.exp < Date.now()) delete db.sessions[k];
     db.sessions[sha(tok)] = { id, exp: Date.now() + 30 * 864e5, mp: id === MAIN ? sha(MAIN_PASS) : undefined };
@@ -115,6 +125,7 @@ const API = {
     w.u.pts = r2(w.u.pts - cost);
     const items = Array.from({ length: n }, () => roll(box, w.u));
     items.forEach(x => w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.bonus || x.sell }));
+    rec(w.id, w.u, { p: n, s: cost, w: items.reduce((s, x) => s + (x.bonus || x.sell), 0) });
     save(); return { items: items.map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t })), me: me(w.id, w.u) };
   } },
   sell: { fn: (w, b) => {
@@ -126,10 +137,26 @@ const API = {
   pk: { fn: (w, b) => {
     const k = db.pk, pick = b.pick === 2 ? 2 : 1; if (w.u.pts < k.cost) throw new Bad(`积分不够，要 ${k.cost} 积分`);
     const ans = rnd() * 100 < k.p1 ? 1 : 2, win = ans === pick;
-    w.u.pts = r2(w.u.pts - k.cost + (win ? k.reward : 0)); u_pk(w.u)[win ? 'w' : 'l']++; save(); return { ans, win, me: me(w.id, w.u) };
+    w.u.pts = r2(w.u.pts - k.cost + (win ? k.reward : 0)); u_pk(w.u)[win ? 'w' : 'l']++; rec(w.id, w.u, { p: 1, s: k.cost, w: win ? k.reward : 0 }); save(); return { ans, win, me: me(w.id, w.u) };
   } },
   // ---- main and master
   users: { role: ['main', 'master'], fn: w => ({ users: Object.entries(db.users).filter(([, u]) => u.role !== 'main' && (w.u.role === 'main' || (u.role === 'user' && u.by === w.id))).map(([id, u]) => row(id, u)) }) },
+  report: { role: ['main', 'master'], fn: (w, b) => {
+    const ok = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? v : today(); let from = ok(b.from), to = ok(b.to); if (from > to) [from, to] = [to, from];
+    const mine = x => w.u.role === 'main' || x.by === w.id, zero = () => ({ l: 0, p: 0, s: 0, w: 0, g: 0 }), sum = (a, x) => { for (const k of 'lpswg') a[k] = r2(a[k] + x[k]); return a; };
+    const rows = new Map(), days = [], total = zero();
+    for (const [id, u] of Object.entries(db.users)) if (u.role === 'user' && mine(u)) rows.set(id, { id, name: u.name, pts: u.pts, ...zero() });
+    for (const d of Object.keys(db.days).filter(k => k >= from && k <= to).sort().reverse()) {
+      const t = { d, ...zero(), c: 0 };
+      for (const [id, x] of Object.entries(db.days[d])) if (mine(x)) {
+        if (!rows.has(id)) rows.set(id, { id, name: x.n, gone: true, pts: 0, ...zero() });
+        sum(rows.get(id), x); sum(t, x); sum(total, x); if (x.p) t.c++;
+      }
+      days.push(t);
+    }
+    const list = [...rows.values()].sort((a, z) => z.p - a.p || z.l - a.l);
+    return { today: today(), from, to, rows: list, days, total: { ...total, all: list.filter(x => !x.gone).length, c: list.filter(x => x.p).length, pts: r2(list.reduce((s, x) => s + x.pts, 0)) } };
+  } },
   addUser: { role: ['main', 'master'], fn: async (w, b) => {
     const id = txt(b.id, 20).toLowerCase(), role = w.u.role === 'main' && b.role === 'master' ? 'master' : 'user';
     if (!/^[a-z0-9_]{3,20}$/.test(id) ) throw new Bad('用户名要 3 到 20 个英文字母或数字');
@@ -143,7 +170,7 @@ const API = {
   points: { role: ['main', 'master'], fn: (w, b) => {
     const u = b.id === MAIN && w.id === MAIN ? w.u : target(w, b.id), n = r2(num(Math.abs(Number(b.n)), 1e5)) * (Number(b.n) < 0 ? -1 : 1);
     if (!n) throw new Bad('请填 0.01 到 100000 的积分');
-    const real = r2(Math.max(-u.pts, n)); u.pts = r2(u.pts + real); u.given = r2((u.given || 0) + real);
+    const real = r2(Math.max(-u.pts, n)); u.pts = r2(u.pts + real); u.given = r2((u.given || 0) + real); rec(b.id, u, { g: real });
     u.log = [{ at: Date.now(), n: real, by: w.id }, ...(u.log || [])].slice(0, 50); save(); return { pts: u.pts };
   } },
   toggleUser: { role: ['main', 'master'], fn: (w, b) => { const u = target(w, b.id); u.ok = !u.ok; if (!u.ok) endSessions(b.id); save(); return {}; } },

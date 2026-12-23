@@ -259,9 +259,9 @@ function openPanel() {
   const card = (id, t, d) => `<button class="btn alt pn" id="${id}">${t}<span>${d}</span></button>`;
   show(`<h2>后台 · Main</h2><div class="d">你是最高级，全部都可以控制。</div>
     ${ME.noVolume ? '<div class="warn">还没有加 Volume：每次更新，户口、积分和设置都会清空。请在 Railway 给 luxora 加 Volume，路径填 /data。</div>' : ''}
-    ${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
+    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
     <div class="row"><button class="btn alt" id="pnS">给自己加 100 积分</button><button class="btn alt" id="pnX">关闭</button></div>`);
-  $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnP').onclick = openPkAdmin; $('pnX').onclick = hide;
+  $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnP').onclick = openPkAdmin; $('pnX').onclick = hide;
   $('pnS').onclick = async () => { try { await api('points', { id: 'main', n: 100 }); apply(await api('me')); } catch (e) { fail(e); } };
 }
 async function openUsers(role) {
@@ -276,8 +276,8 @@ async function openUsers(role) {
       <div class="ln"><input class="am" inputmode="decimal" placeholder="积分"><button class="btn" data-a="1">放分</button><button class="btn alt" data-a="-1">扣分</button></div>
       <div class="ln"><input class="np" placeholder="新密码" autocomplete="off" autocapitalize="off"><button class="btn alt" data-a="pw">改密码</button></div>
       <div class="row"><button class="btn alt" data-a="tog">${u.ok ? '停用' : '开通'}</button><button class="btn alt" data-a="del">删除</button></div></div>`).join('') || '<div class="d">还没有户口。</div>'}
-    <div class="row"><button class="btn alt" id="uX">${main ? '返回' : '关闭'}</button></div>`);
-  $('uX').onclick = main ? openPanel : hide;
+    <div class="row">${main ? '' : '<button class="btn" id="uR">数据报表</button>'}<button class="btn alt" id="uX">${main ? '返回' : '关闭'}</button></div>`);
+  $('uX').onclick = main ? openPanel : hide; if ($('uR')) $('uR').onclick = () => openReport();
   const run = async (btn, name, body, ok) => { btn.disabled = true; try { await api(name, body); const y = $('modal').scrollTop; await openUsers(role); $('modal').scrollTop = y; if (ok) say(ok); } catch (e) { btn.disabled = false; fail(e); } };
   $('uAdd').onclick = () => { const id = $('uId').value.trim().toLowerCase(); run($('uAdd'), 'addUser', { id, name: $('uName').value, pw: $('uPw').value, pts: num($('uPts').value), role }, `户口开好了。用户名：${id}。把用户名和密码给他就可以登录。`); };
   document.querySelectorAll('[data-u]').forEach(el => {
@@ -287,6 +287,27 @@ async function openUsers(role) {
     q('tog').onclick = () => run(q('tog'), 'toggleUser', { id });
     twice(q('del'), '再按一次删除', b => run(b, 'delUser', { id }));
   });
+}
+// win is green, loss is red
+const net = v => { v = Math.round(v * 100) / 100; return `<b class="${v < 0 ? 'neg' : v > 0 ? 'pos' : ''}">${v > 0 ? '+' : ''}${fmt(v)}</b>`; };
+async function openReport(from, to) {
+  let j; try { j = await api('report', { from, to }); } catch (e) { return fail(e); }
+  editing = true;
+  const shift = n => { const d = new Date(j.today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const R = [['今天', j.today, j.today], ['昨天', shift(-1), shift(-1)], ['7 天', shift(-6), j.today], ['本月', j.today.slice(0, 8) + '01', j.today]], t = j.total;
+  const on = R.findIndex(q => q[1] === j.from && q[2] === j.to), box = (l, v) => `<div><span>${l}</span><strong>${v}</strong></div>`;
+  show(`<h2>数据报表</h2><div class="rq">${R.map((q, i) => `<button class="btn ${i === on ? '' : 'alt'}" data-q="${i}">${q[0]}</button>`).join('')}</div>
+    <div class="rd"><label>由 <input type="date" id="rF" value="${j.from}" max="${j.today}"></label><label>到 <input type="date" id="rT" value="${j.to}" max="${j.today}"></label></div>
+    <div class="rs">${box('有玩的人', t.c + ' / ' + t.all)}${box('登录次数', t.l)}${box('玩的次数', t.p)}${box('总共用了', fmt(t.s))}${box('总共赢回', fmt(t.w))}${box('玩家输赢', net(t.w - t.s))}</div>
+    <h2>每个玩家</h2><table class="rt"><thead><tr><th>名字</th><th>现有积分</th><th>登入</th><th>玩</th><th>输赢</th></tr></thead><tbody>
+    ${j.rows.map(x => `<tr><td><b data-raw>${esc(x.name)}</b><small data-raw>${esc(x.id)}</small>${x.gone ? '<small>已删除</small>' : ''}</td><td>${fmt(x.pts)}</td><td>${x.l}</td><td>${x.p}</td><td>${net(x.w - x.s)}<small>用 ${fmt(x.s)}</small><small>赢 ${fmt(x.w)}</small></td></tr>`).join('') || '<tr><td colspan="5">还没有玩家</td></tr>'}</tbody>
+    <tfoot><tr><td>全部</td><td>${fmt(t.pts)}</td><td>${t.l}</td><td>${t.p}</td><td>${net(t.w - t.s)}</td></tr></tfoot></table>
+    ${j.days.length > 1 ? `<h2 style="margin-top:18px">每天</h2><table class="rt"><thead><tr><th>日期</th><th>几个人玩</th><th>登入</th><th>玩</th><th>输赢</th></tr></thead><tbody>${j.days.map(d => `<tr><td>${d.d.slice(8)}/${d.d.slice(5, 7)}</td><td>${d.c}</td><td>${d.l}</td><td>${d.p}</td><td>${net(d.w - d.s)}</td></tr>`).join('')}</tbody></table>` : ''}
+    <div class="d" style="margin-top:12px">输赢 = 抽到的东西可以卖的积分，减掉用掉的积分。红色是玩家输，绿色是玩家赢。10连抽算 10 次。</div>
+    <div class="row pdR"><button class="btn alt" id="rX">返回</button></div>`, true);
+  $('rX').onclick = openPanel;
+  document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => openReport(R[b.dataset.q][1], R[b.dataset.q][2]));
+  $('rF').onchange = $('rT').onchange = () => { if ($('rF').value && $('rT').value) openReport($('rF').value, $('rT').value); };
 }
 async function upload(file) {
   const bmp = await createImageBitmap(file);
