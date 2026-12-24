@@ -176,7 +176,7 @@ function openBox(id) {
   openId = id; editing = false;
   const odds = oddsOf(b);
   show(`<div class="bxH"><button id="close" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><h2>${esc(bn(b))}</h2><button class="btn alt" data-arm></button></div>
-    <div class="bxP"><div class="bxT">一共 <b id="tot">${b.st.total}</b> 抽</div><div class="bxR"><div class="bxO">${['SP', 'A', 'B', 'C'].map(t => `<div><b>${t} 赏</b><span data-tier="${t}">${tierPct(b, t)}</span></div>`).join('')}</div><button class="btn" id="dataBtn">抽奖数据</button></div></div>
+    <div class="bxP"><div class="bxT">一共 <b id="tot">${b.st.total}</b> 抽</div><div class="bxR"><div class="bxO">${['SP', 'A', 'B', 'C'].map(t => `<div><b>${t} 赏</b><span data-tier="${t}">${tierPct(b, t)}</span></div>`).join('')}</div><button class="btn" id="dataBtn">抽奖记录</button></div></div>
     <div class="d">${esc(bd(b))} · 每抽 ${fmt(b.cost)} 积分</div><div class="d" id="pity" style="font-weight:700"></div>${b.cool ? '<div class="sub">有人抽中 SP 之后，要隔一段才会再出 SP。显示的是平均机率。</div>' : b.pool.some(x => x.av) ? '<div class="sub">显示的是平均机率。</div>' : ''}
     <div class="bxG">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t] || (q.bonus || q.sell) - (p.bonus || p.sell)).map(x => `<div class="tile"><div class="tp t${x.t}">${x.t}</div><div class="pw">${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span class="te">${esc(x.e || '🎁')}</span>`}<span class="od" data-od="${esc(x.id)}">${esc(odds(x))}</span></div><div class="tn">${esc(nm(x))}</div><div class="tv">${fmt(x.bonus || x.sell)} 积分</div></div>`).join('')}</div>
     <div class="bxB">${[1, 3, 5, 10].map(n => `<button class="btn" id="draw${n > 1 ? n : ''}" data-draw="${n}"><b>抽 ${n} 次</b><small>${fmt(b.cost * n)} 积分</small></button>`).join('')}</div>
@@ -196,14 +196,21 @@ function paintBox() {
   b.pool.forEach(x => { const el = document.querySelector(`[data-od="${x.id}"]`); if (el) el.textContent = odds(x); });
   if ($('hist') && !$('hist').hidden) openHist(b);
 }
+// draw records: the running count in red, every finished count in blue with the player who ended it
+let histT = 'SP';
 function openHist(b) {
-  const c = statOf(b), h = $('hist');
-  const stat = (l, v, s, bg) => `<div class="st" style="background:${bg}${bg[0] === '#' ? ';color:#17141f' : ''}"><b>${l}</b><strong>${v}</strong><span>${s}</span></div>`;
-  const bar = (l, v, max) => `<div class="hb"><b>${l}</b><div><i style="width:${Math.min(100, v / (max || 100) * 100)}%"></i></div><span>${v} 抽</span></div>`;
-  h.innerHTML = `<div class="li"><b style="font-size:18px">抽奖数据</b><button class="btn alt" id="histX">收起</button></div>
-    <div class="sts">${stat('总抽数', c.total, `我抽了 ${(ME && ME.stats[b.id] || { total: 0 }).total} 次`, 'var(--card)')}${stat('SP', c.sp, '大家一起累积，有人中就归 0', '#f5873a')}${stat('A', c.a, '大家一起累积，有人中就归 0', '#ffd23f')}</div><div class="d">这里的次数是全部玩家加起来的。任何一个人抽到 SP，大家的 SP 次数一起归 0，再重新累积。</div>${b.pool.some(x => x.av) ? '<div class="d">有些奖品要大家一起抽够次数之后才会出，出了再重新累积。显示的是平均机率。</div>' : ''}${bar('SP', c.sp, b.pitySp)}${bar('A', c.a, b.pityA)}`;
+  const c = statOf(b), h = $('hist'), sp = histT === 'SP', now = sp ? c.sp : c.a, old = (sp ? c.hs : c.ha) || [], p = b.pool.reduce((s, x) => s + (x.t === histT ? x.o : 0), 0), avg = p > 0 ? Math.round(100 / p) : 0;
+  const top = Math.max(10, now, avg, ...old.map(x => x.n)) * 1.2, unit = 10 ** Math.floor(Math.log10(top)), max = [1, 2, 4, 5, 10].map(k => k * unit).find(v => v >= top), at = v => v / max * 100;
+  const line = (who, n, live) => `<div class="hr1 ${live ? 'live' : ''}"><i class="pl" style="background:${live ? 'var(--red)' : hue(who)}" data-raw>${live ? '?' : first(who)}</i><b ${live ? '' : 'data-raw'}>${live ? '现在' : esc(who)}</b><div><u style="width:${at(n)}%"></u><em>${n}</em></div></div>`;
+  h.innerHTML = `<div class="li"><b style="font-size:18px">抽奖记录</b><button class="btn alt" id="histX">收起</button></div>
+    <div class="hn"><div><strong>${c.sp}</strong><span>抽还没出</span><em class="tSP">SP</em></div><div><strong>${c.a}</strong><span>抽还没出</span><em class="tA">A</em></div></div>
+    <div class="hc"><div class="hh"><div><b>${histT} <span>${avg ? `平均 ${avg} 抽出一次` : ''}</span></b>${old.length ? `<small>最近 ${old.length} 次平均 ${Math.round(old.reduce((s, x) => s + x.n, 0) / old.length)} 抽</small>` : ''}</div><div class="hs">${['SP', 'A'].map(t => `<button data-ht="${t}" class="${t === histT ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+    <div class="hg">${avg ? `<div class="hv"><s style="left:${at(avg)}%"></s></div>` : ''}${line('', now, true)}${old.map(x => line(x.who, x.n)).join('')}<div class="hx"><span>谁中了</span><div><span>0</span><span>${max / 2}</span><span>${max}</span></div></div></div>${old.length ? '' : `<div class="sub">还没有记录。有人抽到 ${histT}，就会写在这里。</div>`}</div>
+    <div class="d">次数是全部玩家一起算的。有人抽到，红色就停下来变蓝色，然后从 0 重新开始。</div><div class="sub">我抽了 ${(ME && ME.stats[b.id] || { total: 0 }).total} 次</div>`;
   h.hidden = false; $('histX').onclick = () => { h.hidden = true; };
+  h.querySelectorAll('[data-ht]').forEach(q => q.onclick = () => { histT = q.dataset.ht; openHist(boxOf(b.id)); });
 }
+setInterval(() => { if (ME && !busy && !document.hidden && $('hist') && !$('hist').hidden) refresh(); }, 4000);
 
 // ---------- draw and auto
 function syncAuto() { document.querySelectorAll('[data-auto]').forEach(b => { const on = +b.dataset.auto === auto; b.textContent = on ? '停' : '自动'; b.classList.toggle('alt', !on); }); }

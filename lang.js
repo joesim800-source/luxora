@@ -14,6 +14,7 @@ document.addEventListener('click', e => {
 });
 
 const DICT = {
+  '抽奖记录': 'Draw records', '抽还没出': 'draws without', '现在': 'Now', '谁中了': 'Won by', '次数是全部玩家一起算的。有人抽到，红色就停下来变蓝色，然后从 0 重新开始。': 'Draws of all players are counted together. When someone wins, the red bar stops and turns blue, and the count starts again from 0.',
   '每个号码中的机率': 'Odds of each number', '没有填，每个号码机会一样': 'Empty: every number has the same chance', '加起来 100%': 'Adds up to 100%', '这是拿到 SP 的机会，其他奖品照样随机分': 'This is the chance of getting SP; the other prizes are still dealt at random', '每个号码的机率加起来要 100%': 'The odds of the numbers must add up to 100%',
   '后台': 'Admin', '每日免费领 5 积分': 'Claim 5 free pts', '今天已领取': 'Claimed today', '装到主页': 'Install', '仓库': 'Storage', '我的户口': 'Account', '我的': 'Me', '我的积分': 'My points', '积分': 'pts',
   '高爆赏': 'Hot', '零食': 'Snacks', '潮玩': 'Toys', '知道了': 'OK', '好': 'OK', '关闭': 'Close', '取消': 'Cancel', '保存': 'Save', '返回': 'Back', '编辑': 'Edit', '删除': 'Delete', '删': 'Delete',
@@ -61,6 +62,7 @@ const DICT = {
   '热浪传说': 'Heatwave Legend', '火凤凰系列': 'Phoenix series', '火凤凰': 'Phoenix', '月影卡': 'Moonshadow Card', '海浪卡': 'Ocean Card', '星光卡': 'Starlight Card', '草叶卡': 'Leaf Card', '小礼物': 'Small Gift', '食光宝盒': 'Snack Time Box', '零食主题': 'Snack theme', '零食大礼包': 'Mega Snack Pack', '巧克力礼盒': 'Chocolate Gift Box', '饼干盒': 'Cookie Box', '糖果': 'Candy', '陀螺战斗赏': 'Spinner Battle', '玩具主题': 'Toy theme', '传说陀螺': 'Legend Spinner', '金属陀螺': 'Metal Spinner', '发射器': 'Launcher', '贴纸': 'Sticker', '星海对决': 'Star Duel', '火焰竞技': 'Flame Arena', '月影神秘': 'Moon Mystery'
 };
 const PAT = [
+  [/^平均 (\d+) 抽出一次$/, '1 in $1 draws on average'], [/^最近 (\d+) 次平均 (\d+) 抽$/, 'Last $1: $2 draws on average'], [/^还没有记录。有人抽到 (SP|A)，就会写在这里。$/, 'No records yet. They appear here when someone gets $1.'],
   [/^(\d) 号 %$/, 'No. $1 %'], [/^现在加起来 ([\d.]+)%，要刚好 100%$/, 'Now $1%; it must be exactly 100%'],
   [/^每人 ([\d.]+) 积分。人齐后，下面的奖品随机分给大家，一人一个，人人有奖。拿到 SP 的机会写在号码上。$/, '$1 pts each. When everyone is in, the prizes below are dealt out, one each. The chance of getting SP is on each number.'],
   [/^每人 ([\d.]+) 积分。随机开出一个号码，选中的人可以转奖品，转到什么拿什么。每个号码的机会写在号码上，每个奖品机会不一定一样。$/, '$1 pts each. One number is drawn; whoever picked it spins for a prize. The chance of each number is on the number; prizes may have different chances.'],

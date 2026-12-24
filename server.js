@@ -113,8 +113,10 @@ function roll(box, u) {
   const of = t => box.pool.filter(x => x.t === t && !counted(x) && x.w > 0);
   if (!hit && !paced && box.pitySp && item.t !== 'SP' && c.sp >= box.pitySp && of('SP').length) item = pickFrom(of('SP'));
   else if (!hit && item.t !== 'SP' && item.t !== 'A' && box.pityA && c.a >= box.pityA && of('A').length) item = pickFrom(of('A'));
-  if (item.t === 'SP') { c.sp = 0; c.next = 0; }
-  if (item.t === 'A') c.a = 0;
+  // how many draws it took and who got it, newest first; then the count starts again from 0
+  const log = (k, n) => { c[k] = [{ who: mask(u.name), n }, ...(c[k] || [])].slice(0, 20); };
+  if (item.t === 'SP') { log('hs', c.sp); c.sp = 0; c.next = 0; }
+  if (item.t === 'A') { log('ha', c.a); c.a = 0; }
   return item;
 }
 
@@ -143,7 +145,7 @@ if (!db.feed) db.feed = db.wins.map(({ who, at, ...x }) => ({ id: crypto.randomB
 const spFeed = () => db.feed.filter(f => f.items.some(x => x.t === 'SP'));
 const feed = (u, src, items) => { if (!u || u.role !== 'user' || !items.some(x => x.t === 'SP')) return; db.feed.unshift({ id: crypto.randomBytes(5).toString('hex'), who: mask(u.name), at: Date.now(), n: src.name || src.n, en: src.en, pk: src.pk, items: items.map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t, v: x.v })) }); db.feed = db.feed.slice(0, 200); };
 const mask = n => { const c = [...String(n || '')]; return c.length < 2 ? (c[0] || '') + '*' : c.slice(0, Math.min(2, Math.ceil(c.length / 2))).join('') + '**'; };
-const shop = u => ({ pk: pkView(u), fest: festNow(), wins: db.wins.slice(0, 10), last: spFeed().slice(0, 3).map(f => { const x = f.items.filter(x => x.t === 'SP').sort((p, q) => q.v - p.v)[0]; return { e: x.e, img: x.img }; }), boxes: db.boxes.map(b => { const c = poolOf(b.id), o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, lo: undefined, hi: undefined, ...(u && u.role === 'main' ? { lo: b.lo, hi: b.hi } : {}), cool: !!plan(b).pace, st: { sp: c.sp, a: c.a, total: c.total }, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(ev > 1 || (x.t === 'SP' && plan(b).pace) ? { av: true } : {}), ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
+const shop = u => ({ pk: pkView(u), fest: festNow(), wins: db.wins.slice(0, 10), last: spFeed().slice(0, 3).map(f => { const x = f.items.filter(x => x.t === 'SP').sort((p, q) => q.v - p.v)[0]; return { e: x.e, img: x.img }; }), boxes: db.boxes.map(b => { const c = poolOf(b.id), o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, lo: undefined, hi: undefined, ...(u && u.role === 'main' ? { lo: b.lo, hi: b.hi } : {}), cool: !!plan(b).pace, st: { sp: c.sp, a: c.a, total: c.total, hs: c.hs || [], ha: c.ha || [] }, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(ev > 1 || (x.t === 'SP' && plan(b).pace) ? { av: true } : {}), ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
 // chances of PK prizes in %: as typed; under 100 the rest goes to the biggest, over 100 it is taken from it; nothing typed = all equal
 function spinOdds(l) {
   if (!l.some(x => x.w > 0)) return l.map(() => 100 / l.length);
