@@ -104,7 +104,7 @@ function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main',
 const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { total: c.total }]));
 const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, daily: u.daily === today(), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
 // weights and counts go to main only; everyone else gets the real chance
-const shop = u => ({ pk: pkView(u), boxes: db.boxes.map(b => { const c = poolOf(b.id), o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, st: { sp: c.sp, a: c.a, total: c.total }, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(ev > 1 ? { av: true } : {}), ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
+const shop = u => ({ pk: pkView(u), fest: festNow(), boxes: db.boxes.map(b => { const c = poolOf(b.id), o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, st: { sp: c.sp, a: c.a, total: c.total }, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(ev > 1 ? { av: true } : {}), ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
 // chances of PK prizes in %: as typed; under 100 the rest goes to the biggest, over 100 it is taken from it; nothing typed = all equal
 function spinOdds(l) {
   if (!l.some(x => x.w > 0)) return l.map(() => 100 / l.length);
@@ -141,6 +141,30 @@ function playRoom(r) {
 // nobody came for a day: close the table and give the points back
 function closeOld() { const old = db.rooms.filter(r => r.st === 'wait' && Date.now() - r.at > 24 * 3600e3); if (!old.length) return; old.forEach(r => r.in.forEach(p => refund(r, p))); db.rooms = db.rooms.filter(r => !old.includes(r)); save(); }
 closeOld(); setInterval(closeOld, 10 * 60e3).unref();
+// festivals: decorations come up by themselves some days before and go away after. `md` = same date every year; `d` = by year (main can change or add)
+const FEST = {
+  xmas: { md: '12-25', b: 10, a: 1, zh: '圣诞快乐！', en: 'Merry Christmas!' },
+  ny: { md: '01-01', b: 4, a: 1, zh: '新年快乐！', en: 'Happy New Year!' },
+  cny: { d: { 2027: '2027-02-06', 2028: '2028-01-26' }, b: 10, a: 14, zh: '新春快乐，万事如意！', en: 'Happy Chinese New Year!' },
+  raya: { d: { 2027: '2027-03-10', 2028: '2028-02-27' }, b: 7, a: 7, zh: '开斋节快乐！', en: 'Selamat Hari Raya Aidilfitri!' },
+  wesak: { d: { 2027: '2027-05-20', 2028: '2028-05-09' }, b: 3, a: 0, zh: '卫塞节快乐，平安吉祥', en: 'Happy Wesak Day' },
+  duanwu: { d: { 2027: '2027-06-09', 2028: '2028-05-28' }, b: 5, a: 0, zh: '端午安康，吃粽子咯！', en: 'Happy Dumpling Festival!' },
+  deepa: { d: { 2027: '2027-10-28', 2028: '2028-10-17' }, b: 7, a: 1, zh: '屠妖节快乐！', en: 'Happy Deepavali!' },
+  dongzhi: { d: { 2026: '2026-12-22', 2027: '2027-12-22', 2028: '2028-12-21' }, b: 2, a: 0, zh: '冬至快乐，吃汤圆咯！', en: 'Happy Winter Solstice!' }
+};
+if (!db.fest) db.fest = { mode: 'auto', items: {} };
+const festItem = k => { const f = FEST[k], o = db.fest.items[k] || {}; return { on: true, b: f.b, a: f.a, zh: f.zh, en: f.en, ...o, d: { ...f.d, ...o.d } }; };
+const festDay = (k, y) => FEST[k].md ? y + '-' + FEST[k].md : festItem(k).d[y] || '', dayGap = (x, y) => Math.round((Date.parse(x) - Date.parse(y)) / 864e5);
+const festYears = () => { const y = +today().slice(0, 4); return [y - 1, y, y + 1, y + 2]; };
+// this or the next time the festival comes round
+const festNext = k => festYears().map(y => festDay(k, y)).find(d => d && dayGap(d, today()) >= -festItem(k).a) || '';
+function festNow() {
+  let k = db.fest.mode;
+  if (k === 'auto') k = Object.keys(FEST).filter(q => { const i = festItem(q), n = festNext(q); return i.on && n && dayGap(n, today()) <= i.b; }).sort((p, q) => Math.abs(dayGap(festNext(p), today())) - Math.abs(dayGap(festNext(q), today())))[0];
+  if (!FEST[k]) return null;
+  const i = festItem(k); return { k, zh: i.zh, en: i.en };
+}
+const festAll = () => ({ mode: db.fest.mode, items: Object.keys(FEST).map(k => { const i = festItem(k); return { k, on: i.on, b: i.b, a: i.a, zh: i.zh, en: i.en, date: festNext(k), fixed: !!FEST[k].md }; }) });
 const fails = new Map();
 const cookie = (req, tok, age) => `sid=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}` + (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
 
@@ -282,6 +306,16 @@ const API = {
     db.rooms.push({ id: crypto.randomBytes(5).toString('hex'), name: txt(b.name, 24) || 'PK 房间', cost, size, prizes: copy((db.pk.rows.find(x => x.id === b.prizes) || {}).prizes), inv, in: [], st: 'wait', at: Date.now() }); save(); return roomsFor(w);
   } },
   delRoom: { role: ['main'], fn: (w, b) => { const r = findRoom(b.id); r.in.forEach(p => refund(r, p)); db.rooms = db.rooms.filter(x => x !== r); save(); return roomsFor(w); } },
+  fest: { role: ['main'], fn: () => ({ fest: festAll() }) },
+  saveFest: { role: ['main'], fn: (w, b) => {
+    const mode = String(b.mode || ''), items = {};
+    for (const x of Array.isArray(b.items) ? b.items : []) if (x && Object.hasOwn(FEST, x.k)) {
+      const old = festItem(x.k), d = { ...((db.fest.items[x.k] || {}).d) };
+      if (!FEST[x.k].md && /^\d{4}-\d\d-\d\d$/.test(x.date || '') && !isNaN(Date.parse(x.date))) d[x.date.slice(0, 4)] = x.date;
+      items[x.k] = { on: !!x.on, b: Math.floor(num(x.b, 60)), a: Math.floor(num(x.a, 60)), zh: txt(x.zh, 40) || old.zh, en: txt(x.en, 40) || old.en, d };
+    }
+    db.fest = { mode: mode === 'off' || Object.hasOwn(FEST, mode) ? mode : 'auto', items: { ...db.fest.items, ...items } }; save(); return { shop: shop(w.u), fest: festAll() };
+  } },
   delBox: { role: ['main'], fn: (w, b) => { db.boxes = db.boxes.filter(x => x.id !== b.id); delete db.pool[b.id]; save(); return { shop: shop(w.u) }; } },
   savePk: { role: ['main'], fn: (w, b) => {
     const k = b.pk || {};

@@ -29,8 +29,46 @@ const show = (html, full) => { $('modal').innerHTML = html; $('ov').classList.to
 const hide = () => { editing = false; openId = ''; openRm = ''; auto = 0; $('ov').classList.remove('show'); };
 $('ov').onclick = e => { if (e.target.id === 'ov' && !editing) hide(); };
 
+// ---------- festivals
+const svg = (b, v = '0 0 48 48') => `<svg viewBox="${v}">${b}</svg>`;
+const ART = {
+  ketupat: svg('<path d="M24 3v7M20 38l-5 8M28 38l5 8" stroke="#2f7d32" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M24 8l16 15-16 16L8 23z" fill="#7cb342" stroke="#2f6b1f" stroke-width="2"/><path d="M18.700 13l16 15.500M13.300 18l16 15.700M29.300 13l-16 15.500M34.700 18l-16 15.700" stroke="#f4e04d" stroke-width="3"/>'),
+  zongzi: svg('<path d="M24 5L43 39Q24 46 5 39z" fill="#4f8f2f" stroke="#2a5a17" stroke-width="2" stroke-linejoin="round"/><path d="M24 5L18 42M24 5l10 36" stroke="#2f6b1f" stroke-width="2"/><path d="M12.500 27q11 5 23 0M15.500 21q8 4 17 0" stroke="#e53935" stroke-width="2.500" fill="none"/>'),
+  tangyuan: svg('<path d="M4 23h40q-1 19-20 19T4 23z" fill="#d32f2f" stroke="#7f1010" stroke-width="2"/><ellipse cx="24" cy="23" rx="20" ry="8" fill="#ffe7b8" stroke="#7f1010" stroke-width="2"/><circle cx="16" cy="20" r="6" fill="#fff" stroke="#c9b48a"/><circle cx="31" cy="20" r="6" fill="#ff9fb6" stroke="#c46a80"/><circle cx="24" cy="24" r="6" fill="#fff" stroke="#c9b48a"/>'),
+  lotus: svg('<g stroke="#b04a78" stroke-width="1.500"><path d="M24 40Q2 38 4 20q14 2 20 20z" fill="#f7a8c8"/><path d="M24 40Q46 38 44 20q-14 2-20 20z" fill="#f7a8c8"/><path d="M24 40Q8 30 13 12q12 8 11 28z" fill="#fbc7dc"/><path d="M24 40Q40 30 35 12 23 20 24 40z" fill="#fbc7dc"/><path d="M24 40Q14 22 24 6q10 16 0 34z" fill="#ffe3ee"/></g>')
+};
+const FX = {
+  xmas: { n: '圣诞节', i: ['❄️', '🎄', '❄️', '🎁', '⭐', '❄️'], bg: '#a3142b,#0d4a2a 62%,#06230f' }, ny: { n: '新年', i: ['🎉', '✨', '🎆', '🎊', '⭐'], bg: '#2b3a8f,#141a4a 60%,#080a20' },
+  cny: { n: '农历新年', i: ['🧧', '🏮', '🍊', '🌸', '🎆'], bg: '#d3202f,#8a0d18 60%,#3d0308' }, raya: { n: '马来新年（开斋节）', i: [ART.ketupat, '🌙', '✨', ART.ketupat, '⭐'], bg: '#0f8a5a,#075238 60%,#03261a' },
+  wesak: { n: '卫塞节', i: [ART.lotus, '🕯️', '✨', ART.lotus], bg: '#c98a1c,#7a4a0c 60%,#331d04' }, duanwu: { n: '端午节（粽子）', i: [ART.zongzi, '🐉', ART.zongzi, '🍃'], bg: '#2f8a4a,#14512a 60%,#062411' },
+  deepa: { n: '印度新年（屠妖节）', i: ['🪔', '✨', '🌸', '🎆', '🪔'], bg: '#a8217f,#5a1257 60%,#230525' }, dongzhi: { n: '冬至（汤圆）', i: [ART.tangyuan, '❄️', ART.tangyuan, '✨'], bg: '#b5474f,#5c2334 60%,#250b16' }
+};
+let festOn = '';
+function paintFest(test) {
+  const f = test || SHOP.fest, key = f ? JSON.stringify(f) : ''; if (key === festOn) return; festOn = key;
+  const x = f && FX[f.k], bar = $('fbar'), hero = document.querySelector('.hero'); bar.hidden = !x; hero.style.background = x ? `radial-gradient(circle at 15% 0,${x.bg})` : ''; $('fall').innerHTML = '';
+  if (!x) return;
+  bar.style.background = `linear-gradient(90deg,${x.bg.replace(/ \d+%/g, '')})`; bar.innerHTML = `<i>${x.i[0]}</i><b data-raw>${esc(LANG === 'en' ? f.en : f.zh)}</b><i>${x.i[1]}</i>`;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('fall').innerHTML = Array.from({ length: 12 }, (_, q) => `<i style="left:${(q * 8.3 + Math.random() * 5).toFixed(1)}%;font-size:${16 + Math.round(Math.random() * 12)}px;animation-duration:${(9 + Math.random() * 8).toFixed(1)}s;animation-delay:-${(Math.random() * 16).toFixed(1)}s">${x.i[q % x.i.length]}</i>`).join('');
+}
+async function openFest() {
+  let c; try { c = (await api('fest')).fest; } catch (e) { return fail(e); }
+  editing = true;
+  show(`<h2>节日气氛</h2><div class="d">到了节日前几天，画面会自动换上节日的装饰，过了就自动收起来。</div>
+    <label class="f">现在要怎样<select id="feM"><option value="auto">自动，跟日期</option><option value="off">全部关掉</option>${c.items.map(x => `<option value="${x.k}">一直开：${FX[x.k].n}</option>`).join('')}</select></label>
+    ${c.items.map(x => `<div class="pr" data-f="${x.k}"><label class="fh"><input type="checkbox" data-k="on" ${x.on ? 'checked' : ''}><i>${FX[x.k].i[0]}</i><b>${FX[x.k].n}</b></label>
+      <label class="f">日期${x.fixed ? '（每年一样）' : ''}<input type="date" data-k="date" value="${x.date}" ${x.fixed ? 'disabled' : ''}></label>
+      <div class="h"><label>提早 <input data-k="b" inputmode="numeric" value="${x.b}"> 天出现</label><label>过后 <input data-k="a" inputmode="numeric" value="${x.a}"> 天收起</label></div>
+      <label class="f">祝福语（中文）<input data-k="zh" maxlength="40" value="${esc(x.zh)}"></label><label class="f">祝福语（英文）<input data-k="en" maxlength="40" value="${esc(x.en)}"></label><button class="btn alt" data-try>试看 10 秒</button></div>`).join('')}
+    <div class="row pdR"><button class="btn alt" id="feX">返回</button><button class="btn" id="feOk">保存</button></div>`, true);
+  $('feM').value = c.mode; $('feX').onclick = openPanel;
+  const read = el => { const v = k => el.querySelector(`[data-k=${k}]`); return { k: el.dataset.f, on: v('on').checked, date: v('date').value, b: num(v('b').value), a: num(v('a').value), zh: v('zh').value, en: v('en').value }; };
+  const all = [...document.querySelectorAll('[data-f]')];
+  all.forEach(el => { el.querySelector('[data-try]').onclick = () => { const x = read(el), m = $('ov'); paintFest(x); m.classList.remove('show'); scrollTo(0, 0); setTimeout(() => { paintFest(); if ($('feM')) m.classList.add('show'); }, 10000); }; });
+  $('feOk').onclick = async () => { try { apply(await api('saveFest', { mode: $('feM').value, items: all.map(read) })); openPanel(); say('保存好了。'); } catch (e) { fail(e); } };
+}
 function apply(j) {
-  if (j.shop) { SHOP = j.shop; renderGrid(); if (!busy) paintBox(); }
+  if (j.shop) { SHOP = j.shop; paintFest(); renderGrid(); if (!busy) paintBox(); }
   if ('me' in j) {
     ME = j.me;
     if (ME) {
@@ -337,9 +375,9 @@ function openPanel() {
   const card = (id, t, d) => `<button class="btn alt pn" id="${id}">${t}<span>${d}</span></button>`;
   show(`<h2>后台 · Main</h2><div class="d">你是最高级，全部都可以控制。</div>
     ${ME.noVolume ? '<div class="warn">还没有加 Volume：每次更新，户口、积分和设置都会清空。请在 Railway 给 luxora 加 Volume，路径填 /data。</div>' : ''}
-    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
+    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnF', '节日气氛', '圣诞、新年、开斋节、屠妖节等，自动换装饰')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
     <div class="row"><button class="btn alt" id="pnS">给自己加 100 积分</button><button class="btn alt" id="pnX">关闭</button></div>`);
-  $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = openPkAdmin; $('pnX').onclick = hide;
+  $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnF').onclick = openFest; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = openPkAdmin; $('pnX').onclick = hide;
   $('pnS').onclick = async () => { try { await api('points', { id: 'main', n: 100 }); apply(await api('me')); } catch (e) { fail(e); } };
 }
 async function openUsers(role) {
