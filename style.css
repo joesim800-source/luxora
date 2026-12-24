@@ -157,3 +157,5 @@ header{padding:10px 14px}.logo{font-size:20px}.logo img{width:38px;height:38px;b
 .bh{display:flex;align-items:center;gap:14px;margin-bottom:8px}.bh h2{margin:0}.bh .btn{padding:8px 14px;font-size:15px;white-space:nowrap}
 .btn.sf{background:linear-gradient(#ffe9a0,#e8ab2f);color:#3d2200}
 .bl{border-bottom:1px solid #e4e2ea;padding-bottom:10px}.bi{min-width:0;overflow-wrap:anywhere}.bb{display:flex;gap:8px;flex:none}.bb .btn{padding:7px 11px;font-size:13px;white-space:nowrap}
+.bi{display:flex;align-items:center;gap:8px}.bi>img{flex:none}.bn b{display:block;color:#a86a00;font-size:14px}
+.sv{display:flex;justify-content:space-between;align-items:center;border:2px solid var(--ink);border-radius:12px;background:#fff6d6;padding:9px 12px;margin-bottom:12px;font-size:14px;font-weight:700}.sv b{font-size:18px}
