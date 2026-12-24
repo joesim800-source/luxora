@@ -97,7 +97,7 @@ function openBox(id) {
   show(`<h2>${esc(bn(b))}</h2><div class="d">${esc(bd(b))} · 每抽 ${fmt(b.cost)} 积分</div>
     <div class="d" id="pity" style="font-weight:700"></div>
     <div style="margin:10px 0"><button class="btn alt" id="dataBtn">查看抽奖数据</button></div>
-    <div class="tiers">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile"><div class="tp">${x.t}</div><div class="pw">${pic(x, 90)}<span class="od">${esc(odds(x))}</span></div><div>${esc(nm(x))}</div><div style="font-weight:700;margin-top:4px">${fmt(x.bonus || x.sell)} 积分</div>${x.per ? `<div class="sub">每 ${x.per} 抽出 ${x.times} 次</div>` : ''}</div>`).join('')}</div>
+    <div class="tiers">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile"><div class="tp">${x.t}</div><div class="pw">${pic(x, 90)}<span class="od">${esc(odds(x))}</span></div><div>${esc(nm(x))}</div><div style="font-weight:700;margin-top:4px">${fmt(x.bonus || x.sell)} 积分</div></div>`).join('')}</div>
     <div class="row pdB"><button class="btn alt" id="close">关闭</button>
       <button class="btn" id="draw">抽一次（${fmt(b.cost)} 积分）</button><button class="btn alt" data-auto="1">自动</button>
       <button class="btn" id="draw10">10连抽（${fmt(b.cost * 10)} 积分）</button><button class="btn alt" data-auto="10">自动</button></div>
@@ -348,9 +348,9 @@ function editBox(b) {
   show(`<h2>编辑盲盒</h2><label class="f">名字<input id="aName" value="${esc(b.name)}"></label><label class="f">英文名字（可以不填）<input id="aNameE" value="${esc(b.nameEn)}"></label><label class="f">说明<input id="aDesc" value="${esc(b.desc)}"></label><label class="f">英文说明（可以不填）<input id="aDescE" value="${esc(b.descEn)}"></label><label class="f">每抽积分<input id="aCost" inputmode="decimal" value="${b.cost}"></label>
     <label class="f">抽满几次必中 SP（0 = 不保底）<input id="aSp" inputmode="numeric" value="${b.pitySp}"></label><label class="f">抽满几次必中 A（0 = 不保底）<input id="aA" inputmode="numeric" value="${b.pityA}"></label>
     <label class="f">分类<select id="aCat">${CATS.map(c => `<option value="${c}" ${c === b.cat ? 'selected' : ''}>${catName(c)}</option>`).join('')}</select></label><label class="f">照片（不选就保留原来的）<input id="aImg" type="file" accept="image/*"></label>
-    <div class="d">每个奖品只用一种：填“机率%”，或填“每几次出几次”。有填次数，就跟次数。全部用机率% 的话，加起来要等于 100%。</div><div class="f" id="aTot"></div><button class="btn alt" id="aPct" style="margin-bottom:12px">全部改用机率%（次数全部变 0）</button><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
+    <div class="d">每个奖品只用一种：填“机率%”，或填“每几次出几次”。有填次数，就跟次数。加起来不用刚好 100%。</div><div class="f" id="aTot"></div><button class="btn alt" id="aPct" style="margin-bottom:12px">全部改用机率%（次数全部变 0）</button><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
     <div class="res" id="aMsg"></div><div class="row">${b.id ? '<button class="btn alt" id="aDel">删除盲盒</button>' : ''}<button class="btn alt" id="aX">返回</button><button class="btn" id="aOk">保存</button></div>`);
-  const total = () => { $('aTot').textContent = rows.some(isQ) ? '已设次数的奖品按次数出，其余奖品按机率的比例分' : '目前合计：' + +sum().toFixed(3) + '%';
+  const total = () => { $('aTot').textContent = rows.some(isQ) ? '已设次数的奖品按次数出，其余奖品按机率的比例分' : '目前合计：' + +sum().toFixed(3) + '%（不用刚好 100%，会按比例分）';
     // show the same figure the players see; when a count is set the count decides, but the typed % is never changed
     const odds = oddsOf({ pool: rows.map(x => ({ w: num(x.w), per: Math.floor(num(x.per)), times: Math.floor(num(x.times)) || 1 })) });
     $('aRows').querySelectorAll('[data-i]').forEach(el => {
@@ -379,7 +379,6 @@ function editBox(b) {
   wireUp($('aImg'), $('aMsg'), $('aOk'), id => { img = id; });
   $('aOk').onclick = async () => {
     const box = { id: b.id, name: $('aName').value, desc: $('aDesc').value, nameEn: $('aNameE').value, descEn: $('aDescE').value, cost: num($('aCost').value), pitySp: num($('aSp').value), pityA: num($('aA').value), cat: $('aCat').value, img, pool: rows.map(x => ({ ...x, w: num(x.w), sell: num(x.sell), bonus: num(x.bonus), per: num(x.per), times: num(x.times) || 1 })) };
-    if (!rows.some(isQ) && Math.abs(sum() - 100) > .01) { $('aMsg').textContent = `机率合计是 ${+sum().toFixed(3)}%，要改成 100% 才能保存`; return; }
     $('aOk').disabled = true;
     try { apply(await api('saveBox', { box })); openBoxes(); } catch (e) { $('aMsg').textContent = e.message; $('aOk').disabled = false; }
   };
