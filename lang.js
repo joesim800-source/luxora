@@ -64,7 +64,7 @@ const PAT = [
   [/^我抽了 (\d+) 次$/, 'I drew $1 times'],
   [/^用回以前的：过了 (\d+) 次出 (\d+) 次$/, 'Use the old count: after $1, gives $2'],
   [/^用 ([\d.]+)$/, 'spent $1'], [/^赢 ([\d.]+)$/, 'won $1'], [/^积分 \/ 抽$/, 'pts / draw'], [/^抽一次（(.+) 积分）$/, 'Draw 1 ($1 pts)'], [/^10连抽（(.+) 积分）$/, 'Draw 10 ($1 pts)'], [/^([\d.]+) 抽$/, '$1 draws'], [/^([\d.]+) 积分$/, '$1 pts'],
-  [/^(.*) · 每抽 (.+) 积分$/, '$1 · $2 pts per draw'], [/^(再抽 .+) · (再抽 .+)$/, '$1 · $2'], [/^再抽 (\d+) 次内必中 (\w+)$/, 'Guaranteed $2 within $1 draws'], [/^抽到：(.+)$/, 'You got: $1'], [/^恭喜抽到 (.+)！$/, 'You got $1!'],
+  [/^(.*) · 每抽 (.+) 积分$/, '$1 · $2 pts per draw'], [/^(再抽 .+) · (再抽 .+)$/, '$1 · $2'], [/^再抽 (\d+) 次内必中 (\w+)$/, 'Guaranteed $2 within $1 draws'], [/^抽到：(.+)$/, 'You got: $1'], [/^恭喜抽到 (\d+) 个 SP！$/, 'You got $1 SP prizes!'], [/^恭喜抽到 (.+)！$/, 'You got $1!'],
   [/^收到 (.+) 积分，现在有 (.+) 积分。$/, 'You received $1 points. Balance: $2.'], [/^管理员扣了 (.+) 积分，现在有 (.+) 积分。$/, 'The admin took $1 points. Balance: $2.'],
   [/^积分不够：你有 (.+) 积分，这次要 (.+) 积分。可以去仓库卖东西，或领每日积分。$/, 'Not enough points: you have $1, this costs $2. Sell items in your storage or claim your daily points.'], [/^积分不够，要 (.+) 积分$/, 'Not enough points, you need $1'],
   [/^卖 \+(.+)$/, 'Sell +$1'], [/^全部卖掉 \+(.+)$/, 'Sell all +$1'], [/^(\d+) 件$/, '$1 items'], [/^用户名：(\S+) · 由 (\S+) 开$/, 'Username: $1 · opened by $2'], [/^用户名：(\S+) · (\S+)$/, 'Username: $1 · $2'], [/^用户名：(\S+)$/, 'Username: $1'],

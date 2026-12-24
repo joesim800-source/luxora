@@ -233,21 +233,22 @@ function playSlot(box, list) {
     for (let k = ny; k >= 0; k--) bulb(0, 18 + (bh - 36) * k / ny);
     function finish() {
       __snd.end(); ov.querySelector('.slN').textContent = many ? '10 连抽完成' : '抽到：' + nm(list[0]);
-      setTimeout(() => { const hit = list.find(x => x.t === 'SP'); if (hit) window.celebrate(hit); setTimeout(resolve, hit ? 3900 : 0); }, 1100);
+      setTimeout(() => { const hit = list.filter(x => x.t === 'SP'); if (hit.length) window.celebrate(hit); setTimeout(resolve, hit.length ? 3900 + (hit.length > 1 ? 1200 : 0) : 0); }, 1100);
     }
     $('slSkip').onclick = () => { timers.forEach(clearTimeout); reels.forEach(r => r.stop()); };
     $('slMute').onclick = () => { $('slMute').textContent = __snd.toggle() ? '开声音' : '关声音'; };
   });
 }
-window.celebrate = function (item) {
+window.celebrate = function (hits) {
+  const many = hits.length > 1, item = hits[0], face = x => x.img ? `<img src="/img/${esc(x.img)}" alt="">` : esc(x.e);
   const f = document.createElement('div'); f.className = 'cel';
-  f.innerHTML = `<div id="spBig">SP</div><div id="spMsg">恭喜抽到 ${esc(nm(item))}！</div><div id="spReveal">${item.img ? `<img src="/img/${esc(item.img)}" alt="">` : esc(item.e)}</div>`;
+  f.innerHTML = `<div id="spBig">SP</div><div id="spMsg">${many ? `恭喜抽到 ${hits.length} 个 SP！` : `恭喜抽到 ${esc(nm(item))}！`}</div><div id="spReveal" class="${many ? 'many' : ''}">${many ? hits.map(x => `<div>${face(x)}<b>${esc(nm(x))}</b><small>${fmt(x.v)} 积分</small></div>`).join('') : face(item)}</div>`;
   document.body.appendChild(f);
   const big = f.querySelector('#spBig');
   big.animate([{ transform: 'scale(.3)' }, { transform: 'scale(1.6)', offset: .85 }, { transform: 'scale(5)', opacity: 0 }], { duration: 1600, fill: 'forwards' });
   f.querySelector('#spMsg').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 1400, fill: 'both' });
   f.querySelector('#spReveal').animate([{ transform: 'scale(0)' }, { transform: 'scale(1)' }], { duration: 500, delay: 1700, easing: 'cubic-bezier(.2,1.6,.4,1)', fill: 'both' });
-  setTimeout(() => f.remove(), 3850);
+  setTimeout(() => f.remove(), many ? 5050 : 3850);
 };
 
 // ---------- bag, daily, account, install

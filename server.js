@@ -212,7 +212,7 @@ const API = {
     const items = Array.from({ length: n }, () => roll(box, w.u));
     items.forEach(x => w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.bonus || x.sell }));
     rec(w.id, w.u, { p: n, s: cost, w: items.reduce((s, x) => s + (x.bonus || x.sell), 0) });
-    save(); return { items: items.map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t })), me: me(w.id, w.u), shop: shop(w.u) };
+    save(); return { items: items.map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t, v: x.bonus || x.sell })), me: me(w.id, w.u), shop: shop(w.u) };
   } },
   sell: { fn: (w, b) => {
     const out = w.u.bag.filter(x => !x.safe && (b.all || x.id === b.item)); if (!out.length) throw new Bad('这个东西已经不在仓库了');
