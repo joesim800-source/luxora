@@ -21,7 +21,8 @@
 @media(display-mode:standalone){#intro svg{animation:none}}@media(prefers-reduced-motion:reduce){#intro *{animation:none!important}}</style>
 <script>
 // day or night colours: the player's own choice, otherwise night from 7 pm to 7 am; set before anything is drawn
-function themeNow(){var t=null;try{t=localStorage.getItem('luxora-theme')}catch(e){}if(t!=='day'&&t!=='night'){var h=new Date().getHours();t=h>=19||h<7?'night':'day'}document.documentElement.setAttribute('data-theme',t);return t}themeNow();
+/* day from 7 am, night from 7 pm by the phone's clock; a press on the sun or moon holds only until the next change */
+function themeNow(){var t=null,h=new Date().getHours();try{var p=(localStorage.getItem('luxora-mode')||'').split('|');if(+p[1]>Date.now())t=p[0]}catch(e){}if(t!=='day'&&t!=='night')t=h>=19||h<7?'night':'day';document.documentElement.setAttribute('data-theme',t);return t}themeNow();
 </script>
 <link rel="stylesheet" href="style.css">
 </head>

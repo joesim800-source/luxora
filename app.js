@@ -650,8 +650,11 @@ function paintTheme() {
   b.innerHTML = `<svg viewBox="0 0 24 24">${night ? '<circle cx="12" cy="12" r="4.500"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M19 5l-1.700 1.700M6.700 17.300L5 19"/>' : '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>'}</svg>`;
   b.setAttribute('aria-label', night ? '换成白天模式' : '换成夜间模式');
 }
-$('themeBtn').onclick = () => { try { localStorage.setItem('luxora-theme', themeNow() === 'night' ? 'day' : 'night'); } catch (e) {} paintTheme(); };
-paintTheme(); setInterval(paintTheme, 60000); document.addEventListener('visibilitychange', paintTheme);
+$('themeBtn').onclick = () => {
+  const d = new Date(), h = d.getHours(); d.setHours(h < 7 ? 7 : h < 19 ? 19 : 31, 0, 0, 0); // the next 7 am or 7 pm
+  try { localStorage.setItem('luxora-mode', `${themeNow() === 'night' ? 'day' : 'night'}|${d.getTime()}`); } catch (e) {} paintTheme();
+};
+paintTheme(); setInterval(paintTheme, 15000); document.addEventListener('visibilitychange', paintTheme);
 const refresh = async () => { if (busy || !ME || document.hidden) return; try { const j = await api('me'); if (!busy) apply(j); } catch (e) {} };
 setInterval(refresh, 30000); document.addEventListener('visibilitychange', refresh);
 (async () => {
