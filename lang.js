@@ -14,6 +14,7 @@ document.addEventListener('click', e => {
 });
 
 const DICT = {
+  '封面': 'Cover', '封面图片': 'Cover picture', '拿掉图片': 'Remove picture', '封面的字（可以不填）': 'Words on the cover (optional)', '封面的英文字（可以不填）': 'English words on the cover (optional)', '字放在哪里': 'Where the words go', '上面': 'Top', '中间': 'Middle', '下面': 'Bottom',
   '按下面来抽，抽到的在仓库，可以卖掉换积分。': 'Tap below to draw. Prizes go to your storage; you can sell them for points.', '机会各不同': 'chances differ', '出了 SP，要隔一段才会再出。机率是平均算的。': 'After an SP there is a gap before the next one. Chances are averages.', '机率是平均算的。': 'Chances are averages.',
   '抽奖记录': 'Draw records', '抽还没出': 'draws without', '现在': 'Now', '谁中了': 'Won by', '次数是全部玩家一起算的。有人抽到，红色就停下来变蓝色，然后从 0 重新开始。': 'Draws of all players are counted together. When someone wins, the red bar stops and turns blue, and the count starts again from 0.',
   '每个号码中的机率': 'Odds of each number', '没有填，每个号码机会一样': 'Empty: every number has the same chance', '加起来 100%': 'Adds up to 100%', '这是拿到 SP 的机会，其他奖品照样随机分': 'This is the chance of getting SP; the other prizes are still dealt at random', '每个号码的机率加起来要 100%': 'The odds of the numbers must add up to 100%',

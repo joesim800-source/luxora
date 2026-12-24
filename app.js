@@ -146,10 +146,12 @@ function renderTabs() {
 }
 let lastGrid = '';
 let ROOMS = [], openRm = '', spinning = false; const seenRm = new Set();
+// cover of a duel: picture (or sign) with the words Main typed for it
+const pkCover = r => { const t = nm({ n: r.ct, en: r.cte }); return `<div class="pki" style="background-color:${esc(r.bg || '#ffd23f')}">${r.img ? `<img src="/img/${esc(r.img)}" alt="">` : `<span>${esc(r.e)}</span>`}${t ? `<b class="ct ${r.cp || 'b'}" data-raw>${esc(t)}</b>` : ''}</div>`; };
 function renderGrid() {
   renderWins();
   const list = SHOP.boxes.filter(b => CAT === '高爆赏' || b.cat === CAT), k = SHOP.pk;
-  const pk = CAT === '卡牌' && k ? `<div class="pks">${roomCards()}${k.rows.map(r => { const w = rowWait(r); return `<div class="card duel" data-pk="${esc(r.id)}"><div class="pk"><div class="pki" style="background-color:${esc(r.bg || '#ffd23f')}">${r.img ? `<img src="/img/${esc(r.img)}" alt="">` : `<span>${esc(r.e)}</span>`}</div>
+  const pk = CAT === '卡牌' && k ? `<div class="pks">${roomCards()}${k.rows.map(r => { const w = rowWait(r); return `<div class="card duel" data-pk="${esc(r.id)}"><div class="pk">${pkCover(r)}
       <div class="dm"><div class="dt"><div class="name">${esc(nm(r))}</div><span class="bdg">${modeTag(r)}</span></div>${seatRow(r.size, w && w.seats)}
       <div class="df"><div class="desc">${r.kind === 'rank' ? `每人 ${fmt(r.cost)} 积分，人人有奖` : r.prizes.length ? `每人 ${fmt(r.cost)} 积分，赢的转奖品` : `每人 ${fmt(r.cost)} 积分，赢的拿 ${fmt(r.cost * r.size)}`}</div><div class="rs2"><b>${w ? w.seats.length : 0}/${r.size}</b><small>${w && w.mine ? '等人齐' : w ? '有人在等' : '可以参加'}</small></div></div></div></div>${r.prizes.length ? `<div class="dz">${r.prizes.map(x => `<div>${x.t ? `<em class="tr t${x.t}">${x.t}</em>` : ''}${pic(x, 64)}<span>${esc(nm(x))}</span><b>${fmt(x.v)} 积分</b></div>`).join('')}</div>` : ''}</div>`; }).join('')}</div>` : '';
   const html = pk + list.map(b => `<div class="card" data-id="${esc(b.id)}"><div class="art" style="background-color:${esc(b.bg)}">${b.img ? `<img src="/img/${esc(b.img)}" alt="" style="width:100%;height:100%;object-fit:cover">` : `<span>${esc(b.e)}</span>`}${b.st && b.st.total ? `<span class="cnt">已抽 ${b.st.total}</span>` : ''}</div>
@@ -580,7 +582,9 @@ function openPkAdmin(draft, msg) {
   editing = true; const k = draft && draft.rows ? draft : JSON.parse(JSON.stringify(SHOP.pk)); k.rows.forEach(r => r.prizes.forEach(x => { if (x.w === undefined) x.w = Math.round((x.o || 0) * 100) / 100; }));
   const f = (id, l, v, m) => `<label class="f">${l}<input id="${id}" value="${esc(v)}" ${m ? 'inputmode="decimal"' : ''}></label>`, up = (id, l) => `<label class="f">${l}<input id="${id}" type="file" accept="image/*"></label>`;
   show(`<h2>PK 设置</h2><div class="d">玩家选号码，人齐才开。每个号码的机率可以自己填，玩家会看到哪个机会大、哪个机会小；不填就大家一样。对战有放奖品，赢的人就转奖品，转到什么拿什么，机率照你填的，只有你看到。没有放奖品，赢的人拿走大家的积分。<br>“人人有奖”是人齐后，SP、A、B、C 奖品随机分给大家，一人一个。</div>
-    ${k.rows.map((r, i) => `<div class="pr duelE"><div class="li" style="margin:0 0 6px"><h2 style="margin:0">第 ${i + 1} 个对战</h2><button class="btn alt" data-delrow="${i}">删除对战</button></div>${f('kn' + i, '名字', r.n)}${f('ke' + i, '英文名（可以不填）', r.en)}<label class="f">玩法<select id="kk${i}"><option value="spin">一个人赢</option><option value="rank" ${r.kind === 'rank' ? 'selected' : ''}>人人有奖（SP、A、B、C 随机分）</option></select></label>${f('kc' + i, '每人多少积分', r.cost, 1)}<label class="f">几个人玩<select id="ks${i}">${[2, 3, 4].map(n => `<option value="${n}" ${n === r.size ? 'selected' : ''}>${n} 人</option>`).join('')}</select></label>${up('kf' + i, '对战图片')}
+    ${k.rows.map((r, i) => `<div class="pr duelE"><div class="li" style="margin:0 0 6px"><h2 style="margin:0">第 ${i + 1} 个对战</h2><button class="btn alt" data-delrow="${i}">删除对战</button></div>${f('kn' + i, '名字', r.n)}${f('ke' + i, '英文名（可以不填）', r.en)}<label class="f">玩法<select id="kk${i}"><option value="spin">一个人赢</option><option value="rank" ${r.kind === 'rank' ? 'selected' : ''}>人人有奖（SP、A、B、C 随机分）</option></select></label>${f('kc' + i, '每人多少积分', r.cost, 1)}<label class="f">几个人玩<select id="ks${i}">${[2, 3, 4].map(n => `<option value="${n}" ${n === r.size ? 'selected' : ''}>${n} 人</option>`).join('')}</select></label>
+      <h3>封面</h3><div class="cvE"><div class="duel" id="kV${i}"></div><div>${up('kf' + i, '封面图片')}<button class="btn alt" id="kfx${i}">拿掉图片</button></div></div>
+      <label class="f">封面的字（可以不填）<input id="kt${i}" maxlength="24" value="${esc(r.ct || '')}"></label><label class="f">封面的英文字（可以不填）<input id="kte${i}" maxlength="40" value="${esc(r.cte || '')}"></label><label class="f">字放在哪里<select id="kp${i}">${[['t', '上面'], ['m', '中间'], ['b', '下面']].map(([v, l]) => `<option value="${v}" ${v === (r.cp || 'b') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <h3>每个号码中的机率</h3><div class="soE" id="kO${i}"></div><div class="d" id="kOt${i}" style="margin:6px 0 12px"></div>
       <h3>这个对战的奖品</h3><div id="kP${i}"></div><button class="btn alt" id="kAdd${i}">+ 加奖品</button><div class="d" id="kT${i}" style="margin:10px 0 0"></div></div>`).join('')}
     ${k.rows.length < 10 ? '<button class="btn alt" id="kNew" style="margin-bottom:14px">+ 加对战</button>' : ''}
@@ -594,7 +598,9 @@ function openPkAdmin(draft, msg) {
       const o = spinOdds(r.prizes.map(x => num(x.w))), t = r.prizes.reduce((a, x) => a + num(x.w), 0), T = +t.toFixed(4);
       $('kT' + i).innerHTML = n ? `<div>${!t ? '没有填机率，每个奖品机会一样' : t < 99.99 ? `机率加起来 ${T}%，剩下的 ${+(100 - t).toFixed(4)}% 归最大的那个` : t > 100.01 ? `机率加起来 ${T}%，多出来的从最大的那个扣` : '机率加起来 100%'}</div><b>平均送出 ${fmt(Math.round(r.prizes.reduce((a, x, p) => a + num(x.v) * o[p] / 100, 0) * 10) / 10)} 积分，大家一共付 ${fmt(num($('kc' + i).value) * +$('ks' + i).value)} 积分</b>` : '';
     };
-    wireUp($('kf' + i), $('kMsg'), $('kOk'), id => { r.img = id; }); $('kc' + i).oninput = total;
+    const cover = () => { r.ct = $('kt' + i).value; r.cte = $('kte' + i).value; r.cp = $('kp' + i).value; $('kV' + i).innerHTML = pkCover(r); $('kfx' + i).hidden = !r.img; }; cover();
+    $('kt' + i).oninput = $('kte' + i).oninput = $('kp' + i).onchange = cover; $('kfx' + i).onclick = () => { r.img = ''; cover(); };
+    wireUp($('kf' + i), $('kMsg'), $('kOk'), id => { r.img = id; if ($('kV' + i)) cover(); }); $('kc' + i).oninput = total;
     const fit = () => { if (r.kind === 'rank') r.prizes = ['SP', 'A', 'B', 'C'].slice(0, +$('ks' + i).value).map((t, q) => ({ n: t + ' 奖', en: t + ' prize', e: ['👑', '🥇', '🥈', '🥉'][q], img: '', v: 0, w: 0, ...r.prizes[q], t })); };
     const paintO = () => {
       const n = +$('ks' + i).value, rk = $('kk' + i).value === 'rank'; r.so = Array.from({ length: n }, (_, q) => (r.so || [])[q] ?? '');
