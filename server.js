@@ -62,10 +62,13 @@ function split(box, c) {
   const big = F.reduce((a, o) => o.w > a.w ? o : a); if (big.w + rest - t > 0) big.w += rest - t;
   return { Q, F, k, rest };
 }
-// the real chances on the next draw; null = this prize is not open yet
-function chances(box, c) {
-  const { Q, F, k, rest } = split(box, c), t = F.reduce((s, o) => s + o.w, 0), r = Object.fromEntries(box.pool.map(x => [x.id, 0]));
-  Q.forEach(o => { r[o.x.id] = o.p ? o.p * 100 / k : null; }); F.forEach(o => { r[o.x.id] = (r[o.x.id] || 0) + o.w / t * rest; });
+// the chances shown to players: for a counted prize the true average over the whole pool (marked `av`), for the others their own percentage
+const mean = x => x.tm / (x.ev + (span(x) + 1) * x.tm / (x.tm + 1)) * 100;
+function chances(box) {
+  const avg = box.pool.filter(counted), sum = avg.reduce((s, x) => s + mean(x), 0), { F } = split({ pool: box.pool.map(x => counted(x) ? { ...x, ev: Infinity } : x) }), rest = Math.max(0, 100 - sum);
+  const t = F.reduce((s, o) => s + o.w, 0), big = F.reduce((a, o) => o.w > a.w ? o : a); if (big.w + rest - t > 0) big.w += rest - t;
+  const n = F.reduce((s, o) => s + o.w, 0), r = Object.fromEntries(box.pool.map(x => [x.id, counted(x) ? mean(x) : 0]));
+  F.forEach(o => { r[o.x.id] += o.w / n * rest; });
   return r;
 }
 function roll(box, u) {
@@ -101,7 +104,7 @@ function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main',
 const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { total: c.total }]));
 const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, daily: u.daily === today(), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
 // weights and counts go to main only; everyone else gets the real chance
-const shop = u => ({ pk: db.pk, boxes: db.boxes.map(b => { const c = poolOf(b.id), o = chances(b, c), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, st: { sp: c.sp, a: c.a, total: c.total }, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
+const shop = u => ({ pk: db.pk, boxes: db.boxes.map(b => { const c = poolOf(b.id), o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, st: { sp: c.sp, a: c.a, total: c.total }, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(ev > 1 ? { av: true } : {}), ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
 const fails = new Map();
 const cookie = (req, tok, age) => `sid=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}` + (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
 
