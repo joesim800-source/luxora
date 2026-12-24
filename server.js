@@ -252,7 +252,7 @@ const API = {
     w.u.hash = await hash(passOk(b.pw), w.u.salt); save(); return {};
   } },
   draw: { fn: (w, b) => {
-    const box = db.boxes.find(x => x.id === b.box), n = b.n === 10 ? 10 : 1; if (!box) throw new Bad('找不到这个盲盒');
+    const box = db.boxes.find(x => x.id === b.box), n = [3, 5, 10].includes(b.n) ? b.n : 1; if (!box) throw new Bad('找不到这个盲盒');
     const cost = r2(box.cost * n);
     if (w.u.pts < cost) throw new Bad(`积分不够：你有 ${w.u.pts} 积分，这次要 ${cost} 积分。可以去仓库卖东西，或领每日积分。`);
     if (w.u.bag.length + n > BAG_MAX) throw new Bad('仓库满了，请先卖掉一些东西');

@@ -26,7 +26,7 @@ function fail(e) { if (e.code === 401 && ME) { ME = null; paint(); askLogin(e.me
 const boxOf = id => SHOP.boxes.find(b => b.id === id);
 const pic = (x, h) => x.img ? `<img src="/img/${esc(x.img)}" alt="" style="width:100%;height:${h}px;object-fit:contain">` : `<span class="te">${esc(x.e || '🎁')}</span>`;
 const show = (html, full) => { $('modal').innerHTML = html; $('ov').classList.toggle('full', !!full); $('ov').classList.add('show'); $('modal').scrollTop = 0; };
-const hide = () => { editing = false; openId = ''; openRm = ''; auto = 0; $('ov').classList.remove('show'); };
+const hide = () => { editing = false; arm = false; openId = ''; openRm = ''; auto = 0; $('ov').classList.remove('show'); };
 $('ov').onclick = e => { if (e.target.id === 'ov' && !editing) hide(); };
 
 // ---------- festivals
@@ -145,29 +145,32 @@ function pityText(b) {
 }
 // the chance of each prize, worked out by the server
 const pct = v => v > 0 && v < .0001 ? '<0.0001%' : String(Math.round(v * 1e4) / 1e4) + '%';
-const oddsOf = () => x => (x.av ? '平均 ' : '') + pct(x.o);
+const oddsOf = () => x => pct(x.o);
+// chance of a whole tier
+const tierPct = (b, t) => { const v = b.pool.reduce((s, x) => s + (x.t === t ? x.o : 0), 0); return v ? (Math.round(v * 1000) / 1000).toFixed(3).replace(/^0\.000$/, '<0.001') + '%' : '–'; };
+let arm = false;
 function openBox(id) {
   const b = boxOf(id); if (!b) return;
   openId = id; editing = false;
   const odds = oddsOf(b);
-  show(`<h2>${esc(bn(b))}</h2><div class="d">${esc(bd(b))} · 每抽 ${fmt(b.cost)} 积分</div>
-    <div class="d" id="pity" style="font-weight:700"></div>${b.cool ? '<div class="sub">有人抽中 SP 之后，要隔一段才会再出 SP。显示的是平均机率。</div>' : ''}
-    <div style="margin:10px 0"><button class="btn alt" id="dataBtn">查看抽奖数据</button></div>
-    <div class="tiers">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t] || (q.bonus || q.sell) - (p.bonus || p.sell)).map(x => `<div class="tile"><div class="tp">${x.t}</div><div class="pw">${pic(x, 90)}<span class="od" data-od="${esc(x.id)}">${esc(odds(x))}</span></div><div>${esc(nm(x))}</div><div style="font-weight:700;margin-top:4px">${fmt(x.bonus || x.sell)} 积分</div></div>`).join('')}</div>
-    <div class="row pdB"><button class="btn alt" id="close">关闭</button>
-      <button class="btn" id="draw">抽一次（${fmt(b.cost)} 积分）</button><button class="btn alt" data-auto="1">自动</button>
-      <button class="btn" id="draw10">10连抽（${fmt(b.cost * 10)} 积分）</button><button class="btn alt" data-auto="10">自动</button></div>
+  show(`<div class="bxH"><button id="close" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><h2>${esc(bn(b))}</h2><button class="btn alt" data-arm></button></div>
+    <div class="bxP"><div class="bxT">一共 <b id="tot">${b.st.total}</b> 抽</div><div class="bxR"><div class="bxO">${['SP', 'A', 'B', 'C'].map(t => `<div><b>${t} 赏</b><span data-tier="${t}">${tierPct(b, t)}</span></div>`).join('')}</div><button class="btn" id="dataBtn">抽奖数据</button></div></div>
+    <div class="d">${esc(bd(b))} · 每抽 ${fmt(b.cost)} 积分</div><div class="d" id="pity" style="font-weight:700"></div>${b.cool ? '<div class="sub">有人抽中 SP 之后，要隔一段才会再出 SP。显示的是平均机率。</div>' : b.pool.some(x => x.av) ? '<div class="sub">显示的是平均机率。</div>' : ''}
+    <div class="bxG">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t] || (q.bonus || q.sell) - (p.bonus || p.sell)).map(x => `<div class="tile"><div class="tp t${x.t}">${x.t}</div><div class="pw">${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span class="te">${esc(x.e || '🎁')}</span>`}<span class="od" data-od="${esc(x.id)}">${esc(odds(x))}</span></div><div class="tn">${esc(nm(x))}</div><div class="tv">${fmt(x.bonus || x.sell)} 积分</div></div>`).join('')}</div>
+    <div class="bxB">${[1, 3, 5, 10].map(n => `<button class="btn" id="draw${n > 1 ? n : ''}" data-draw="${n}"><b>抽 ${n} 次</b><small>${fmt(b.cost * n)} 积分</small></button>`).join('')}</div>
     <div id="hist" hidden></div>`, true);
   $('pity').textContent = pityText(b);
   $('close').onclick = hide;
-  $('draw').onclick = () => doDraw(id, 1); $('draw10').onclick = () => doDraw(id, 10);
+  const armed = document.querySelector('[data-arm]'), paintArm = () => { armed.textContent = arm ? '自动：开' : '自动：关'; armed.classList.toggle('alt', !arm); }; paintArm();
+  armed.onclick = () => { arm = !arm; paintArm(); if (arm) say('自动开了。按下面抽几次，就会一直抽，直到你按停或积分不够。'); };
+  document.querySelectorAll('[data-draw]').forEach(q => q.onclick = () => { if (busy) return; const n = +q.dataset.draw; if (arm) auto = n; doDraw(id, n); });
   $('dataBtn').onclick = () => openHist(boxOf(id));
   syncAuto();
 }
 // refresh the numbers of the open box; other players' draws change them too
 function paintBox() {
   const b = boxOf(openId); if (!b || !$('pity')) return;
-  $('pity').textContent = pityText(b); const odds = oddsOf(b);
+  $('pity').textContent = pityText(b); const odds = oddsOf(b); if ($('tot')) $('tot').textContent = b.st.total; document.querySelectorAll('[data-tier]').forEach(e => { e.textContent = tierPct(b, e.dataset.tier); });
   b.pool.forEach(x => { const el = document.querySelector(`[data-od="${x.id}"]`); if (el) el.textContent = odds(x); });
   if ($('hist') && !$('hist').hidden) openHist(b);
 }
@@ -176,7 +179,7 @@ function openHist(b) {
   const stat = (l, v, s, bg) => `<div class="st" style="background:${bg}"><b>${l}</b><strong>${v}</strong><span>${s}</span></div>`;
   const bar = (l, v, max) => `<div class="hb"><b>${l}</b><div><i style="width:${Math.min(100, v / (max || 100) * 100)}%"></i></div><span>${v} 抽</span></div>`;
   h.innerHTML = `<div class="li"><b style="font-size:18px">抽奖数据</b><button class="btn alt" id="histX">收起</button></div>
-    <div class="sts">${stat('总抽数', c.total, `我抽了 ${(ME && ME.stats[b.id] || { total: 0 }).total} 次`, '#fff')}${stat('SP', c.sp, '大家一起累积，有人中就归 0', '#f5873a')}${stat('A', c.a, '大家一起累积，有人中就归 0', '#ffd23f')}</div><div class="d">这里的次数是全部玩家加起来的。任何一个人抽到 SP，大家的 SP 次数一起归 0，再重新累积。</div>${b.pool.some(x => x.av) ? '<div class="d">机率写着“平均”的奖品，要大家一起抽够次数之后才会出，出了再重新累积。</div>' : ''}${bar('SP', c.sp, b.pitySp)}${bar('A', c.a, b.pityA)}`;
+    <div class="sts">${stat('总抽数', c.total, `我抽了 ${(ME && ME.stats[b.id] || { total: 0 }).total} 次`, '#fff')}${stat('SP', c.sp, '大家一起累积，有人中就归 0', '#f5873a')}${stat('A', c.a, '大家一起累积，有人中就归 0', '#ffd23f')}</div><div class="d">这里的次数是全部玩家加起来的。任何一个人抽到 SP，大家的 SP 次数一起归 0，再重新累积。</div>${b.pool.some(x => x.av) ? '<div class="d">有些奖品要大家一起抽够次数之后才会出，出了再重新累积。显示的是平均机率。</div>' : ''}${bar('SP', c.sp, b.pitySp)}${bar('A', c.a, b.pityA)}`;
   h.hidden = false; $('histX').onclick = () => { h.hidden = true; };
 }
 
@@ -189,7 +192,7 @@ document.addEventListener('click', e => {
 });
 async function doDraw(id, n) {
   if (busy) return;
-  const stopAuto = () => { auto = 0; syncAuto(); };
+  const stopAuto = () => { auto = 0; syncAuto(); if (arm) { arm = false; const q = document.querySelector('[data-arm]'); if (q) { q.textContent = '自动：关'; q.classList.add('alt'); } } };
   if (!ME) { stopAuto(); askLogin(); return; }
   busy = true; let last = null, note = '';
   try {
@@ -213,20 +216,20 @@ async function doDraw(id, n) {
 }
 function popWin(list, note) {
   const many = list.length > 1;
-  $('winBox').innerHTML = `<h2 style="margin:0 0 10px">${many ? '10连抽结果' : '恭喜抽到'}</h2><div class="tiers" style="grid-template-columns:${many ? 'repeat(3,1fr)' : '1fr'}">${[...list].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile">${pic(x, many ? 70 : 140)}<div>${esc(nm(x))}</div></div>`).join('')}</div>
+  $('winBox').innerHTML = `<h2 style="margin:0 0 10px">${many ? `${list.length} 连抽结果` : '恭喜抽到'}</h2><div class="tiers" style="grid-template-columns:${many ? 'repeat(3,1fr)' : '1fr'}">${[...list].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile">${pic(x, many ? 70 : 140)}<div>${esc(nm(x))}</div></div>`).join('')}</div>
     <div class="d">已放进仓库</div>${note ? `<b>${note}</b>` : ''}<div class="row" style="justify-content:center"><button class="btn">好</button></div>`;
   $('win').classList.add('show'); $('win').onclick = () => $('win').classList.remove('show');
 }
 function playSlot(box, list) {
   return new Promise(resolve => {
     const many = list.length > 1, pool = box.pool, rnd = () => pool[Math.floor(Math.random() * pool.length)];
-    const H = Math.max(34, Math.floor(many ? Math.min(66, (innerHeight - 290) / 6) : Math.min(130, (innerHeight - 290) / 3)));
+    const H = Math.max(34, Math.floor(many ? Math.min(list.length > 5 ? 66 : 96, (innerHeight - 290) / (list.length > 5 ? 6 : 3)) : Math.min(130, (innerHeight - 290) / 3)));
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const cell = x => `<div class="slC">${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : esc(x.e || '🎁')}</div>`;
     const old = $('slot'); if (old) old.remove();
     __snd.start();
     const ov = document.createElement('div'); ov.id = 'slot'; ov.style.setProperty('--h', H + 'px');
-    ov.innerHTML = `<div class="slM"><div class="slU"></div><div class="slT"><b>LUXORA</b><span><em>♥</em> ♠ 幸运转轮 ♣ <em>♦</em></span></div><div class="slG" style="grid-template-columns:repeat(${many ? 5 : 1},1fr)"></div><div class="slN">转动中…</div></div>
+    ov.innerHTML = `<div class="slM"><div class="slU"></div><div class="slT"><b>LUXORA</b><span><em>♥</em> ♠ 幸运转轮 ♣ <em>♦</em></span></div><div class="slG" style="grid-template-columns:repeat(${many ? Math.min(5, list.length) : 1},1fr)"></div><div class="slN">转动中…</div></div>
       <div class="slB"><button class="btn alt" id="slSkip">跳过</button><button class="btn alt" id="slMute">${__snd.muted() ? '开声音' : '关声音'}</button><button class="btn" data-auto="${list.length}"></button></div>`;
     document.body.appendChild(ov); syncAuto();
     const g = ov.querySelector('.slG'), U = ov.querySelector('.slU'), timers = [];
@@ -249,7 +252,7 @@ function playSlot(box, list) {
     for (let k = nx; k >= 0; k--) bulb(18 + (bw - 36) * k / nx, bh);
     for (let k = ny; k >= 0; k--) bulb(0, 18 + (bh - 36) * k / ny);
     function finish() {
-      __snd.end(); ov.querySelector('.slN').textContent = many ? '10 连抽完成' : '抽到：' + nm(list[0]);
+      __snd.end(); ov.querySelector('.slN').textContent = many ? `${list.length} 连抽完成` : '抽到：' + nm(list[0]);
       setTimeout(() => { const hit = list.filter(x => x.t === 'SP'); if (hit.length) window.celebrate(hit); setTimeout(resolve, hit.length ? 3900 + (hit.length > 1 ? 1200 : 0) : 0); }, 1100);
     }
     $('slSkip').onclick = () => { timers.forEach(clearTimeout); reels.forEach(r => r.stop()); };
