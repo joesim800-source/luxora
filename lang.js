@@ -14,6 +14,7 @@ document.addEventListener('click', e => {
 });
 
 const DICT = {
+  '机会大': 'High chance', '机会小': 'Low chance', '机会一般': 'Average chance', '不会中': 'Cannot win', '一定中': 'Always wins', 'SP 机会大': 'SP: high chance', 'SP 机会小': 'SP: low chance', 'SP 机会一般': 'SP: average chance', '拿不到 SP': 'Cannot get SP', '一定拿 SP': 'Always gets SP',
   '抽奖记录': 'Draw records', '抽还没出': 'draws without', '现在': 'Now', '谁中了': 'Won by', '次数是全部玩家一起算的。有人抽到，红色就停下来变蓝色，然后从 0 重新开始。': 'Draws of all players are counted together. When someone wins, the red bar stops and turns blue, and the count starts again from 0.',
   '每个号码中的机率': 'Odds of each number', '没有填，每个号码机会一样': 'Empty: every number has the same chance', '加起来 100%': 'Adds up to 100%', '这是拿到 SP 的机会，其他奖品照样随机分': 'This is the chance of getting SP; the other prizes are still dealt at random', '每个号码的机率加起来要 100%': 'The odds of the numbers must add up to 100%',
   '后台': 'Admin', '每日免费领 5 积分': 'Claim 5 free pts', '今天已领取': 'Claimed today', '装到主页': 'Install', '仓库': 'Storage', '我的户口': 'Account', '我的': 'Me', '我的积分': 'My points', '积分': 'pts',
