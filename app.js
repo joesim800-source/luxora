@@ -30,7 +30,7 @@ const hide = () => { editing = false; openId = ''; auto = 0; $('ov').classList.r
 $('ov').onclick = e => { if (e.target.id === 'ov' && !editing) hide(); };
 
 function apply(j) {
-  if (j.shop && JSON.stringify(j.shop) !== JSON.stringify(SHOP)) { SHOP = j.shop; renderGrid(); }
+  if (j.shop) { SHOP = j.shop; renderGrid(); if (!busy) paintBox(); }
   if ('me' in j) {
     ME = j.me;
     if (ME) {
@@ -70,15 +70,17 @@ function renderTabs() {
   $('tabs').innerHTML = CATS.map(c => `<button class="tab ${c === CAT ? 'on' : ''}" data-c="${c}">${catName(c)}</button>`).join('');
   $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { CAT = b.dataset.c; renderTabs(); renderGrid(); });
 }
+let lastGrid = '';
 function renderGrid() {
   const list = SHOP.boxes.filter(b => CAT === '高爆赏' || b.cat === CAT), k = SHOP.pk;
   const pk = CAT === '卡牌' && k ? `<div class="pks">${k.rows.map((r, i) => `<div class="card pk" data-pk="${i}"><div class="pki" style="background:${esc(r.bg || '#ffd23f')}">${r.img ? `<img src="/img/${esc(r.img)}" alt="">` : esc(r.e)}</div><div style="flex:1;min-width:0"><div class="name">${esc(nm(r))}</div><div class="desc">每次 ${fmt(k.cost)} 积分，猜对拿 ${fmt(k.reward)}</div></div></div>`).join('')}</div>` : '';
-  $('grid').innerHTML = pk + list.map(b => `<div class="card" data-id="${esc(b.id)}"><div class="art" style="background:${esc(b.bg)}">${b.img ? `<img src="/img/${esc(b.img)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc(b.e)}</div>
+  const html = pk + list.map(b => `<div class="card" data-id="${esc(b.id)}"><div class="art" style="background:${esc(b.bg)}">${b.img ? `<img src="/img/${esc(b.img)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc(b.e)}</div>
     <div class="body"><div class="name">${esc(bn(b))}</div><div class="desc">${esc(bd(b))}</div><div class="price">${fmt(b.cost)} <small>积分 / 抽</small></div></div></div>`).join('');
+  if (html === lastGrid) return; lastGrid = html; $('grid').innerHTML = html;
   $('grid').querySelectorAll('[data-id]').forEach(c => c.onclick = () => openBox(c.dataset.id));
   $('grid').querySelectorAll('[data-pk]').forEach(c => c.onclick = () => openGuess(+c.dataset.pk));
 }
-const statOf = b => (ME && ME.stats[b.id]) || { sp: 0, a: 0, total: 0 };
+const statOf = b => b.st;
 function pityText(b) {
   const c = statOf(b);
   return [['SP', b.pitySp, c.sp, b.gSp], ['A', b.pityA, c.a, b.gA]].filter(t => t[1] && t[3])
@@ -86,7 +88,7 @@ function pityText(b) {
 }
 // the chance of each prize, worked out by the server
 const pct = v => v > 0 && v < .0001 ? '<0.0001%' : String(Math.round(v * 1e4) / 1e4) + '%';
-const oddsOf = b => { const o = statOf(b).o || {}; return x => { const v = x.id in o ? o[x.id] : x.o; return v === null ? '还未开放' : pct(v); }; };
+const oddsOf = () => x => x.o === null ? '还未开放' : pct(x.o);
 function openBox(id) {
   const b = boxOf(id); if (!b) return;
   openId = id; editing = false;
@@ -105,12 +107,19 @@ function openBox(id) {
   $('dataBtn').onclick = () => openHist(boxOf(id));
   syncAuto();
 }
+// refresh the numbers of the open box; other players' draws change them too
+function paintBox() {
+  const b = boxOf(openId); if (!b || !$('pity')) return;
+  $('pity').textContent = pityText(b); const odds = oddsOf(b);
+  b.pool.forEach(x => { const el = document.querySelector(`[data-od="${x.id}"]`); if (el) el.textContent = odds(x); });
+  if ($('hist') && !$('hist').hidden) openHist(b);
+}
 function openHist(b) {
   const c = statOf(b), h = $('hist');
   const stat = (l, v, s, bg) => `<div class="st" style="background:${bg}"><b>${l}</b><strong>${v}</strong><span>${s}</span></div>`;
   const bar = (l, v, max) => `<div class="hb"><b>${l}</b><div><i style="width:${Math.min(100, v / (max || 100) * 100)}%"></i></div><span>${v} 抽</span></div>`;
   h.innerHTML = `<div class="li"><b style="font-size:18px">抽奖数据</b><button class="btn alt" id="histX">收起</button></div>
-    <div class="sts">${stat('总抽数', c.total, '次', '#fff')}${stat('SP', c.sp, '未中抽数（中了归 0）', '#f5873a')}${stat('A', c.a, '未中抽数（中了归 0）', '#ffd23f')}</div>${bar('SP', c.sp, b.pitySp)}${bar('A', c.a, b.pityA)}`;
+    <div class="sts">${stat('总抽数', c.total, `我抽了 ${(ME && ME.stats[b.id] || { total: 0 }).total} 次`, '#fff')}${stat('SP', c.sp, '大家一起累积，有人中就归 0', '#f5873a')}${stat('A', c.a, '大家一起累积，有人中就归 0', '#ffd23f')}</div><div class="d">这里的次数是全部玩家加起来的。任何一个人抽到 SP，大家的 SP 次数一起归 0，再重新累积。</div>${bar('SP', c.sp, b.pitySp)}${bar('A', c.a, b.pityA)}`;
   h.hidden = false; $('histX').onclick = () => { h.hidden = true; };
 }
 
@@ -142,8 +151,7 @@ async function doDraw(id, n) {
   } catch (e) { fail(e); }
   stopAuto(); busy = false;
   const s = $('slot'); if (s) s.remove(); __snd.stop();
-  const now = boxOf(id);
-  if (openId === id && $('pity') && now) { $('pity').textContent = pityText(now); const odds = oddsOf(now); now.pool.forEach(x => { const el = document.querySelector(`[data-od="${x.id}"]`); if (el) el.textContent = odds(x); }); }
+  paintBox();
   if (last) popWin(last, note);
 }
 function popWin(list, note) {
@@ -349,7 +357,7 @@ function editBox(b) {
   show(`<h2>编辑盲盒</h2><label class="f">名字<input id="aName" value="${esc(b.name)}"></label><label class="f">英文名字（可以不填）<input id="aNameE" value="${esc(b.nameEn)}"></label><label class="f">说明<input id="aDesc" value="${esc(b.desc)}"></label><label class="f">英文说明（可以不填）<input id="aDescE" value="${esc(b.descEn)}"></label><label class="f">每抽积分<input id="aCost" inputmode="decimal" value="${b.cost}"></label>
     <label class="f">抽满几次必中 SP（0 = 不保底）<input id="aSp" inputmode="numeric" value="${b.pitySp}"></label><label class="f">抽满几次必中 A（0 = 不保底）<input id="aA" inputmode="numeric" value="${b.pityA}"></label>
     <label class="f">分类<select id="aCat">${CATS.map(c => `<option value="${c}" ${c === b.cat ? 'selected' : ''}>${catName(c)}</option>`).join('')}</select></label><label class="f">照片（不选就保留原来的）<input id="aImg" type="file" accept="image/*"></label>
-    <div class="d">有填次数的：填 1000，就是前 1000 次一定不出，过了才随机出（大概第 1001 到 1300 次之间），出了重新算。没填次数的，就照机率% 出。次数只有你看到，还没到之前，玩家看到“还未开放”。</div><div class="f" id="aTot"></div><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
+    <div class="d">有填次数的：填 1000，就是全部玩家加起来前 1000 次一定不出，过了才随机出（大概第 1001 到 1300 次之间），出了重新算。没填次数的，就照机率% 出。次数只有你看到，还没到之前，玩家看到“还未开放”。</div><div class="f" id="aTot"></div><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
     <div class="res" id="aMsg"></div><div class="row">${b.id ? '<button class="btn alt" id="aDel">删除盲盒</button>' : ''}<button class="btn alt" id="aX">返回</button><button class="btn" id="aOk">保存</button></div>`);
   const total = () => { $('aTot').textContent = '目前合计：' + +sum().toFixed(3) + '%' + (sum() < 99.9995 ? `，剩下的 ${+(100 - sum()).toFixed(4)}% 会归机率最大的那个` : sum() > 100.0005 ? `，超过的 ${+(sum() - 100).toFixed(4)}% 会从机率最大的那个扣` : '');
   };

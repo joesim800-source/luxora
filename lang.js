@@ -19,7 +19,7 @@ const DICT = {
   '登录': 'Log in', '用户名': 'Username', '密码': 'Password', '先看看': 'Just browse', '请输入用户名和密码。没有户口，请找管理员开。': 'Enter your username and password. No account? Ask the admin to open one.',
   '显示密码': 'Show password', '隐藏密码': 'Hide password', '连不上服务器，请检查网络再试': 'Cannot reach the server. Check your connection and try again.', '出错了，请再试一次': 'Something went wrong. Please try again.',
   '还没有设 MAIN_PASSWORD，请到 Railway 的 Variables 设定。': 'MAIN_PASSWORD is not set. Set it in Railway under Variables.',
-  '查看抽奖数据': 'View draw stats', '抽奖数据': 'Draw stats', '收起': 'Hide', '总抽数': 'Total draws', '次': 'draws', '未中抽数（中了归 0）': 'draws since last win', '自动': 'Auto', '停': 'Stop',
+  '查看抽奖数据': 'View draw stats', '抽奖数据': 'Draw stats', '收起': 'Hide', '总抽数': 'Total draws', '次': 'draws', '大家一起累积，有人中就归 0': 'shared count, resets when anyone wins', '这里的次数是全部玩家加起来的。任何一个人抽到 SP，大家的 SP 次数一起归 0，再重新累积。': 'These counts add up the draws of all players. When anyone wins an SP, the SP count goes back to 0 for everyone.', '自动': 'Auto', '停': 'Stop',
   '这个盲盒已经下架了': 'This box is no longer available', '积分不够，自动停了': 'Not enough points, auto stopped', '10连抽结果': '10-draw results', '恭喜抽到': 'You got', '已放进仓库': 'Saved to your storage',
   '♠ 幸运转轮 ♣': '♠ LUCKY SPIN ♣', '转动中…': 'Spinning…', '跳过': 'Skip', '开声音': 'Sound on', '关声音': 'Sound off', '10 连抽完成': '10 draws done', '中大奖！': 'JACKPOT!',
   '卖掉的东西会变成积分，卖掉就没有了，要再抽到才有。': 'Sold items turn into points and are gone until you draw them again.', '仓库还是空的': 'Your storage is empty', '再按一次确认全部卖掉': 'Tap again to sell all', '领到 20 积分。': 'You got 20 points.',
@@ -36,7 +36,7 @@ const DICT = {
   '数据报表': 'Reports', '每天几个人玩、登录、玩几次、输赢多少分': 'Players, logins, plays, points won and lost by day', '今天': 'Today', '昨天': 'Yesterday', '7 天': '7 days', '本月': 'Month', '登入': 'Logins', '由': 'From', '到': 'To', '有玩的人': 'Players active', '登录次数': 'Logins', '玩的次数': 'Plays', '总共用了': 'Points spent', '总共赢回': 'Points won', '玩家输赢': 'Players net', '每个玩家': 'By player', '现有积分': 'Balance', '玩': 'Plays', '输赢': 'Net', '已删除': 'Deleted', '还没有玩家': 'No players yet', '全部': 'Total', '每天': 'By day', '日期': 'Date', '几个人玩': 'Players',
   '输赢 = 抽到的东西可以卖的积分，减掉用掉的积分。红色是玩家输，绿色是玩家赢。10连抽算 10 次。': 'Net = what the drawn items sell for, minus the points spent. Red means the player lost, green means the player won. A 10-draw counts as 10 plays.',
   
-  '最少要有一个奖品填机率%': 'At least one prize needs odds %', '填 0 或 1 = 用上面的机率%': '0 or 1 = use the odds above', '全部改用机率%（次数变 0）': 'Use odds % for all (counts to 0)', '有填次数的：填 1000，就是前 1000 次一定不出，过了才随机出（大概第 1001 到 1300 次之间），出了重新算。没填次数的，就照机率% 出。次数只有你看到，还没到之前，玩家看到“还未开放”。': 'With a count: 1000 means the prize cannot come out in the first 1000 draws, then comes out at random (about draw 1001 to 1300), and the count restarts. Without a count, the odds % is used. Only you see the count; until then players see “Not open yet”.', '还未开放': 'Not open yet',
+  '最少要有一个奖品填机率%': 'At least one prize needs odds %', '填 0 或 1 = 用上面的机率%': '0 or 1 = use the odds above', '全部改用机率%（次数变 0）': 'Use odds % for all (counts to 0)', '有填次数的：填 1000，就是全部玩家加起来前 1000 次一定不出，过了才随机出（大概第 1001 到 1300 次之间），出了重新算。没填次数的，就照机率% 出。次数只有你看到，还没到之前，玩家看到“还未开放”。': 'With a count: 1000 means the prize cannot come out in the first 1000 draws of all players together, then comes out at random (about draw 1001 to 1300), and the count restarts. Without a count, the odds % is used. Only you see the count; until then players see “Not open yet”.', '还未开放': 'Not open yet',
   '“出几次”不能比“每几次”大': 'The win count cannot be larger than the draw count',
   '保险箱里一共': 'Total in the safe', '保险箱': 'Safe', '← 仓库': '← Storage', '放进': 'Keep', '放进保险箱': 'Put in the safe', '拿出来': 'Take out', '保险箱还是空的': 'The safe is empty', '放在这里的东西不会被卖掉。想卖就先拿出来。': 'Items here cannot be sold. Take them out first if you want to sell.', '卖掉的东西会变成积分，卖掉就没有了。想留着的，放进保险箱。': 'Sold items turn into points and are gone. Put items you want to keep in the safe.',
   // server messages
@@ -45,6 +45,7 @@ const DICT = {
   '热浪传说': 'Heatwave Legend', '火凤凰系列': 'Phoenix series', '火凤凰': 'Phoenix', '月影卡': 'Moonshadow Card', '海浪卡': 'Ocean Card', '星光卡': 'Starlight Card', '草叶卡': 'Leaf Card', '小礼物': 'Small Gift', '食光宝盒': 'Snack Time Box', '零食主题': 'Snack theme', '零食大礼包': 'Mega Snack Pack', '巧克力礼盒': 'Chocolate Gift Box', '饼干盒': 'Cookie Box', '糖果': 'Candy', '陀螺战斗赏': 'Spinner Battle', '玩具主题': 'Toy theme', '传说陀螺': 'Legend Spinner', '金属陀螺': 'Metal Spinner', '发射器': 'Launcher', '贴纸': 'Sticker', '星海对决': 'Star Duel', '火焰竞技': 'Flame Arena', '月影神秘': 'Moon Mystery'
 };
 const PAT = [
+  [/^我抽了 (\d+) 次$/, 'I drew $1 times'],
   [/^用回以前的：过了 (\d+) 次出 (\d+) 次$/, 'Use the old count: after $1, gives $2'],
   [/^用 ([\d.]+)$/, 'spent $1'], [/^赢 ([\d.]+)$/, 'won $1'], [/^积分 \/ 抽$/, 'pts / draw'], [/^抽一次（(.+) 积分）$/, 'Draw 1 ($1 pts)'], [/^10连抽（(.+) 积分）$/, 'Draw 10 ($1 pts)'], [/^([\d.]+) 抽$/, '$1 draws'], [/^([\d.]+) 积分$/, '$1 pts'],
   [/^(.*) · 每抽 (.+) 积分$/, '$1 · $2 pts per draw'], [/^(再抽 .+) · (再抽 .+)$/, '$1 · $2'], [/^再抽 (\d+) 次内必中 (\w+)$/, 'Guaranteed $2 within $1 draws'], [/^抽到：(.+)$/, 'You got: $1'], [/^恭喜抽到 (.+)！$/, 'You got $1!'],

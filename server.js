@@ -42,11 +42,14 @@ function pickFrom(list) {
   return list.find(x => (r -= x.w) < 0) || list[list.length - 1];
 }
 // the typed percentages are the real chances. Under 100 in total, the rest goes to the biggest uncounted one; over 100, it is taken from that one.
-// a counted prize (ev > 1) cannot come out in a player's first `ev` draws. After that it comes out `tm` times at random
+// All counts of a box are one shared pool: every player's draws add up, and one win resets the count for everyone.
+if (!db.pool) db.pool = {};
+const poolOf = id => db.pool[id] || (db.pool[id] = { sp: 0, a: 0, total: 0, e: {} });
+// a counted prize (ev > 1) cannot come out in the first `ev` draws of the pool. After that it comes out `tm` times at random
 // within the next 30% of `ev` (1000 -> somewhere in draws 1001 to 1300), and then the count starts again.
 // (per/times from the oldest rule stay stored as a reminder for main but are not used)
 const counted = x => x.ev > 1, span = x => Math.max(Math.ceil(x.ev * .3), x.tm);
-// chance of a counted prize on this player's next draw, 0 while it is still closed
+// chance of a counted prize on the next draw, 0 while it is still closed
 function due(x, c) {
   const s = c && c.e && c.e[x.id], n = s ? s.c || 0 : 0, h = s && s.c !== undefined ? s.h : x.tm;
   return n < x.ev ? 0 : Math.min(1, h / Math.max(1, x.ev + span(x) - n));
@@ -66,12 +69,12 @@ function chances(box, c) {
   return r;
 }
 function roll(box, u) {
-  const c = u.pity[box.id] || (u.pity[box.id] = { sp: 0, a: 0, total: 0 }), { Q, F } = split(box, c), st = c.e || (c.e = {});
+  const c = poolOf(box.id), own = u.pity[box.id] || (u.pity[box.id] = { total: 0 }), { Q, F } = split(box, c), st = c.e || (c.e = {});
   let r = rnd(), hit = Q.find(o => o.p >= 1) || Q.find(o => (r -= o.p) < 0);
   let item = hit ? hit.x : pickFrom(F).x;
   Q.forEach(({ x }) => { if (!st[x.id] || st[x.id].c === undefined) st[x.id] = { c: 0, h: x.tm }; st[x.id].c++; });
   if (hit && --st[item.id].h <= 0) st[item.id] = { c: 0, h: item.tm };
-  c.sp++; c.a++; c.total++;
+  c.sp++; c.a++; c.total++; own.total++;
   const of = t => box.pool.filter(x => x.t === t && !counted(x) && x.w > 0);
   if (!hit && box.pitySp && item.t !== 'SP' && c.sp >= box.pitySp && of('SP').length) item = pickFrom(of('SP'));
   else if (!hit && item.t !== 'SP' && item.t !== 'A' && box.pityA && c.a >= box.pityA && of('A').length) item = pickFrom(of('A'));
@@ -84,7 +87,7 @@ function roll(box, u) {
 if (!db.days) db.days = {};
 const pid = () => crypto.randomBytes(4).toString('hex');
 db.boxes.forEach(b => b.pool.forEach(x => { if (!x.id) x.id = pid(); }));
-for (const u of Object.values(db.users)) for (const c of Object.values(u.pity)) { delete c.k; delete c.q; } // counts of the old rules
+for (const u of Object.values(db.users)) for (const c of Object.values(u.pity)) { delete c.k; delete c.q; delete c.e; } // counts of the old rules
 function rec(id, u, add) {
   if (u.role !== 'user') return;
   const d = today(); if (!db.days[d]) { db.days[d] = {}; Object.keys(db.days).sort().slice(0, -400).forEach(k => delete db.days[k]); }
@@ -95,10 +98,10 @@ function rec(id, u, add) {
 function seen(id, u, force) { const t = Date.now(); if (force || t - (u.seen || 0) > 30 * 60e3) { rec(id, u, { l: 1 }); save(); } u.seen = t; }
 const MAIN = 'main', u_pk = u => u.pk || (u.pk = { w: 0, l: 0 });
 function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main', role: 'main', ok: true, pts: 1000, bag: [], pity: {}, log: [] }); }
-const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { sp: c.sp, a: c.a, total: c.total, o: (b => b ? chances(b, c) : {})(db.boxes.find(b => b.id === k)) }]));
+const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { total: c.total }]));
 const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, daily: u.daily === today(), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
 // weights and counts go to main only; everyone else gets the real chance
-const shop = u => ({ pk: db.pk, boxes: db.boxes.map(b => { const o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
+const shop = u => ({ pk: db.pk, boxes: db.boxes.map(b => { const c = poolOf(b.id), o = chances(b, c), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, st: { sp: c.sp, a: c.a, total: c.total }, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
 const fails = new Map();
 const cookie = (req, tok, age) => `sid=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}` + (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
 
@@ -146,7 +149,7 @@ const API = {
     const items = Array.from({ length: n }, () => roll(box, w.u));
     items.forEach(x => w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.bonus || x.sell }));
     rec(w.id, w.u, { p: n, s: cost, w: items.reduce((s, x) => s + (x.bonus || x.sell), 0) });
-    save(); return { items: items.map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t })), me: me(w.id, w.u) };
+    save(); return { items: items.map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t })), me: me(w.id, w.u), shop: shop(w.u) };
   } },
   sell: { fn: (w, b) => {
     const out = w.u.bag.filter(x => !x.safe && (b.all || x.id === b.item)); if (!out.length) throw new Bad('这个东西已经不在仓库了');
@@ -216,7 +219,7 @@ const API = {
     if (old) db.boxes[db.boxes.indexOf(old)] = box; else db.boxes.push(box);
     save(); return { shop: shop(w.u) };
   } },
-  delBox: { role: ['main'], fn: (w, b) => { db.boxes = db.boxes.filter(x => x.id !== b.id); save(); return { shop: shop(w.u) }; } },
+  delBox: { role: ['main'], fn: (w, b) => { db.boxes = db.boxes.filter(x => x.id !== b.id); delete db.pool[b.id]; save(); return { shop: shop(w.u) }; } },
   savePk: { role: ['main'], fn: (w, b) => {
     const k = b.pk || {}, p1 = Number(k.p1); if (!(p1 >= 0 && p1 <= 100)) throw new Bad('机率要 0 到 100');
     const cost = r2(num(k.cost, 1e5)); if (!cost) throw new Bad('请填每次要多少积分');
