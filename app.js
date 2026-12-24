@@ -98,7 +98,7 @@ function openBox(id) {
   show(`<h2>${esc(bn(b))}</h2><div class="d">${esc(bd(b))} · 每抽 ${fmt(b.cost)} 积分</div>
     <div class="d" id="pity" style="font-weight:700"></div>
     <div style="margin:10px 0"><button class="btn alt" id="dataBtn">查看抽奖数据</button></div>
-    <div class="tiers">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile"><div class="tp">${x.t}</div><div class="pw">${pic(x, 90)}<span class="od" data-od="${esc(x.id)}">${esc(odds(x))}</span></div><div>${esc(nm(x))}</div><div style="font-weight:700;margin-top:4px">${fmt(x.bonus || x.sell)} 积分</div></div>`).join('')}</div>
+    <div class="tiers">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t] || (q.bonus || q.sell) - (p.bonus || p.sell)).map(x => `<div class="tile"><div class="tp">${x.t}</div><div class="pw">${pic(x, 90)}<span class="od" data-od="${esc(x.id)}">${esc(odds(x))}</span></div><div>${esc(nm(x))}</div><div style="font-weight:700;margin-top:4px">${fmt(x.bonus || x.sell)} 积分</div></div>`).join('')}</div>
     <div class="row pdB"><button class="btn alt" id="close">关闭</button>
       <button class="btn" id="draw">抽一次（${fmt(b.cost)} 积分）</button><button class="btn alt" data-auto="1">自动</button>
       <button class="btn" id="draw10">10连抽（${fmt(b.cost * 10)} 积分）</button><button class="btn alt" data-auto="10">自动</button></div>
