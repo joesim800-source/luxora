@@ -108,7 +108,6 @@ const shop = u => ({ pk: db.pk, boxes: db.boxes.map(b => { const c = poolOf(b.id
 // PK tables: 2 to 4 seats, one number each. A player pays and takes a free number, then waits; when all numbers are taken
 // one is drawn with equal chance and its owner takes the whole pot. Tables come from the PK list (row) or are opened by main.
 if (!db.rooms) db.rooms = [];
-if (!db.seen1) { db.seen1 = 1; db.rooms.forEach(r => { if (r.st === 'done') r.in.forEach(p => { p.seen = 1; }); }); } // games finished before this rule
 const seats = v => Math.min(4, Math.max(2, Math.floor(Number(v)) || 2));
 if (!db.pk.prizes) db.pk.prizes = [];
 // the owner's first three PK prizes, added once and only if none were set; after that they are edited in the back office
@@ -118,7 +117,7 @@ const copy = l => (l || []).map(x => ({ ...x }));
 db.pk.rows.forEach(x => { if (!x.cost) x.cost = db.pk.cost; if (!x.prizes) x.prizes = copy(db.pk.prizes); if (!x.id) x.id = crypto.randomBytes(4).toString('hex'); x.size = seats(x.size); });
 const pending = r => r.inv.filter(i => !r.in.some(p => p.id === i)), openSeats = r => r.st === 'wait' ? r.size - r.in.length - pending(r).length : 0;
 const seesRoom = (r, w) => w.u.role === 'main' || r.in.some(p => p.id === w.id) || (r.st === 'wait' && (r.inv.includes(w.id) || openSeats(r) > 0));
-const roomView = (r, w) => { const mine = r.in.some(p => p.id === w.id); return { id: r.id, row: r.row, name: r.name, en: r.en, out: r.out, cost: r.cost, size: r.size, st: r.st, mine, can: r.st === 'wait' && !mine && (r.inv.includes(w.id) || openSeats(r) > 0), invited: r.inv.includes(w.id), seats: r.in.map(p => ({ name: p.name, me: p.id === w.id, s: p.s, win: r.win === p.id })), wait: pending(r).map(i => db.users[i] ? db.users[i].name : i), open: openSeats(r), seen: r.in.some(p => p.id === w.id && p.seen), prizes: r.prizes || [], got: r.got || 0, pick: r.st === 'done' && r.win === w.id && toPick(r) }; };
+const roomView = (r, w) => { const mine = r.in.some(p => p.id === w.id); return { id: r.id, row: r.row, name: r.name, en: r.en, out: r.out, cost: r.cost, size: r.size, st: r.st, mine, can: r.st === 'wait' && !mine && (r.inv.includes(w.id) || openSeats(r) > 0), invited: r.inv.includes(w.id), seats: r.in.map(p => ({ name: p.name, me: p.id === w.id, s: p.s, win: r.win === p.id })), wait: pending(r).map(i => db.users[i] ? db.users[i].name : i), open: openSeats(r), prizes: r.prizes || [], got: r.got || 0, pick: r.st === 'done' && r.win === w.id && toPick(r) }; };
 // a table with prizes: the winner spins once for a prize (equal chance for each) instead of taking the points
 const toPick = r => !!(r.prizes && r.prizes.length && r.st === 'done' && !r.got);
 const roomsFor = w => ({ rooms: db.rooms.filter(r => seesRoom(r, w)).map(r => roomView(r, w)).reverse().slice(0, 40), pk: db.pk, me: me(w.id, w.u) });
@@ -210,7 +209,6 @@ const API = {
     w.u.pts = r2(w.u.pts - r.cost); if (!db.rooms.includes(r)) db.rooms.push(r); r.in.push({ id: w.id, name: w.u.name, s: n }); if (r.in.length === r.size) playRoom(r);
     save(); return { ...roomsFor(w), id: r.id };
   } },
-  seenRoom: { fn: (w, b) => { const r = db.rooms.find(x => x.id === b.id && x.st === 'done'), p = r && r.in.find(p => p.id === w.id); if (p) { p.seen = 1; save(); } return {}; } },
   spinPrize: { fn: (w, b) => {
     const r = db.rooms.find(x => x.id === b.id); if (!r || r.win !== w.id || !toPick(r)) throw new Bad('这里没有奖品可以转');
     r.got = crypto.randomInt(1, r.prizes.length + 1); const x = r.prizes[r.got - 1]; w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.v }); rec(w.id, w.u, { w: x.v });

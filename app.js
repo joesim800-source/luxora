@@ -256,11 +256,11 @@ $('installBtn').onclick = () => {
 // ---------- PK rooms
 async function loadRooms(name, body) {
   if (!ME) return; const j = await api(name || 'rooms', body); ROOMS = j.rooms; SHOP.pk = j.pk; if (j.id && openRm) openRm = j.id; apply(j); renderGrid(); paintRoom();
-  const d = ROOMS.find(r => r.mine && r.st === 'done' && !r.seen && !seenRm.has(r.id)); if (d && !busy && !spinning && !$('ov').classList.contains('show')) openRoom(d.id); // finished while this player was away: show the result once
+  ROOMS.forEach(r => { if (r.mine && r.st === 'wait') waited.add(r.id); });
+  const d = ROOMS.find(r => r.st === 'done' && waited.has(r.id) && !seenRm.has(r.id)); if (d && !busy && !spinning && !$('ov').classList.contains('show')) openRoom(d.id); // only for a game this player was waiting for since the app was opened; an old game never comes back
   return j;
 }
-// the result has been shown: this player never sees that game again
-const markSeen = id => { const r = ROOMS.find(x => x.id === id); if (r && r.mine && !r.seen) { r.seen = true; api('seenRoom', { id }).catch(() => {}); } };
+const waited = new Set();
 // the table of a PK row that this player is at, or the oldest one with a free number
 const rowWait = x => { const l = ROOMS.filter(r => r.row === x.id && r.st === 'wait'); return l.find(r => r.mine) || l.filter(r => r.can).pop(); };
 const prizeList = l => l && l.length ? `<div class="pz"><b>奖品</b><div class="tiers">${l.map(x => `<div class="tile">${pic(x, 70)}<div>${esc(nm(x))}</div><div style="font-weight:700">${fmt(x.v)} 积分</div></div>`).join('')}</div></div>` : '';
@@ -284,7 +284,6 @@ function paintRoom() {
   box.querySelectorAll('[data-n1]').forEach(b => b.onclick = go('joinRoom', { ...(r.id ? { id: r.id } : { row: r.row }), n: +b.dataset.n1 }));
   if ($('rmA')) { $('rmA').onclick = r.row && SHOP.pk.rows.some(x => x.id === r.row) ? () => openRoom('row:' + r.row) : () => { hide(); CAT = '卡牌'; renderTabs(); renderGrid(); }; }
   if ($('rmS')) $('rmS').onclick = async () => { $('rmS').disabled = true; try { await loadRooms('spinPrize', { id: r.id }); } catch (e) { fail(e); paintRoom(); } };
-  if (over) markSeen(r.id);
   if (over && r.got && !spun.has(r.id)) { spinWheel(r, top); return; }
   if (live) spinRoom(r, top);
 }
