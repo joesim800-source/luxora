@@ -473,7 +473,7 @@ function openBoxes() {
     <div class="row"><button class="btn alt" id="bX">返回</button><button class="btn" id="bNew">+ 新盲盒</button></div>`);
   document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => editBox(boxOf(b.dataset.e)));
   $('bX').onclick = openPanel;
-  $('bNew').onclick = () => editBox({ id: '', name: '新盲盒', desc: '', cat: '高爆赏', cost: 30, lo: 200, hi: 500, pitySp: 0, pityA: 0, img: '', pool: [{ n: 'SP 大奖', e: '🌟', t: 'SP', w: 5, sell: 30 }, { n: '普通奖品', e: '🎁', t: 'B', w: 95, sell: 6 }] });
+  $('bNew').onclick = () => editBox({ id: '', name: '新盲盒', desc: '', cat: '高爆赏', cost: 30, lo: 100, hi: 300, pitySp: 0, pityA: 0, img: '', pool: [{ n: 'SP 大奖', e: '🌟', t: 'SP', w: 5, sell: 30 }, { n: '普通奖品', e: '🎁', t: 'B', w: 95, sell: 6 }] });
 }
 function editBox(b) {
   editing = true; let img = b.img;

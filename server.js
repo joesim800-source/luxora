@@ -44,7 +44,8 @@ function pickFrom(list) {
 // the typed percentages are the real chances. Under 100 in total, the rest goes to the biggest uncounted one; over 100, it is taken from that one.
 // All counts of a box are one shared pool: every player's draws add up, and one win resets the count for everyone.
 if (!db.pool) db.pool = {};
-db.boxes.forEach(b => { if (b.hi === undefined) { b.lo = 200; b.hi = 500; } delete b.gap; });
+db.boxes.forEach(b => { if (b.hi === undefined) { b.lo = 100; b.hi = 300; } delete b.gap; });
+if (!db.pace2) { db.pace2 = 1; db.boxes.forEach(b => { if (b.lo === 200 && b.hi === 500) { b.lo = 100; b.hi = 300; } }); } // the owner asked for 100 to 300
 const poolOf = id => db.pool[id] || (db.pool[id] = { sp: 0, a: 0, total: 0, e: {} });
 // a counted prize (ev > 1) cannot come out in the first `ev` draws of the pool. After that it comes out `tm` times at random
 // within the next 30% of `ev` (1000 -> somewhere in draws 1001 to 1300), and then the count starts again.
