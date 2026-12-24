@@ -42,30 +42,35 @@ function pickFrom(list) {
   return list.find(x => (r -= x.w) < 0) || list[list.length - 1];
 }
 // the typed percentages are the real chances. Under 100 in total, the rest goes to the biggest uncounted one; over 100, it is taken from that one.
-// a counted prize (ev > 1) comes out exactly `tm` times in every `ev` draws of a player at random positions, and its percentage is tm / ev.
+// a counted prize (ev > 1) cannot come out in a player's first `ev` draws. After that it comes out `tm` times at random
+// within the next 30% of `ev` (1000 -> somewhere in draws 1001 to 1300), and then the count starts again.
 // (per/times from the oldest rule stay stored as a reminder for main but are not used)
-const counted = x => x.ev > 1;
-function split(box) {
-  const Q = box.pool.filter(counted), sum = Q.reduce((s, x) => s + x.tm / x.ev * 100, 0), k = Math.max(1, sum / 100), rest = Math.max(0, 100 - sum);
+const counted = x => x.ev > 1, span = x => Math.max(Math.ceil(x.ev * .3), x.tm);
+// chance of a counted prize on this player's next draw, 0 while it is still closed
+function due(x, c) {
+  const s = c && c.e && c.e[x.id], n = s ? s.c || 0 : 0, h = s && s.c !== undefined ? s.h : x.tm;
+  return n < x.ev ? 0 : Math.min(1, h / Math.max(1, x.ev + span(x) - n));
+}
+function split(box, c) {
+  const Q = box.pool.filter(counted).map(x => ({ x, p: due(x, c) })), sum = Q.reduce((s, o) => s + o.p, 0) * 100, k = Math.max(1, sum / 100), rest = Math.max(0, 100 - sum);
   let F = box.pool.filter(x => !counted(x) && x.w > 0).map(x => ({ x, w: x.w }));
-  if (!F.length) F = [{ x: [...box.pool].sort((a, b) => (counted(b) ? b.tm / b.ev : 0) - (counted(a) ? a.tm / a.ev : 0))[0], w: 1 }];
+  if (!F.length) F = [{ x: [...box.pool].sort((a, b) => a.ev - b.ev)[0], w: 1 }]; // only counted prizes: the most common one fills in
   const t = F.reduce((s, o) => s + o.w, 0);
   const big = F.reduce((a, o) => o.w > a.w ? o : a); if (big.w + rest - t > 0) big.w += rest - t;
   return { Q, F, k, rest };
 }
-function chances(box) {
-  const { Q, F, k, rest } = split(box), t = F.reduce((s, o) => s + o.w, 0), r = Object.fromEntries(box.pool.map(x => [x.id, 0]));
-  Q.forEach(x => { r[x.id] += x.tm / x.ev * 100 / k; }); F.forEach(o => { r[o.x.id] += o.w / t * rest; });
+// the real chances on the next draw; null = this prize is not open yet
+function chances(box, c) {
+  const { Q, F, k, rest } = split(box, c), t = F.reduce((s, o) => s + o.w, 0), r = Object.fromEntries(box.pool.map(x => [x.id, 0]));
+  Q.forEach(o => { r[o.x.id] = o.p ? o.p * 100 / k : null; }); F.forEach(o => { r[o.x.id] = (r[o.x.id] || 0) + o.w / t * rest; });
   return r;
 }
 function roll(box, u) {
-  const c = u.pity[box.id] || (u.pity[box.id] = { sp: 0, a: 0, total: 0 }), st = c.e || (c.e = {}), { Q, F } = split(box);
-  const list = Q.map(x => { let s = st[x.id]; if (!s || s.n !== x.ev || s.t !== x.tm || (s.left <= 0 && s.hits <= 0)) s = st[x.id] = { n: x.ev, t: x.tm, left: x.ev, hits: x.tm }; return { x, s }; });
-  let hit = list.filter(o => o.s.hits > 0 && o.s.hits >= o.s.left).sort((a, b) => (b.s.hits - b.s.left) - (a.s.hits - a.s.left))[0];
-  if (!hit) { let r = rnd(); hit = list.find(o => (r -= o.s.hits / Math.max(1, o.s.left)) < 0); }
+  const c = u.pity[box.id] || (u.pity[box.id] = { sp: 0, a: 0, total: 0 }), { Q, F } = split(box, c), st = c.e || (c.e = {});
+  let r = rnd(), hit = Q.find(o => o.p >= 1) || Q.find(o => (r -= o.p) < 0);
   let item = hit ? hit.x : pickFrom(F).x;
-  if (hit) hit.s.hits--;
-  list.forEach(o => o.s.left--);
+  Q.forEach(({ x }) => { if (!st[x.id] || st[x.id].c === undefined) st[x.id] = { c: 0, h: x.tm }; st[x.id].c++; });
+  if (hit && --st[item.id].h <= 0) st[item.id] = { c: 0, h: item.tm };
   c.sp++; c.a++; c.total++;
   const of = t => box.pool.filter(x => x.t === t && !counted(x) && x.w > 0);
   if (!hit && box.pitySp && item.t !== 'SP' && c.sp >= box.pitySp && of('SP').length) item = pickFrom(of('SP'));
@@ -90,7 +95,7 @@ function rec(id, u, add) {
 function seen(id, u, force) { const t = Date.now(); if (force || t - (u.seen || 0) > 30 * 60e3) { rec(id, u, { l: 1 }); save(); } u.seen = t; }
 const MAIN = 'main', u_pk = u => u.pk || (u.pk = { w: 0, l: 0 });
 function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main', role: 'main', ok: true, pts: 1000, bag: [], pity: {}, log: [] }); }
-const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { sp: c.sp, a: c.a, total: c.total }]));
+const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { sp: c.sp, a: c.a, total: c.total, o: (b => b ? chances(b, c) : {})(db.boxes.find(b => b.id === k)) }]));
 const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, daily: u.daily === today(), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
 // weights and counts go to main only; everyone else gets the real chance
 const shop = u => ({ pk: db.pk, boxes: db.boxes.map(b => { const o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
