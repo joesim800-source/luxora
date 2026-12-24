@@ -121,6 +121,9 @@ function playRoom(r) {
   r.in.forEach(p => { const u = db.users[p.id]; if (!u) return; const won = p === top ? pot : 0; u.pts = r2(u.pts + won); rec(p.id, u, { p: 1, s: r.cost, w: won }); });
   const done = db.rooms.filter(x => x.st === 'done'); if (done.length > 100) { const old = new Set(done.slice(0, -100)); db.rooms = db.rooms.filter(x => !old.has(x)); }
 }
+// nobody came for a day: close the table and give the points back
+function closeOld() { const old = db.rooms.filter(r => r.st === 'wait' && Date.now() - r.at > 24 * 3600e3); if (!old.length) return; old.forEach(r => r.in.forEach(p => refund(r, p))); db.rooms = db.rooms.filter(r => !old.includes(r)); save(); }
+closeOld(); setInterval(closeOld, 10 * 60e3).unref();
 const fails = new Map();
 const cookie = (req, tok, age) => `sid=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}` + (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
 
@@ -199,7 +202,6 @@ const API = {
     w.u.pts = r2(w.u.pts - r.cost); if (!db.rooms.includes(r)) db.rooms.push(r); r.in.push({ id: w.id, name: w.u.name, s: n }); if (r.in.length === r.size) playRoom(r);
     save(); return { ...roomsFor(w), id: r.id };
   } },
-  leaveRoom: { fn: (w, b) => { const r = findRoom(b.id), p = r.in.find(p => p.id === w.id); if (p) { r.in = r.in.filter(q => q !== p); refund(r, p); if (r.row && !r.in.length) db.rooms = db.rooms.filter(q => q !== r); save(); } return roomsFor(w); } },
   // ---- main and master
   users: { role: ['main', 'master'], fn: w => ({ users: Object.entries(db.users).filter(([, u]) => u.role !== 'main' && (w.u.role === 'main' || (u.role === 'user' && u.by === w.id))).map(([id, u]) => row(id, u)) }) },
   report: { role: ['main', 'master'], fn: (w, b) => {

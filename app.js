@@ -272,14 +272,13 @@ function paintRoom() {
   if (!r) { box.innerHTML = '<h2>PK</h2><div class="res">这个房间已经关了</div><div class="row"><button class="btn alt" id="rmX">关闭</button></div>'; $('rmX').onclick = hide; return; }
   const live = r.st === 'done' && !seenRm.has(r.id), over = r.st === 'done' && !live, top = r.seats.find(s => s.win), pic = [k.img1, k.img2], label = n => (n < 3 ? (LANG === 'en' && k['en' + n] || k['n' + n]) : '') || n + ' 号';
   box.innerHTML = `<h2 data-raw>${esc(nm({ n: r.name, en: r.en }))}</h2><div class="d">每人 ${fmt(r.cost)} 积分。随机开出一个号码，选中的人拿走全部 ${fmt(r.cost * r.size)} 积分。每个号码机会一样。</div>
-    <div class="res" id="rmRes" style="font-size:18px">${over ? resText(r, top) : live ? '开始！' : r.mine ? `等多 ${r.size - r.seats.length} 个人，人齐就开始` : '选一个号码，就算参加'}</div>
+    <div class="res" id="rmRes" style="font-size:18px">${over ? resText(r, top) : live ? '开始！' : r.mine ? `等多 ${r.size - r.seats.length} 个人，人齐就开始` : '选一个号码就算参加，选了不能退出'}</div>
     <div class="seats">${Array.from({ length: r.size }, (_, i) => { const n = i + 1, s = r.seats.find(q => q.s === n), free = !s && r.can; return `<button class="seat ${s ? 'in' : ''} ${over && s.win ? 'win' : ''} ${s && s.me ? 'mine' : ''}" data-n1="${n}" ${free ? '' : 'disabled'}><span class="sn">${n}</span>${pic[i] ? `<img src="/img/${esc(pic[i])}" alt="">` : ''}${/^\d 号$/.test(label(n)) ? '' : `<b>${esc(label(n))}</b>`}${s ? `<small><span data-raw>${esc(s.name)}</span>${s.me ? ' <span>（我）</span>' : ''}</small>` : `<small>${free ? '点我选' : '等人选'}</small>`}</button>`; }).join('')}</div>
     ${r.wait.length ? `<div class="d"><span>还没参加</span>：<span data-raw>${r.wait.map(esc).join('、')}</span></div>` : ''}
-    <div class="row pdR">${over ? '<button class="btn" id="rmA">再玩一次</button>' : ''}${r.mine && r.st === 'wait' ? '<button class="btn alt" id="rmL">退出，拿回积分</button>' : ''}<button class="btn alt" id="rmX">关闭</button></div>`;
+    <div class="row pdR">${over ? '<button class="btn" id="rmA">再玩一次</button>' : ''}<button class="btn alt" id="rmX">关闭</button></div>`;
   $('rmX').onclick = hide;
   const go = (n, body) => async () => { box.querySelectorAll('button').forEach(b => { b.disabled = true; }); try { await loadRooms(n, body); } catch (e) { fail(e); await loadRooms().catch(() => {}); paintRoom(); } };
   box.querySelectorAll('[data-n1]').forEach(b => b.onclick = go('joinRoom', { ...(r.id ? { id: r.id } : { row: r.row }), n: +b.dataset.n1 }));
-  if ($('rmL')) $('rmL').onclick = () => { if (r.row) openRm = 'row:' + r.row; go('leaveRoom', { id: r.id })(); };
   if ($('rmA')) { if (r.row) $('rmA').onclick = () => openRoom('row:' + r.row); else $('rmA').remove(); }
   if (live) spinRoom(r, top);
 }
