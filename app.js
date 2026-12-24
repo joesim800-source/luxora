@@ -84,9 +84,9 @@ function pityText(b) {
   return [['SP', b.pitySp, c.sp, b.gSp], ['A', b.pityA, c.a, b.gA]].filter(t => t[1] && t[3])
     .map(t => `再抽 ${Math.max(1, t[1] - t[2])} 次内必中 ${t[0]}`).join(' · ');
 }
-// the real chance on the next draw, worked out by the server
+// the chance of each prize, worked out by the server
 const pct = v => v > 0 && v < .0001 ? '<0.0001%' : String(Math.round(v * 1e4) / 1e4) + '%';
-const oddsOf = b => { const o = statOf(b).o || {}; return x => pct(o[x.id] ?? x.o); };
+const oddsOf = b => x => pct(x.o);
 function openBox(id) {
   const b = boxOf(id); if (!b) return;
   openId = id; editing = false;
@@ -346,7 +346,7 @@ function editBox(b) {
   show(`<h2>编辑盲盒</h2><label class="f">名字<input id="aName" value="${esc(b.name)}"></label><label class="f">英文名字（可以不填）<input id="aNameE" value="${esc(b.nameEn)}"></label><label class="f">说明<input id="aDesc" value="${esc(b.desc)}"></label><label class="f">英文说明（可以不填）<input id="aDescE" value="${esc(b.descEn)}"></label><label class="f">每抽积分<input id="aCost" inputmode="decimal" value="${b.cost}"></label>
     <label class="f">抽满几次必中 SP（0 = 不保底）<input id="aSp" inputmode="numeric" value="${b.pitySp}"></label><label class="f">抽满几次必中 A（0 = 不保底）<input id="aA" inputmode="numeric" value="${b.pityA}"></label>
     <label class="f">分类<select id="aCat">${CATS.map(c => `<option value="${c}" ${c === b.cat ? 'selected' : ''}>${catName(c)}</option>`).join('')}</select></label><label class="f">照片（不选就保留原来的）<input id="aImg" type="file" accept="image/*"></label>
-    <div class="d">机率% 是随机出的机率。“先抽几次后才出”填 3500，就是玩家抽了 3500 次之后，才会按机率% 随机出。没到之前，玩家看到 0%。次数只有你看到。</div><div class="f" id="aTot"></div><button class="btn alt" id="aPct" style="margin-bottom:12px">全部一开始就能出（次数变 0）</button><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
+    <div class="d">“每几次”填 3500、出 1 次，就是每 3500 抽里面出 1 次，第几抽出是随机的，玩家看到 0.0286%。次数只有你看到。不填次数就用机率%。</div><div class="f" id="aTot"></div><button class="btn alt" id="aPct" style="margin-bottom:12px">全部改用机率%（次数变 0）</button><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
     <div class="res" id="aMsg"></div><div class="row">${b.id ? '<button class="btn alt" id="aDel">删除盲盒</button>' : ''}<button class="btn alt" id="aX">返回</button><button class="btn" id="aOk">保存</button></div>`);
   const total = () => { $('aTot').textContent = '目前合计：' + +sum().toFixed(3) + '%（不用刚好 100%，会按比例分）';
     $('aPct').hidden = !rows.some(isQ);
@@ -355,7 +355,7 @@ function editBox(b) {
     $('aRows').innerHTML = rows.map((x, i) => `<div class="pr" data-i="${i}"><div class="g"><input data-k="e" value="${esc(x.e)}" aria-label="图标"><input data-k="n" value="${esc(x.n)}" aria-label="奖品名字"><span></span><input data-k="en" value="${esc(x.en)}" placeholder="英文名（可以不填）" aria-label="英文名（可以不填）"></div>
       <div class="h"><label>等级 <select data-k="t">${['SP', 'A', 'B', 'C'].map(t => `<option ${t === x.t ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>机率% <input data-k="w" inputmode="decimal" value="${esc(x.w)}"></label></div>
       <div class="h"><label>卖出得积分 <input data-k="sell" inputmode="decimal" value="${esc(x.sell || 0)}"></label><label>送积分 <input data-k="bonus" inputmode="decimal" value="${esc(x.bonus || 0)}"></label></div>
-      <div class="h"><label>先抽 <input data-k="per" inputmode="numeric" value="${esc(x.per || 0)}"> 次后才出</label><label>出 <input data-k="times" inputmode="numeric" value="${esc(x.times || 1)}"> 次</label></div><div class="sub">填 0 或 1 = 一开始就能出。出完要的次数，重新算过。</div>
+      <div class="h"><label>每 <input data-k="per" inputmode="numeric" value="${esc(x.per || 0)}"> 次</label><label>出 <input data-k="times" inputmode="numeric" value="${esc(x.times || 1)}"> 次</label></div><div class="sub">填 0 或 1 = 用上面的机率%</div>
       <div class="h">${x.img ? `<img src="/img/${esc(x.img)}" alt="" style="width:48px;height:48px;object-fit:contain">` : ''}<label>图片 <input type="file" accept="image/*" data-up style="width:180px"></label><button class="btn alt" data-rm>删</button></div></div>`).join('');
     $('aRows').querySelectorAll('[data-i]').forEach(el => {
       const x = rows[el.dataset.i];
