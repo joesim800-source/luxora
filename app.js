@@ -112,7 +112,7 @@ let lastGrid = '';
 let ROOMS = [], openRm = '', spinning = false; const seenRm = new Set();
 function renderGrid() {
   const list = SHOP.boxes.filter(b => CAT === '高爆赏' || b.cat === CAT), k = SHOP.pk;
-  const pk = CAT === '卡牌' && k ? `<div class="pks">${roomCards()}${k.rows.map(r => { const w = rowWait(r); return `<div class="card duel" data-pk="${esc(r.id)}"><div class="pk"><div class="pki" style="background:${esc(r.bg || '#ffd23f')}">${r.img ? `<img src="/img/${esc(r.img)}" alt="">` : esc(r.e)}</div><div style="flex:1;min-width:0"><div class="name">${esc(nm(r))}</div><div class="desc">${r.prizes.length ? `每人 ${fmt(r.cost)} 积分，赢的转奖品` : `每人 ${fmt(r.cost)} 积分，赢的拿 ${fmt(r.cost * r.size)}`}</div></div><div class="rs2"><b>${w ? w.seats.length : 0}/${r.size}</b><small>${w && w.mine ? '等人齐' : w ? '有人在等' : '可以参加'}</small></div></div>${r.prizes.length ? `<div class="dz">${r.prizes.map(x => `<div>${pic(x, 64)}<span>${esc(nm(x))}</span><b>${fmt(x.v)} 积分</b></div>`).join('')}</div>` : ''}</div>`; }).join('')}</div>` : '';
+  const pk = CAT === '卡牌' && k ? `<div class="pks">${roomCards()}${k.rows.map(r => { const w = rowWait(r); return `<div class="card duel" data-pk="${esc(r.id)}"><div class="pk"><div class="pki" style="background:${esc(r.bg || '#ffd23f')}">${r.img ? `<img src="/img/${esc(r.img)}" alt="">` : esc(r.e)}</div><div style="flex:1;min-width:0"><div class="name">${esc(nm(r))}</div><div class="desc">${r.kind === 'rank' ? `每人 ${fmt(r.cost)} 积分，人人有奖` : r.prizes.length ? `每人 ${fmt(r.cost)} 积分，赢的转奖品` : `每人 ${fmt(r.cost)} 积分，赢的拿 ${fmt(r.cost * r.size)}`}</div></div><div class="rs2"><b>${w ? w.seats.length : 0}/${r.size}</b><small>${w && w.mine ? '等人齐' : w ? '有人在等' : '可以参加'}</small></div></div>${r.prizes.length ? `<div class="dz">${r.prizes.map(x => `<div>${x.t ? `<em class="tr t${x.t}">${x.t}</em>` : ''}${pic(x, 64)}<span>${esc(nm(x))}</span><b>${fmt(x.v)} 积分</b></div>`).join('')}</div>` : ''}</div>`; }).join('')}</div>` : '';
   const html = pk + list.map(b => `<div class="card" data-id="${esc(b.id)}"><div class="art" style="background:${esc(b.bg)}">${b.img ? `<img src="/img/${esc(b.img)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc(b.e)}</div>
     <div class="body"><div class="name">${esc(bn(b))}</div><div class="desc">${esc(bd(b))}</div><div class="price">${fmt(b.cost)} <small>积分 / 抽</small></div></div></div>`).join('');
   if (html === lastGrid) return; lastGrid = html; $('grid').innerHTML = html;
@@ -313,19 +313,19 @@ async function loadRooms(name, body) {
 const waited = new Set();
 // the table of a PK row that this player is at, or the oldest one with a free number
 const rowWait = x => { const l = ROOMS.filter(r => r.row === x.id && r.st === 'wait'); return l.find(r => r.mine) || l.filter(r => r.can).pop(); };
-const prizeList = l => l && l.length ? `<div class="pz"><b>奖品</b><div class="tiers">${l.map(x => `<div class="tile">${pic(x, 70)}<div>${esc(nm(x))}</div><div style="font-weight:700">${fmt(x.v)} 积分</div></div>`).join('')}</div></div>` : '';
-const roomCards = () => ROOMS.filter(r => r.pick || (!r.row && r.st === 'wait')) /* finished games are gone, except a prize still to spin */ .slice(0, 8).map(r => `<div class="card pk rm" data-room="${esc(r.id)}"><div class="pki">⚔️</div><div style="flex:1;min-width:0"><div class="name"><span data-raw>${esc(nm({ n: r.name, en: r.en }))}</span></div><div class="desc">${r.prizes.length ? `每人 ${fmt(r.cost)} 积分，赢的转奖品` : `每人 ${fmt(r.cost)} 积分，赢的拿 ${fmt(r.cost * r.size)}`}</div></div><div class="rs2"><b>${r.seats.length}/${r.size}</b><small>${r.pick ? '去转奖品' : r.st === 'done' ? '已结束' : r.mine ? '等人齐' : r.invited ? '邀请你' : '可以参加'}</small></div></div>`).join('');
+const prizeList = l => l && l.length ? `<div class="pz"><b>奖品</b><div class="tiers">${l.map(x => `<div class="tile">${x.t ? `<em class="tr t${x.t}">${x.t}</em>` : ''}${pic(x, 70)}<div>${esc(nm(x))}</div><div style="font-weight:700">${fmt(x.v)} 积分</div></div>`).join('')}</div></div>` : '';
+const roomCards = () => ROOMS.filter(r => r.pick || (!r.row && r.st === 'wait')) /* finished games are gone, except a prize still to spin */ .slice(0, 8).map(r => `<div class="card pk rm" data-room="${esc(r.id)}"><div class="pki">⚔️</div><div style="flex:1;min-width:0"><div class="name"><span data-raw>${esc(nm({ n: r.name, en: r.en }))}</span></div><div class="desc">${r.kind === 'rank' ? `每人 ${fmt(r.cost)} 积分，人人有奖` : r.prizes.length ? `每人 ${fmt(r.cost)} 积分，赢的转奖品` : `每人 ${fmt(r.cost)} 积分，赢的拿 ${fmt(r.cost * r.size)}`}</div></div><div class="rs2"><b>${r.seats.length}/${r.size}</b><small>${r.pick ? '去转奖品' : r.st === 'done' ? '已结束' : r.mine ? '等人齐' : r.invited ? '邀请你' : '可以参加'}</small></div></div>`).join('');
 function openRoom(id) { if (!ME) return askLogin(); openId = ''; editing = false; openRm = id; show('<div id="room"></div>', true); paintRoom(); loadRooms().catch(() => {}); }
 function paintRoom() {
   const box = $('room'); if (!box || !openRm || spinning) return;
   let r = ROOMS.find(x => x.id === openRm); const k = SHOP.pk;
-  if (!r && openRm.startsWith('row:')) { const x = k.rows.find(q => 'row:' + q.id === openRm); if (x) r = rowWait(x) || { id: '', row: x.id, name: x.n, en: x.en, cost: x.cost, size: x.size, st: 'wait', can: true, prizes: x.prizes, seats: [], wait: [], open: x.size }; }
+  if (!r && openRm.startsWith('row:')) { const x = k.rows.find(q => 'row:' + q.id === openRm); if (x) r = rowWait(x) || { id: '', row: x.id, kind: x.kind, name: x.n, en: x.en, cost: x.cost, size: x.size, st: 'wait', can: true, prizes: x.prizes, seats: [], wait: [], open: x.size }; }
   if (!r) { box.innerHTML = '<h2>PK</h2><div class="res">这个房间已经关了</div><div class="row"><button class="btn alt" id="rmX">关闭</button></div>'; $('rmX').onclick = hide; return; }
-  const live = r.st === 'done' && !seenRm.has(r.id), over = r.st === 'done' && !live, top = r.seats.find(s => s.win), pic = [k.img1, k.img2], label = n => (n < 3 ? (LANG === 'en' && k['en' + n] || k['n' + n]) : '') || n + ' 号';
-  box.innerHTML = `<h2 data-raw>${esc(nm({ n: r.name, en: r.en }))}</h2><div class="d">${r.prizes.length ? `每人 ${fmt(r.cost)} 积分。随机开出一个号码，选中的人可以转奖品，转到什么拿什么。每个号码机会一样，每个奖品机会不一定一样。` : `每人 ${fmt(r.cost)} 积分。随机开出一个号码，选中的人拿走全部 ${fmt(r.cost * r.size)} 积分。每个号码机会一样。`}</div>
-    <div class="res" id="rmRes" style="font-size:18px">${over ? resText(r, top) : live ? '开始！' : r.mine ? `等多 ${r.size - r.seats.length} 个人，人齐就开始` : '选一个号码就算参加，选了不能退出'}</div>
-    ${over && r.prizes.length ? wheel(r) + (r.pick ? '<div class="row" style="justify-content:center;margin:0 0 16px"><button class="btn big" id="rmS">转奖品</button></div>' : '') : ''}
-    <div class="seats ${over && r.prizes.length ? 'small' : ''}">${Array.from({ length: r.size }, (_, i) => { const n = i + 1, s = r.seats.find(q => q.s === n), free = !s && r.can; return `<button class="seat ${s ? 'in' : ''} ${over && s.win ? 'win' : ''} ${s && s.me ? 'mine' : ''}" data-n1="${n}" ${free ? '' : 'disabled'}><span class="sn">${n}</span>${pic[i] ? `<img src="/img/${esc(pic[i])}" alt="">` : ''}${/^\d 号$/.test(label(n)) ? '' : `<b>${esc(label(n))}</b>`}${s ? `<small><span data-raw>${esc(s.name)}</span>${s.me ? ' <span>（我）</span>' : ''}</small>` : `<small>${free ? '点我选' : '等人选'}</small>`}</button>`; }).join('')}</div>
+  const rank = r.kind === 'rank', live = r.st === 'done' && !seenRm.has(r.id), over = r.st === 'done' && !live, top = r.seats.find(s => s.win), pic = [k.img1, k.img2], label = n => (n < 3 ? (LANG === 'en' && k['en' + n] || k['n' + n]) : '') || n + ' 号';
+  box.innerHTML = `<h2 data-raw>${esc(nm({ n: r.name, en: r.en }))}</h2><div class="d">${rank ? `每人 ${fmt(r.cost)} 积分。人齐后，下面的奖品随机分给大家，一人一个，人人有奖。每个人机会一样。` : r.prizes.length ? `每人 ${fmt(r.cost)} 积分。随机开出一个号码，选中的人可以转奖品，转到什么拿什么。每个号码机会一样，每个奖品机会不一定一样。` : `每人 ${fmt(r.cost)} 积分。随机开出一个号码，选中的人拿走全部 ${fmt(r.cost * r.size)} 积分。每个号码机会一样。`}</div>
+    <div class="res" id="rmRes" style="font-size:18px">${over ? rank ? `<span>你拿到 ${(r.seats.find(s => s.me) || top).pz.t}：</span><span>${esc(nm((r.seats.find(s => s.me) || top).pz))}</span><br><span>已放进仓库</span>` : resText(r, top) : live ? '开始！' : r.mine ? `等多 ${r.size - r.seats.length} 个人，人齐就开始` : '选一个号码就算参加，选了不能退出'}</div>
+    ${over && !rank && r.prizes.length ? wheel(r) + (r.pick ? '<div class="row" style="justify-content:center;margin:0 0 16px"><button class="btn big" id="rmS">转奖品</button></div>' : '') : ''}
+    <div class="seats ${over && !rank && r.prizes.length ? 'small' : ''}">${Array.from({ length: r.size }, (_, i) => { const n = i + 1, s = r.seats.find(q => q.s === n), free = !s && r.can; return `<button class="seat ${s ? 'in' : ''} ${over && s.win ? 'win' : ''} ${s && s.me ? 'mine' : ''}" data-n1="${n}" ${free ? '' : 'disabled'}><span class="sn">${over && rank ? s.pz.t : n}</span>${over && rank ? prizeBit(s.pz) : pic[i] ? `<img src="/img/${esc(pic[i])}" alt="">` : ''}${over && rank || /^\d 号$/.test(label(n)) ? '' : `<b>${esc(label(n))}</b>`}${s ? `<small><span data-raw>${esc(s.name)}</span>${s.me ? ' <span>（我）</span>' : ''}</small>` : `<small>${free ? '点我选' : '等人选'}</small>`}</button>`; }).join('')}</div>
     ${r.wait.length ? `<div class="d"><span>还没参加</span>：<span data-raw>${r.wait.map(esc).join('、')}</span></div>` : ''}
     ${over ? '' : prizeList(r.prizes)}
     <div class="row pdR">${over && !r.pick && !(r.got && !spun.has(r.id)) ? '<button class="btn" id="rmA">再来 PK</button>' : ''}<button class="btn alt" id="rmX">关闭</button></div>`;
@@ -335,7 +335,7 @@ function paintRoom() {
   if ($('rmA')) { $('rmA').onclick = r.row && SHOP.pk.rows.some(x => x.id === r.row) ? () => openRoom('row:' + r.row) : () => { hide(); CAT = '卡牌'; renderTabs(); renderGrid(); }; }
   if ($('rmS')) $('rmS').onclick = async () => { $('rmS').disabled = true; try { await loadRooms('spinPrize', { id: r.id }); } catch (e) { fail(e); paintRoom(); } };
   if (over && r.got && !spun.has(r.id)) { spinWheel(r, top); return; }
-  if (live) spinRoom(r, top);
+  if (live) rank ? spinRank(r) : spinRoom(r, top);
 }
 const spun = new Set(); // prize spins already shown on this screen
 const wheel = r => `<div class="cards">${r.prizes.map((x, i) => `<div class="cd ${r.got && spun.has(r.id) ? (r.got === i + 1 ? 'mine' : 'dim') : ''}" data-w="${i + 1}">${pic(x, 60)}<b>${esc(nm(x))}</b><small>${fmt(x.v)} 积分</small></div>`).join('')}</div>`;
@@ -350,6 +350,17 @@ async function spinWheel(r, top) {
   spinning = true; __snd.start(); await wait(300); await runLight('[data-w]', r.prizes.length, r.got); await wait(600);
   spun.add(r.id); __snd.end(); spinning = false; if (openRm === r.id) { paintRoom(); if (top.me) __snd.win(); }
 }
+const prizeBit = x => `<span class="pb">${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span class="te">${esc(x.e || '🎁')}</span>`}</span><b>${esc(nm(x))}</b><small>${fmt(x.v)} 积分</small>`;
+// everyone's card runs through the tiers, then they open one by one from the smallest prize up to SP
+async function spinRank(r) {
+  spinning = true; seenRm.add(r.id); __snd.start(); const T = r.prizes.map(x => x.t), el = n => document.querySelector(`[data-n1="${n}"]`), open = new Set();
+  const t = setInterval(() => r.seats.forEach(s => { const e = el(s.s); if (e && !open.has(s.s)) e.querySelector('.sn').textContent = T[Math.floor(Math.random() * T.length)]; }), 80);
+  await wait(1700);
+  for (const s of [...r.seats].sort((a, b) => T.indexOf(b.pz.t) - T.indexOf(a.pz.t))) {
+    if (s.win) await wait(500); open.add(s.s); const e = el(s.s); if (e) { e.querySelector('.sn').textContent = s.pz.t; e.classList.add(s.win ? 'win' : 'stop'); } __snd.ding(s.win, s.s); await wait(900);
+  }
+  clearInterval(t); __snd.end(); spinning = false; if (openRm === r.id) { paintRoom(); if (r.seats.some(s => s.me && s.win)) __snd.win(); }
+}
 async function spinRoom(r, top) {
   spinning = true; seenRm.add(r.id); __snd.start();
   
@@ -362,7 +373,7 @@ async function openRoomAdmin() {
   show(`<h2>PK 房间</h2><div class="d">选好玩家，他们会看到邀请，自己选号码才算参加，才会扣积分。没有选满的位子，谁都可以进。每个号码机会一样。</div>
     <div class="pr"><label class="f">房间名字<input id="mN" maxlength="24"></label><label class="f">每人多少积分<input id="mC" inputmode="decimal" value="10"></label>
       <div class="f">几个人玩</div><div class="rq" style="grid-template-columns:repeat(3,1fr)">${[2, 3, 4].map(n => `<button class="btn ${n === 4 ? '' : 'alt'}" data-n="${n}">${n} 人</button>`).join('')}</div>
-      <label class="f">赢的人拿什么<select id="mP"><option value="">大家的积分</option>${SHOP.pk.rows.filter(q => q.prizes.length).map(q => `<option value="${esc(q.id)}">转奖品：${esc(nm(q))}</option>`).join('')}</select></label>
+      <label class="f">赢的人拿什么<select id="mP"><option value="">大家的积分</option>${SHOP.pk.rows.filter(q => q.prizes.length).map(q => `<option value="${esc(q.id)}">${q.kind === 'rank' ? '人人有奖' : '转奖品'}：${esc(nm(q))}</option>`).join('')}</select></label>
       <div class="f">选玩家 <span id="mK"></span></div><div class="pick">${list.map(u => `<label><input type="checkbox" value="${esc(u.id)}"><span data-raw>${esc(u.name)} <small>${esc(u.id)}</small></span><b>${fmt(u.pts)}</b></label>`).join('')}</div>
       <div class="row"><button class="btn" id="mOk">开房间</button></div></div>
     <h2 style="margin:14px 0 8px">全部房间</h2><div id="rmList"></div><div class="row"><button class="btn alt" id="mX">返回</button></div>`);
@@ -370,12 +381,13 @@ async function openRoomAdmin() {
   const count = () => { const n = on().length; $('mK').textContent = `${n} / ${size}`; boxes.forEach(b => { b.disabled = !b.checked && n >= size; }); };
   boxes.forEach(b => b.onchange = count); count(); paintRoomAdmin();
   document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { if (on().length > b.dataset.n) return say('选的玩家比位子多'); size = +b.dataset.n; document.querySelectorAll('[data-n]').forEach(q => q.classList.toggle('alt', q !== b)); count(); });
+  $('mP').onchange = () => { const q = SHOP.pk.rows.find(x => x.id === $('mP').value), one = q && q.kind === 'rank'; if (one) { size = q.size; $('mC').value = q.cost; } document.querySelectorAll('[data-n]').forEach(b => { b.classList.toggle('alt', +b.dataset.n !== size); b.disabled = !!one; }); count(); };
   $('mX').onclick = openPanel;
   $('mOk').onclick = async () => { try { await loadRooms('addRoom', { name: $('mN').value, cost: num($('mC').value), prizes: $('mP').value, size, inv: on() }); boxes.forEach(b => { b.checked = false; }); $('mN').value = ''; count(); paintRoomAdmin(); say('房间开好了。玩家到 PK 那边就看到。'); } catch (e) { fail(e); } };
 }
 function paintRoomAdmin() {
   const box = $('rmList'); if (!box || box.querySelector('[data-arm]')) return;
-  box.innerHTML = ROOMS.map(r => `<div class="pr"><b data-raw>${esc(r.name)}</b> <span>${r.st === 'done' ? '已结束' : '等待中'}</span><div class="sub">每人 ${fmt(r.cost)} 积分 · ${r.seats.length}/${r.size}</div><div>${r.seats.map(s => `<div class="${s.win ? 'pos' : ''}"><span data-raw>${esc(s.name)}</span> <b>${s.s}</b>${s.win ? ' 🏆' : ''}</div>`).join('')}${r.wait.map(n => `<div class="sub"><span data-raw>${esc(n)}</span> <span>还没参加</span></div>`).join('')}</div>${r.st === 'wait' ? `<div class="row"><button class="btn alt" data-close="${esc(r.id)}">关掉，退回积分</button></div>` : ''}</div>`).join('') || '<div class="d">还没有房间。</div>';
+  box.innerHTML = ROOMS.map(r => `<div class="pr"><b data-raw>${esc(r.name)}</b> <span>${r.st === 'done' ? '已结束' : '等待中'}</span><div class="sub">每人 ${fmt(r.cost)} 积分 · ${r.seats.length}/${r.size}</div><div>${r.seats.map(s => `<div class="${s.win ? 'pos' : ''}"><span data-raw>${esc(s.name)}</span> <b>${s.pz ? s.pz.t : s.s}</b>${s.win ? ' 🏆' : ''}</div>`).join('')}${r.wait.map(n => `<div class="sub"><span data-raw>${esc(n)}</span> <span>还没参加</span></div>`).join('')}</div>${r.st === 'wait' ? `<div class="row"><button class="btn alt" data-close="${esc(r.id)}">关掉，退回积分</button></div>` : ''}</div>`).join('') || '<div class="d">还没有房间。</div>';
   box.querySelectorAll('[data-close]').forEach(b => b.onclick = async () => { try { await loadRooms('delRoom', { id: b.dataset.close }); paintRoomAdmin(); } catch (e) { fail(e); } });
 }
 
@@ -504,8 +516,8 @@ function spinOdds(w) { const t = w.reduce((a, b) => a + b, 0); if (!t) return w.
 function openPkAdmin() {
   editing = true; const k = JSON.parse(JSON.stringify(SHOP.pk)); k.rows.forEach(r => r.prizes.forEach(x => { if (x.w === undefined) x.w = Math.round(x.o * 100) / 100; }));
   const f = (id, l, v, m) => `<label class="f">${l}<input id="${id}" value="${esc(v)}" ${m ? 'inputmode="decimal"' : ''}></label>`, up = (id, l) => `<label class="f">${l}<input id="${id}" type="file" accept="image/*"></label>`;
-  show(`<h2>PK 设置</h2><div class="d">玩家选号码，人齐才开，每个号码机会一样。对战有放奖品，赢的人就转奖品，转到什么拿什么，机率照你填的，只有你看到。没有放奖品，赢的人拿走大家的积分。</div>
-    ${k.rows.map((r, i) => `<div class="pr duelE"><h2>第 ${i + 1} 个对战</h2>${f('kn' + i, '名字', r.n)}${f('ke' + i, '英文名（可以不填）', r.en)}${f('kc' + i, '每人多少积分', r.cost, 1)}<label class="f">几个人玩<select id="ks${i}">${[2, 3, 4].map(n => `<option value="${n}" ${n === r.size ? 'selected' : ''}>${n} 人</option>`).join('')}</select></label>${up('kf' + i, '对战图片')}
+  show(`<h2>PK 设置</h2><div class="d">玩家选号码，人齐才开，每个号码机会一样。对战有放奖品，赢的人就转奖品，转到什么拿什么，机率照你填的，只有你看到。没有放奖品，赢的人拿走大家的积分。<br>“人人有奖”是人齐后，SP、A、B、C 奖品随机分给大家，一人一个。</div>
+    ${k.rows.map((r, i) => `<div class="pr duelE"><h2>第 ${i + 1} 个对战</h2>${f('kn' + i, '名字', r.n)}${f('ke' + i, '英文名（可以不填）', r.en)}<label class="f">玩法<select id="kk${i}"><option value="spin">一个人赢</option><option value="rank" ${r.kind === 'rank' ? 'selected' : ''}>人人有奖（SP、A、B、C 随机分）</option></select></label>${f('kc' + i, '每人多少积分', r.cost, 1)}<label class="f">几个人玩<select id="ks${i}">${[2, 3, 4].map(n => `<option value="${n}" ${n === r.size ? 'selected' : ''}>${n} 人</option>`).join('')}</select></label>${up('kf' + i, '对战图片')}
       <h3>这个对战的奖品</h3><div id="kP${i}"></div><button class="btn alt" id="kAdd${i}">+ 加奖品</button><div class="d" id="kT${i}" style="margin:10px 0 0"></div></div>`).join('')}
     <div class="pr"><h2>号码</h2>${f('k1', '第一个号码的名字', k.n1)}${f('k1e', '第一个号码的英文名（可以不填）', k.en1)}${up('ki1', '第一个号码图片')}${f('k2', '第二个号码的名字', k.n2)}${f('k2e', '第二个号码的英文名（可以不填）', k.en2)}${up('ki2', '第二个号码图片')}</div>
     <div class="row pdR"><div class="res" id="kMsg" style="flex-basis:100%;margin:0"></div><button class="btn alt" id="kX">返回</button><button class="btn" id="kOk">保存</button></div>`, true);
@@ -513,15 +525,19 @@ function openPkAdmin() {
   wireUp($('ki1'), $('kMsg'), $('kOk'), id => { k.img1 = id; }); wireUp($('ki2'), $('kMsg'), $('kOk'), id => { k.img2 = id; });
   k.rows.forEach((r, i) => {
     const box = $('kP' + i), total = () => {
-      const n = r.prizes.length, o = spinOdds(r.prizes.map(x => num(x.w))), t = r.prizes.reduce((a, x) => a + num(x.w), 0), T = +t.toFixed(4);
+      const n = r.prizes.length; if (r.kind === 'rank') { $('kT' + i).innerHTML = `<b>一共送出 ${fmt(r.prizes.reduce((a, x) => a + num(x.v), 0))} 积分，大家一共付 ${fmt(num($('kc' + i).value) * +$('ks' + i).value)} 积分</b>`; return; }
+      const o = spinOdds(r.prizes.map(x => num(x.w))), t = r.prizes.reduce((a, x) => a + num(x.w), 0), T = +t.toFixed(4);
       $('kT' + i).innerHTML = n ? `<div>${!t ? '没有填机率，每个奖品机会一样' : t < 99.99 ? `机率加起来 ${T}%，剩下的 ${+(100 - t).toFixed(4)}% 归最大的那个` : t > 100.01 ? `机率加起来 ${T}%，多出来的从最大的那个扣` : '机率加起来 100%'}</div><b>平均送出 ${fmt(Math.round(r.prizes.reduce((a, x, p) => a + num(x.v) * o[p] / 100, 0) * 10) / 10)} 积分，大家一共付 ${fmt(num($('kc' + i).value) * +$('ks' + i).value)} 积分</b>` : '';
     };
-    wireUp($('kf' + i), $('kMsg'), $('kOk'), id => { r.img = id; }); $('kc' + i).oninput = $('ks' + i).onchange = total;
+    wireUp($('kf' + i), $('kMsg'), $('kOk'), id => { r.img = id; }); $('kc' + i).oninput = total;
+    const fit = () => { if (r.kind === 'rank') r.prizes = ['SP', 'A', 'B', 'C'].slice(0, +$('ks' + i).value).map((t, q) => ({ n: t + ' 奖', en: t + ' prize', e: ['👑', '🥇', '🥈', '🥉'][q], img: '', v: 0, w: 0, ...r.prizes[q], t })); };
+    $('ks' + i).onchange = () => { fit(); paintP(); }; let other = [];
+    $('kk' + i).onchange = () => { const keep = r.prizes; r.kind = $('kk' + i).value; r.prizes = other; other = keep; fit(); paintP(); };
     const paintP = () => {
       box.innerHTML = r.prizes.map((x, p) => `<div class="pze" data-p="${p}"><label class="pzi">${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span>${esc(x.e || '🎁')}</span>`}<small>${x.img ? '换图片' : '放图片'}</small><input type="file" accept="image/*" data-up></label>
-        <div><input data-k="n" value="${esc(x.n)}" aria-label="奖品名字"><input data-k="en" value="${esc(x.en)}" placeholder="英文名（可以不填）" aria-label="英文名（可以不填）"><div class="ln"><label>积分 <input data-k="v" inputmode="decimal" value="${esc(x.v)}"></label></div><div class="ln" style="margin-top:6px"><label>机率% <input data-k="w" inputmode="decimal" value="${esc(x.w)}"></label><button class="btn alt" data-rm>删</button></div></div></div>`).join('');
-      box.querySelectorAll('[data-p]').forEach(el => { const x = r.prizes[el.dataset.p]; el.querySelectorAll('[data-k]').forEach(q => q.oninput = () => { x[q.dataset.k] = q.value; total(); }); el.querySelector('[data-rm]').onclick = () => { r.prizes.splice(+el.dataset.p, 1); paintP(); }; wireUp(el.querySelector('[data-up]'), $('kMsg'), $('kOk'), id => { x.img = id; if (box.isConnected) paintP(); }); });
-      $('kAdd' + i).hidden = r.prizes.length >= 12; total();
+        <div>${x.t ? `<em class="tr t${x.t}">${x.t}</em>` : ''}<input data-k="n" value="${esc(x.n)}" aria-label="奖品名字"><input data-k="en" value="${esc(x.en)}" placeholder="英文名（可以不填）" aria-label="英文名（可以不填）"><div class="ln"><label>积分 <input data-k="v" inputmode="decimal" value="${esc(x.v)}"></label></div>${r.kind === 'rank' ? '' : `<div class="ln" style="margin-top:6px"><label>机率% <input data-k="w" inputmode="decimal" value="${esc(x.w)}"></label><button class="btn alt" data-rm>删</button></div>`}</div></div>`).join('');
+      box.querySelectorAll('[data-p]').forEach(el => { const x = r.prizes[el.dataset.p]; el.querySelectorAll('[data-k]').forEach(q => q.oninput = () => { x[q.dataset.k] = q.value; total(); }); const rm = el.querySelector('[data-rm]'); if (rm) rm.onclick = () => { r.prizes.splice(+el.dataset.p, 1); paintP(); }; wireUp(el.querySelector('[data-up]'), $('kMsg'), $('kOk'), id => { x.img = id; if (box.isConnected) paintP(); }); });
+      $('kAdd' + i).hidden = r.kind === 'rank' || r.prizes.length >= 12; total();
     };
     paintP(); $('kAdd' + i).onclick = () => { r.prizes.push({ n: '新奖品', en: '', e: '🎁', img: '', v: 0, w: 0 }); paintP(); };
   });
