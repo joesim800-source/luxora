@@ -81,14 +81,16 @@ function renderGrid() {
 const statOf = b => (ME && ME.stats[b.id]) || { sp: 0, a: 0, total: 0 };
 function pityText(b) {
   const c = statOf(b);
-  return [['SP', b.pitySp, c.sp], ['A', b.pityA, c.a]].filter(t => t[1] && b.pool.some(x => x.t === t[0] && !x.per))
+  return [['SP', b.pitySp, c.sp], ['A', b.pityA, c.a]].filter(t => t[1] && b.pool.some(x => x.t === t[0] && !(x.per > 1) && x.w > 0))
     .map(t => `再抽 ${Math.max(1, t[1] - t[2])} 次内必中 ${t[0]}`).join(' · ');
 }
-// real chance of each prize per draw: counted prizes take their share first, the others split what is left
+// what a player can really get on the next draw: closed prizes show how many draws are left, open ones their chance
+const pct = v => v > 0 && v < .0001 ? '<0.0001%' : String(Math.round(v * 1e4) / 1e4) + '%';
+const leftOf = (b, x) => x.per > 1 ? Math.max(0, x.per - ((statOf(b).k || {})[x.id] || 0)) : 0;
 function oddsOf(b) {
-  const per = x => Math.min(1, x.times / x.per), left = Math.max(0, 1 - b.pool.reduce((s, x) => s + (x.per ? per(x) : 0), 0));
-  const total = b.pool.reduce((s, x) => s + (x.per ? 0 : x.w), 0) || 1;
-  return x => { const v = (x.per ? per(x) : left * x.w / total) * 100; return v > 0 && v < .001 ? '<0.001%' : fmt(v) + '%'; };
+  const min = Math.min(...b.pool.filter(x => x.w > 0).map(x => leftOf(b, x)));
+  const total = b.pool.reduce((s, x) => s + (leftOf(b, x) === min ? x.w : 0), 0) || 1;
+  return x => leftOf(b, x) > min ? `${leftOf(b, x)} 抽后开放` : pct(x.w / total * 100);
 }
 function openBox(id) {
   const b = boxOf(id); if (!b) return;
@@ -97,7 +99,7 @@ function openBox(id) {
   show(`<h2>${esc(bn(b))}</h2><div class="d">${esc(bd(b))} · 每抽 ${fmt(b.cost)} 积分</div>
     <div class="d" id="pity" style="font-weight:700"></div>
     <div style="margin:10px 0"><button class="btn alt" id="dataBtn">查看抽奖数据</button></div>
-    <div class="tiers">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile"><div class="tp">${x.t}</div><div class="pw">${pic(x, 90)}<span class="od">${esc(odds(x))}</span></div><div>${esc(nm(x))}</div><div style="font-weight:700;margin-top:4px">${fmt(x.bonus || x.sell)} 积分</div></div>`).join('')}</div>
+    <div class="tiers">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile"><div class="tp">${x.t}</div><div class="pw">${pic(x, 90)}<span class="od" data-od="${esc(x.id)}">${esc(odds(x))}</span></div><div>${esc(nm(x))}</div><div style="font-weight:700;margin-top:4px">${fmt(x.bonus || x.sell)} 积分</div></div>`).join('')}</div>
     <div class="row pdB"><button class="btn alt" id="close">关闭</button>
       <button class="btn" id="draw">抽一次（${fmt(b.cost)} 积分）</button><button class="btn alt" data-auto="1">自动</button>
       <button class="btn" id="draw10">10连抽（${fmt(b.cost * 10)} 积分）</button><button class="btn alt" data-auto="10">自动</button></div>
@@ -145,7 +147,8 @@ async function doDraw(id, n) {
   } catch (e) { fail(e); }
   stopAuto(); busy = false;
   const s = $('slot'); if (s) s.remove(); __snd.stop();
-  if (openId === id && $('pity') && boxOf(id)) $('pity').textContent = pityText(boxOf(id));
+  const now = boxOf(id);
+  if (openId === id && $('pity') && now) { $('pity').textContent = pityText(now); const odds = oddsOf(now); now.pool.forEach(x => { const el = document.querySelector(`[data-od="${x.id}"]`); if (el) el.textContent = odds(x); }); }
   if (last) popWin(last, note);
 }
 function popWin(list, note) {
@@ -344,25 +347,20 @@ function openBoxes() {
 function editBox(b) {
   editing = true; let img = b.img;
   const rows = b.pool.map(x => ({ ...x })), sum = () => rows.reduce((s, x) => s + num(x.w), 0);
-  const isQ = x => Math.floor(num(x.per)) > 0;
+  const isQ = x => Math.floor(num(x.per)) > 1;
   show(`<h2>编辑盲盒</h2><label class="f">名字<input id="aName" value="${esc(b.name)}"></label><label class="f">英文名字（可以不填）<input id="aNameE" value="${esc(b.nameEn)}"></label><label class="f">说明<input id="aDesc" value="${esc(b.desc)}"></label><label class="f">英文说明（可以不填）<input id="aDescE" value="${esc(b.descEn)}"></label><label class="f">每抽积分<input id="aCost" inputmode="decimal" value="${b.cost}"></label>
     <label class="f">抽满几次必中 SP（0 = 不保底）<input id="aSp" inputmode="numeric" value="${b.pitySp}"></label><label class="f">抽满几次必中 A（0 = 不保底）<input id="aA" inputmode="numeric" value="${b.pityA}"></label>
     <label class="f">分类<select id="aCat">${CATS.map(c => `<option value="${c}" ${c === b.cat ? 'selected' : ''}>${catName(c)}</option>`).join('')}</select></label><label class="f">照片（不选就保留原来的）<input id="aImg" type="file" accept="image/*"></label>
-    <div class="d">每个奖品只用一种：填“机率%”，或填“每几次出几次”。有填次数，就跟次数。加起来不用刚好 100%。</div><div class="f" id="aTot"></div><button class="btn alt" id="aPct" style="margin-bottom:12px">全部改用机率%（次数全部变 0）</button><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
+    <div class="d">机率% 是随机出的机率。“先抽几次后才出”填 3500，就是玩家抽了 3500 次之后，才会按机率% 随机出。玩家会看到还差几抽。</div><div class="f" id="aTot"></div><button class="btn alt" id="aPct" style="margin-bottom:12px">全部一开始就能出（次数变 0）</button><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
     <div class="res" id="aMsg"></div><div class="row">${b.id ? '<button class="btn alt" id="aDel">删除盲盒</button>' : ''}<button class="btn alt" id="aX">返回</button><button class="btn" id="aOk">保存</button></div>`);
-  const total = () => { $('aTot').textContent = rows.some(isQ) ? '已设次数的奖品按次数出，其余奖品按机率的比例分' : '目前合计：' + +sum().toFixed(3) + '%（不用刚好 100%，会按比例分）';
-    // show the same figure the players see; when a count is set the count decides, but the typed % is never changed
-    const odds = oddsOf({ pool: rows.map(x => ({ w: num(x.w), per: Math.floor(num(x.per)), times: Math.floor(num(x.times)) || 1 })) });
-    $('aRows').querySelectorAll('[data-i]').forEach(el => {
-      const x = rows[el.dataset.i]; el.querySelector('[data-real]').textContent = odds({ w: num(x.w), per: Math.floor(num(x.per)), times: Math.floor(num(x.times)) || 1 });
-    });
+  const total = () => { $('aTot').textContent = '目前合计：' + +sum().toFixed(3) + '%（不用刚好 100%，会按比例分）';
     $('aPct').hidden = !rows.some(isQ);
   };
   const paintRows = () => {
     $('aRows').innerHTML = rows.map((x, i) => `<div class="pr" data-i="${i}"><div class="g"><input data-k="e" value="${esc(x.e)}" aria-label="图标"><input data-k="n" value="${esc(x.n)}" aria-label="奖品名字"><span></span><input data-k="en" value="${esc(x.en)}" placeholder="英文名（可以不填）" aria-label="英文名（可以不填）"></div>
       <div class="h"><label>等级 <select data-k="t">${['SP', 'A', 'B', 'C'].map(t => `<option ${t === x.t ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>机率% <input data-k="w" inputmode="decimal" value="${esc(x.w)}"></label></div>
       <div class="h"><label>卖出得积分 <input data-k="sell" inputmode="decimal" value="${esc(x.sell || 0)}"></label><label>送积分 <input data-k="bonus" inputmode="decimal" value="${esc(x.bonus || 0)}"></label></div>
-      <div class="h"><label>每 <input data-k="per" inputmode="numeric" value="${esc(x.per || 0)}"> 次</label><label>出 <input data-k="times" inputmode="numeric" value="${esc(x.times || 1)}"> 次</label></div><div class="sub">次数填 0 = 用上面的机率</div><div class="rl"><span>玩家看到的机率：</span><b data-real></b></div>
+      <div class="h"><label>先抽 <input data-k="per" inputmode="numeric" value="${esc(x.per || 0)}"> 次后才出</label><label>出 <input data-k="times" inputmode="numeric" value="${esc(x.times || 1)}"> 次</label></div><div class="sub">填 0 或 1 = 一开始就能出。出完要的次数，重新算过。</div>
       <div class="h">${x.img ? `<img src="/img/${esc(x.img)}" alt="" style="width:48px;height:48px;object-fit:contain">` : ''}<label>图片 <input type="file" accept="image/*" data-up style="width:180px"></label><button class="btn alt" data-rm>删</button></div></div>`).join('');
     $('aRows').querySelectorAll('[data-i]').forEach(el => {
       const x = rows[el.dataset.i];
