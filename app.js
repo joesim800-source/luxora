@@ -25,8 +25,13 @@ function say(msg) {
 function fail(e) { if (e.code === 401 && ME) { ME = null; paint(); askLogin(e.message); } else say(e.message); }
 const boxOf = id => SHOP.boxes.find(b => b.id === id);
 const pic = (x, h) => x.img ? `<img src="/img/${esc(x.img)}" alt="" style="width:100%;height:${h}px;object-fit:contain">` : `<span class="te">${esc(x.e || '🎁')}</span>`;
-const show = (html, full) => { $('modal').innerHTML = html; $('ov').classList.toggle('full', !!full); $('ov').classList.add('show'); $('modal').scrollTop = 0; };
-const hide = () => { editing = false; arm = false; openId = ''; openRm = ''; auto = 0; $('ov').classList.remove('show'); };
+// leaving a PK screen stops its animation at once; `run` marks which animation is current
+let run = 0, backOn = false;
+const stopSpin = () => { if (spinning) { run++; spinning = false; __snd.stop(); } };
+const show = (html, full) => { stopSpin(); if (!backOn) { backOn = true; try { history.pushState(1, ''); } catch (e) {} } $('modal').innerHTML = html; $('ov').classList.toggle('full', !!full); $('ov').classList.add('show'); $('modal').scrollTop = 0; };
+const hide = () => { stopSpin(); editing = false; arm = false; openId = ''; openRm = ''; auto = 0; $('ov').classList.remove('show'); };
+// the phone's back button closes the open screen instead of leaving the game
+addEventListener('popstate', () => { backOn = false; if ($('ov').classList.contains('show')) hide(); });
 $('ov').onclick = e => { if (e.target.id === 'ov' && !editing) hide(); };
 
 // ---------- festivals
@@ -339,7 +344,7 @@ $('installBtn').onclick = async () => {
 async function loadRooms(name, body) {
   if (!ME) return; const j = await api(name || 'rooms', body); ROOMS = j.rooms; SHOP.pk = j.pk; if (j.id && openRm) openRm = j.id; apply(j); renderGrid(); paintRoom();
   ROOMS.forEach(r => { if (r.mine && r.st === 'wait') waited.add(r.id); });
-  const d = ROOMS.find(r => r.st === 'done' && waited.has(r.id) && !seenRm.has(r.id)); if (d && !busy && !spinning && !$('ov').classList.contains('show')) openRoom(d.id); // only for a game this player was waiting for since the app was opened; an old game never comes back
+  const d = ROOMS.find(r => r.st === 'done' && waited.has(r.id) && !seenRm.has(r.id)); if (d && openRm !== d.id) roomNote(d); // a small note, never a screen by itself; only for a game this player was waiting for since the app was opened; an old game never comes back
   return j;
 }
 const waited = new Set();
@@ -347,6 +352,13 @@ const waited = new Set();
 const rowWait = x => { const l = ROOMS.filter(r => r.row === x.id && r.st === 'wait'); return l.find(r => r.mine) || l.filter(r => r.can).pop(); };
 const prizeList = l => l && l.length ? `<div class="pz"><b>奖品</b><div class="tiers">${l.map(x => `<div class="tile">${x.t ? `<em class="tr t${x.t}">${x.t}</em>` : ''}${pic(x, 70)}<div>${esc(nm(x))}</div><div style="font-weight:700">${fmt(x.v)} 积分</div></div>`).join('')}</div></div>` : '';
 const roomCards = () => ROOMS.filter(r => r.pick || (!r.row && r.st === 'wait')) /* finished games are gone, except a prize still to spin */ .slice(0, 8).map(r => `<div class="card pk rm" data-room="${esc(r.id)}"><div class="pki">⚔️</div><div style="flex:1;min-width:0"><div class="name"><span data-raw>${esc(nm({ n: r.name, en: r.en }))}</span></div><div class="desc">${r.kind === 'rank' ? `每人 ${fmt(r.cost)} 积分，人人有奖` : r.prizes.length ? `每人 ${fmt(r.cost)} 积分，赢的转奖品` : `每人 ${fmt(r.cost)} 积分，赢的拿 ${fmt(r.cost * r.size)}`}</div>${r.st === 'wait' ? seatRow(r.size, r.seats) : ''}</div><div class="rs2"><b>${r.seats.length}/${r.size}</b><small>${r.pick ? '去转奖品' : r.st === 'done' ? '已结束' : r.mine ? '等人齐' : r.invited ? '邀请你' : '可以参加'}</small></div></div>`).join('');
+function roomNote(r) {
+  seenRm.add(r.id); const me = r.seats.find(s => s.me), top = r.seats.find(s => s.win), old = $('toast'); if (old) old.remove(); if (!me) return;
+  if (r.got) spun.add(r.id);
+  const o = document.createElement('div'); o.id = 'toast';
+  o.innerHTML = `<div><b>PK 开奖了</b><span>${r.kind === 'rank' ? `<span>你拿到 ${me.pz.t}：</span><span>${esc(nm(me.pz))}</span>` : me.win ? r.pick ? '你赢了！可以转奖品' : `你赢了！+${fmt(r.cost * r.size)} 积分` : `<span data-raw>${esc(top.name)}</span> <span>赢了</span>`}</span></div><button class="btn">看结果</button>`;
+  o.querySelector('button').onclick = () => { o.remove(); if (!busy) openRoom(r.id); }; document.body.appendChild(o); setTimeout(() => o.remove(), 8000);
+}
 function openRoom(id) { if (!ME) return askLogin(); openId = ''; editing = false; openRm = id; show('<div id="room"></div>', true); paintRoom(); loadRooms().catch(() => {}); }
 function paintRoom() {
   const box = $('room'); if (!box || !openRm || spinning) return;
@@ -362,7 +374,7 @@ function paintRoom() {
     ${over ? '' : prizeList(r.prizes)}
     <div class="row pdR">${over && !r.pick && !(r.got && !spun.has(r.id)) ? '<button class="btn" id="rmA">再来 PK</button>' : ''}<button class="btn alt" id="rmX">关闭</button></div>`;
   $('rmX').onclick = hide;
-  const go = (n, body) => async () => { box.querySelectorAll('button').forEach(b => { b.disabled = true; }); try { await loadRooms(n, body); } catch (e) { fail(e); await loadRooms().catch(() => {}); paintRoom(); } };
+  const go = (n, body) => async () => { box.querySelectorAll('button:not(#rmX)').forEach(b => { b.disabled = true; }); try { await loadRooms(n, body); } catch (e) { fail(e); await loadRooms().catch(() => {}); paintRoom(); } };
   box.querySelectorAll('[data-n1]').forEach(b => b.onclick = go('joinRoom', { ...(r.id ? { id: r.id } : { row: r.row }), n: +b.dataset.n1 }));
   if ($('rmA')) { $('rmA').onclick = r.row && SHOP.pk.rows.some(x => x.id === r.row) ? () => openRoom('row:' + r.row) : () => { hide(); CAT = '卡牌'; renderTabs(); renderGrid(); }; }
   if ($('rmS')) $('rmS').onclick = async () => { $('rmS').disabled = true; try { await loadRooms('spinPrize', { id: r.id }); } catch (e) { fail(e); paintRoom(); } };
@@ -375,28 +387,30 @@ const resText = (r, top) => r.prizes.length ? `<span>开出 ${r.out} 号。</spa
 const wait = t => new Promise(k => setTimeout(k, t));
 // the light runs round and slows down on the drawn one
 async function runLight(sel, size, out) {
+  const my = run;
   const steps = size * Math.ceil(16 / size) + out;
-  for (let i = 1; i <= steps; i++) { document.querySelectorAll(sel).forEach((e, q) => e.classList.toggle('lit', q === (i - 1) % size)); if (i > steps - 7) __snd.ding(false, i); await wait(70 + Math.pow(i / steps, 5) * 480); }
+  for (let i = 1; i <= steps; i++) { document.querySelectorAll(sel).forEach((e, q) => e.classList.toggle('lit', q === (i - 1) % size)); if (i > steps - 7) __snd.ding(false, i); await wait(70 + Math.pow(i / steps, 5) * 480); if (my !== run) return; }
 }
 async function spinWheel(r, top) {
-  spinning = true; __snd.start(); await wait(300); await runLight('[data-w]', r.prizes.length, r.got); await wait(600);
+  spinning = true; const my = ++run; __snd.start(); await wait(300); if (my === run) await runLight('[data-w]', r.prizes.length, r.got); await wait(600);
+  if (my !== run) { spun.add(r.id); return; }
   spun.add(r.id); __snd.end(); spinning = false; if (openRm === r.id) { paintRoom(); if (top.me) __snd.win(); }
 }
 const prizeBit = x => `<span class="pb">${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span class="te">${esc(x.e || '🎁')}</span>`}</span><b>${esc(nm(x))}</b><small>${fmt(x.v)} 积分</small>`;
 // everyone's card runs through the tiers, then they open one by one from the smallest prize up to SP
 async function spinRank(r) {
-  spinning = true; seenRm.add(r.id); __snd.start(); const T = r.prizes.map(x => x.t), el = n => document.querySelector(`[data-n1="${n}"]`), open = new Set();
+  spinning = true; const my = ++run; seenRm.add(r.id); __snd.start(); const T = r.prizes.map(x => x.t), el = n => document.querySelector(`[data-n1="${n}"]`), open = new Set();
   const t = setInterval(() => r.seats.forEach(s => { const e = el(s.s); if (e && !open.has(s.s)) e.querySelector('.sn').textContent = T[Math.floor(Math.random() * T.length)]; }), 80);
   await wait(1700);
   for (const s of [...r.seats].sort((a, b) => T.indexOf(b.pz.t) - T.indexOf(a.pz.t))) {
-    if (s.win) await wait(500); open.add(s.s); const e = el(s.s); if (e) { e.querySelector('.sn').textContent = s.pz.t; e.classList.add(s.win ? 'win' : 'stop'); } __snd.ding(s.win, s.s); await wait(900);
+    if (s.win) await wait(500); if (my !== run) { clearInterval(t); return; } open.add(s.s); const e = el(s.s); if (e) { e.querySelector('.sn').textContent = s.pz.t; e.classList.add(s.win ? 'win' : 'stop'); } __snd.ding(s.win, s.s); await wait(900);
   }
-  clearInterval(t); __snd.end(); spinning = false; if (openRm === r.id) { paintRoom(); if (r.seats.some(s => s.me && s.win)) __snd.win(); }
+  clearInterval(t); if (my !== run) return; __snd.end(); spinning = false; if (openRm === r.id) { paintRoom(); if (r.seats.some(s => s.me && s.win)) __snd.win(); }
 }
 async function spinRoom(r, top) {
-  spinning = true; seenRm.add(r.id); __snd.start();
+  spinning = true; const my = ++run; seenRm.add(r.id); __snd.start();
   
-  await wait(700); await runLight('[data-n1]', r.size, r.out); await wait(500); __snd.end(); spinning = false; if (openRm === r.id) { paintRoom(); if (top.me) __snd.win(); }
+  await wait(700); if (my === run) await runLight('[data-n1]', r.size, r.out); await wait(500); if (my !== run) return; __snd.end(); spinning = false; if (openRm === r.id) { paintRoom(); if (top.me) __snd.win(); }
 }
 setInterval(() => { if (ME && !busy && !document.hidden && (openRm || CAT === '卡牌' || $('rmList') || ROOMS.some(r => r.mine && r.st === 'wait'))) loadRooms().then(() => { if ($('rmList')) paintRoomAdmin(); }).catch(() => {}); }, 3000);
 async function openRoomAdmin() {
