@@ -138,8 +138,11 @@ const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.
 // weights and counts go to main only; everyone else gets the real chance
 // the latest SP wins of real players, names half hidden
 if (!db.wins) db.wins = [];
+// what every player got, newest first; names are masked and Main's own test draws stay out
+if (!db.feed) db.feed = db.wins.map(({ who, at, ...x }) => ({ id: crypto.randomBytes(5).toString('hex'), who, at, items: [{ ...x, t: 'SP' }] }));
+const feed = (u, src, items) => { if (!u || u.role !== 'user') return; db.feed.unshift({ id: crypto.randomBytes(5).toString('hex'), who: mask(u.name), at: Date.now(), n: src.name || src.n, en: src.en, pk: src.pk, items: items.map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t, v: x.v })) }); db.feed = db.feed.slice(0, 200); };
 const mask = n => { const c = [...String(n || '')]; return c.length < 2 ? (c[0] || '') + '*' : c.slice(0, Math.min(2, Math.ceil(c.length / 2))).join('') + '**'; };
-const shop = u => ({ pk: pkView(u), fest: festNow(), wins: db.wins.slice(0, 10), boxes: db.boxes.map(b => { const c = poolOf(b.id), o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, lo: undefined, hi: undefined, ...(u && u.role === 'main' ? { lo: b.lo, hi: b.hi } : {}), cool: !!plan(b).pace, st: { sp: c.sp, a: c.a, total: c.total }, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(ev > 1 || (x.t === 'SP' && plan(b).pace) ? { av: true } : {}), ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
+const shop = u => ({ pk: pkView(u), fest: festNow(), wins: db.wins.slice(0, 10), last: db.feed.slice(0, 4).map(f => { const x = [...f.items].sort((p, q) => q.v - p.v)[0]; return { e: x.e, img: x.img }; }), boxes: db.boxes.map(b => { const c = poolOf(b.id), o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, lo: undefined, hi: undefined, ...(u && u.role === 'main' ? { lo: b.lo, hi: b.hi } : {}), cool: !!plan(b).pace, st: { sp: c.sp, a: c.a, total: c.total }, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(ev > 1 || (x.t === 'SP' && plan(b).pace) ? { av: true } : {}), ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
 // chances of PK prizes in %: as typed; under 100 the rest goes to the biggest, over 100 it is taken from it; nothing typed = all equal
 function spinOdds(l) {
   if (!l.some(x => x.w > 0)) return l.map(() => 100 / l.length);
@@ -177,7 +180,7 @@ function dealRoom(r) {
   r.st = 'done'; r.end = Date.now();
   r.in.forEach((p, i) => {
     p.g = g[i]; const x = r.prizes[p.g], u = db.users[p.id]; if (!p.g) r.win = p.id; if (!u) return;
-    u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.v }); rec(p.id, u, { p: 1, s: r.cost, w: x.v });
+    u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.v }); rec(p.id, u, { p: 1, s: r.cost, w: x.v }); feed(u, { n: r.name, en: r.en, pk: 1 }, [x]);
   });
 }
 function playRoom(r) {
@@ -260,6 +263,7 @@ const API = {
     const items = Array.from({ length: n }, () => roll(box, w.u));
     items.forEach(x => w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.bonus || x.sell }));
     rec(w.id, w.u, { p: n, s: cost, w: items.reduce((s, x) => s + (x.bonus || x.sell), 0) });
+    feed(w.u, box, items.map(x => ({ ...x, v: x.bonus || x.sell })));
     if (w.u.role === 'user') items.forEach(x => { if (x.t === 'SP') db.wins.unshift({ who: mask(w.u.name), n: x.n, en: x.en, e: x.e, img: x.img, v: x.bonus || x.sell, at: Date.now() }); }); db.wins = db.wins.slice(0, 20);
     save(); return { items: items.map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t, v: x.bonus || x.sell })), me: me(w.id, w.u), shop: shop(w.u) };
   } },
@@ -275,6 +279,7 @@ const API = {
     save(); return { me: me(w.id, w.u) };
   } },
   daily: { fn: w => { if (w.u.daily === today()) throw new Bad('今天已经领了'); w.u.daily = today(); w.u.pts = r2(w.u.pts + DAILY); save(); return { me: me(w.id, w.u) }; } },
+  feed: { any: 1, fn: () => ({ feed: db.feed }) },
   rooms: { fn: w => roomsFor(w) },
   joinRoom: { fn: (w, b) => {
     let r; const n = Math.floor(num(b.n));
@@ -294,7 +299,7 @@ const API = {
   } },
   spinPrize: { fn: (w, b) => {
     const r = db.rooms.find(x => x.id === b.id); if (!r || r.win !== w.id || !toPick(r)) throw new Bad('这里没有奖品可以转');
-    { let q = rnd() * 100; const o = spinOdds(r.prizes); r.got = o.findIndex(v => (q -= v) < 0) + 1 || o.indexOf(Math.max(...o)) + 1; } const x = r.prizes[r.got - 1]; w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.v }); rec(w.id, w.u, { w: x.v });
+    { let q = rnd() * 100; const o = spinOdds(r.prizes); r.got = o.findIndex(v => (q -= v) < 0) + 1 || o.indexOf(Math.max(...o)) + 1; } const x = r.prizes[r.got - 1]; w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.v }); rec(w.id, w.u, { w: x.v }); feed(w.u, { n: r.name, en: r.en, pk: 1 }, [x]);
     save(); return roomsFor(w);
   } },
   // ---- main and master

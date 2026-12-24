@@ -111,10 +111,25 @@ const ICON = {
 // a round picture with the first letter of a name; the colour goes by the name
 const HUE = ['#5b3b8c', '#b3402f', '#1f6f64', '#9a6a12', '#2e5aa8', '#8c2f63'], hue = n => HUE[[...String(n)].reduce((a, c) => a + c.codePointAt(0), 0) % HUE.length], first = n => esc([...String(n || '?')][0].toUpperCase());
 function renderWins() {
-  const l = SHOP.wins || [], box = $('wins'); box.hidden = !l.length || CAT === '卡牌'; if (box.hidden) return;
-  const h = `<h3>恭喜中 SP</h3><div>${l.map(x => `<div class="wn"><i class="pl" style="font-style:normal;background:${hue(x.who)}" data-raw>${first(x.who)}</i><div><b data-raw>${esc(x.who)}</b><span><em>SP</em>${fmt(x.v)} 积分</span></div>${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span class="te">${esc(x.e || '🎁')}</span>`}</div>`).join('')}</div>`;
-  if (box.dataset.k !== String(l[0].at) + l.length) { box.dataset.k = String(l[0].at) + l.length; box.innerHTML = h; }
+  const l = SHOP.wins || [], box = $('wins'); last = SHOP.last || [], k = JSON.stringify([l[0] && l[0].at, l.length, last]); box.hidden = !(l.length || last.length) || CAT === '卡牌'; if (box.hidden) return;
+  const h = `${l.length ? `<h3>恭喜中 SP</h3><div>${l.map(x => `<div class="wn"><i class="pl" style="font-style:normal;background:${hue(x.who)}" data-raw>${first(x.who)}</i><div><b data-raw>${esc(x.who)}</b><span><em>SP</em>${fmt(x.v)} 积分</span></div>${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span class="te">${esc(x.e || '🎁')}</span>`}</div>`).join('')}</div>` : ''}<button id="allGot"><b>全部玩家抽到的</b><span>${last.map(x => x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<i>${esc(x.e || '🎁')}</i>`).join('')}</span><em>看全部 ›</em></button>`;
+  if (box.dataset.k !== k) { box.dataset.k = k; box.innerHTML = h; $('allGot').onclick = openFeed; }
 }
+// everything all players got, together on one page that anyone can open
+const ago = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? '刚刚' : m < 60 ? `${m} 分钟前` : m < 1440 ? `${Math.floor(m / 60)} 小时前` : `${Math.floor(m / 1440)} 天前`; };
+let feedKey = '';
+const feedRow = f => `<div class="fd"><div class="fh"><i class="pl" style="background:${hue(f.who)}" data-raw>${first(f.who)}</i><div><b data-raw>${esc(f.who)}</b><span>${f.pk ? '<em>PK</em>' : ''}${f.n ? `<span data-raw>${esc(nm(f))}</span>` : ''}</span></div><time>${ago(f.at)}</time></div><div class="fi">${[...f.items].sort((a, b) => b.v - a.v).map(x => `<div class="${x.t === 'SP' ? 'sp' : ''}">${x.t ? `<em>${esc(x.t)}</em>` : ''}${x.img ? `<img src="/img/${esc(x.img)}" alt="" loading="lazy">` : `<span class="te">${esc(x.e || '🎁')}</span>`}<b data-raw>${esc(nm(x))}</b><small>${fmt(x.v)} 积分</small></div>`).join('')}</div></div>`;
+async function loadFeed() {
+  const { feed } = await api('feed'), box = $('feedL'); if (!box) return;
+  const k = feed.length + (feed[0] ? feed[0].id : '') + Math.floor(Date.now() / 60000); if (k === feedKey) return; feedKey = k;
+  box.innerHTML = feed.map(feedRow).join('') || '<div class="res">还没有人抽到东西</div>';
+}
+function openFeed() {
+  feedKey = '';
+  show(`<h2>全部玩家抽到的</h2><div class="d">大家最新抽到的都在这里，谁都看得到。</div><div id="feedL"></div><div class="row pdR"><button class="btn alt" id="bclose">关闭</button></div>`, true);
+  $('bclose').onclick = hide; loadFeed().catch(fail);
+}
+setInterval(() => { if ($('feedL') && $('ov').classList.contains('show') && !document.hidden) loadFeed().catch(() => {}); }, 5000);
 // who sits where: name and chosen number, free numbers dashed
 const seatRow = (size, seats) => `<div class="sl">${Array.from({ length: size }, (_, i) => { const s = (seats || []).find(q => q.s === i + 1); return s ? `<span class="on ${s.me ? 'me' : ''}"><i style="background:${hue(s.name)}"><span data-raw>${first(s.name)}</span><em>${i + 1}</em></i><b data-raw>${esc(s.name)}</b></span>` : `<span><i>${i + 1}</i>空位</span>`; }).join('')}</div>`;
 const modeTag = r => r.kind === 'rank' ? '人人有奖' : r.prizes.length ? '转奖品' : '赢全部';

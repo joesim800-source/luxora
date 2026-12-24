@@ -50,7 +50,7 @@ const DICT = {
   '音乐：开': 'Music: on', '音乐：关': 'Music: off',
   '中了 SP 以后，隔几抽才出下一个 SP（全部玩家一起算）': 'Draws between one SP and the next (all players together)', '最少几抽': 'At least', '最多几抽': 'At most', '在这两个数字之间随机出一个 SP。两个都填 0 = 不隔，SP 照自己的次数或机率出。': 'The next SP comes at random between these two numbers. Both 0 = off, SP then follow their own count or odds.', 'SP 隔几抽：后面的数字要比前面大': 'SP pacing: the second number must be larger than the first', '有人抽中 SP 之后，要隔一段才会再出 SP。显示的是平均机率。': 'After someone wins an SP, there is a pause before the next SP. Chances shown are averages.',
   '“人人有奖”是人齐后，SP、A、B、C 奖品随机分给大家，一人一个。': '“Everyone wins”: when the table is full, the SP, A, B and C prizes are dealt at random, one each.', '玩法': 'How it is played', '一个人赢': 'One winner', '人人有奖（SP、A、B、C 随机分）': 'Everyone wins (SP, A, B, C dealt at random)', 'SP 的积分要最大，然后 A、B、C': 'SP must be worth the most, then A, B, C',
-  '恭喜中 SP': 'Latest SP wins', '赢全部': 'Winner takes all', '人人有奖': 'Everyone wins',
+  '恭喜中 SP': 'Latest SP wins', '全部玩家抽到的': 'What everyone got', '看全部 ›': 'See all ›', '大家最新抽到的都在这里，谁都看得到。': 'The latest prizes from every player. Everyone can see this.', '还没有人抽到东西': 'Nobody has drawn anything yet', '刚刚': 'Just now', '赢全部': 'Winner takes all', '人人有奖': 'Everyone wins',
   '显示的是平均机率。': 'Chances shown are averages.', '自动：开': 'Auto: on', '自动：关': 'Auto: off', '一共': 'Total', '抽': 'draws', '自动开了。按下面抽几次，就会一直抽，直到你按停或积分不够。': 'Auto is on. Tap a draw button and it keeps drawing until you press Stop or run out of points.',
   '换成白天模式': 'Switch to day mode', '换成夜间模式': 'Switch to night mode',
   // server messages
@@ -59,6 +59,7 @@ const DICT = {
   '热浪传说': 'Heatwave Legend', '火凤凰系列': 'Phoenix series', '火凤凰': 'Phoenix', '月影卡': 'Moonshadow Card', '海浪卡': 'Ocean Card', '星光卡': 'Starlight Card', '草叶卡': 'Leaf Card', '小礼物': 'Small Gift', '食光宝盒': 'Snack Time Box', '零食主题': 'Snack theme', '零食大礼包': 'Mega Snack Pack', '巧克力礼盒': 'Chocolate Gift Box', '饼干盒': 'Cookie Box', '糖果': 'Candy', '陀螺战斗赏': 'Spinner Battle', '玩具主题': 'Toy theme', '传说陀螺': 'Legend Spinner', '金属陀螺': 'Metal Spinner', '发射器': 'Launcher', '贴纸': 'Sticker', '星海对决': 'Star Duel', '火焰竞技': 'Flame Arena', '月影神秘': 'Moon Mystery'
 };
 const PAT = [
+  [/^(\d+) 分钟前$/, '$1 min ago'], [/^(\d+) 小时前$/, '$1 h ago'], [/^(\d+) 天前$/, '$1 d ago'],
   [/^(SP|A|B|C) 赏$/, '$1'], [/^抽 (\d+) 次$/, 'Draw $1'], [/^(\d+) 连抽结果$/, '$1-draw results'], [/^(\d+) 连抽完成$/, '$1 draws done'],
   [/^已抽 (\d+)$/, '$1 draws'],
   [/^每人 ([\d.]+) 积分，人人有奖$/, '$1 pts each, everyone wins a prize'], [/^每人 ([\d.]+) 积分。人齐后，下面的奖品随机分给大家，一人一个，人人有奖。每个人机会一样。$/, '$1 pts each. When everyone is in, the prizes below are dealt at random, one each. Same chance for everyone.'], [/^你拿到 (SP|A|B|C)：$/, 'You got $1: '], [/^一共送出 ([\d.]+) 积分，大家一共付 ([\d.]+) 积分$/, 'Gives $1 pts in total; players pay $2 pts together'], [/^人人有奖：(.+)$/, 'Everyone wins: $1'],
