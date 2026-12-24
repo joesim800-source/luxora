@@ -6,7 +6,7 @@ const FLAG = {
   zh: '<svg viewBox="0 0 30 20"><path fill="#de2910" d="M0 0h30v20H0z"/><path fill="#ffde00" d="M5 2l.7 2.1h2.2L6.1 5.4l.7 2.1L5 6.2 3.2 7.5l.7-2.1L2.1 4.1h2.2zM10 1.4l.3.7h.8l-.6.5.2.8-.7-.5-.7.5.2-.8-.6-.5h.8zM12 3.4l.3.7h.8l-.6.5.2.8-.7-.5-.7.5.2-.8-.6-.5h.8zM12 6.2l.3.7h.8l-.6.5.2.8-.7-.5-.7.5.2-.8-.6-.5h.8zM10 8.2l.3.7h.8l-.6.5.2.8-.7-.5-.7.5.2-.8-.6-.5h.8z"/></svg>',
   en: '<svg viewBox="0 0 60 40"><path fill="#012169" d="M0 0h60v40H0z"/><path stroke="#fff" stroke-width="8" d="M0 0l60 40M60 0L0 40"/><path stroke="#c8102e" stroke-width="3" d="M0 0l60 40M60 0L0 40"/><path stroke="#fff" stroke-width="13" d="M30 0v40M0 20h60"/><path stroke="#c8102e" stroke-width="8" d="M30 0v40M0 20h60"/></svg>'
 };
-const flags = () => `<span class="lang">${[['zh', '中文'], ['en', 'EN']].map(([k, n]) => `<button type="button" data-lang="${k}" class="${k === LANG ? 'on' : ''}" aria-label="${k === 'zh' ? 'Chinese' : 'English'}" data-raw>${FLAG[k]}${n}</button>`).join('')}</span>`;
+const flags = () => `<span class="lang">${[['zh', '中文'], ['en', 'EN']].map(([k, n]) => `<button type="button" data-lang="${k}" class="${k === LANG ? 'on' : ''}" aria-label="${k === 'zh' ? 'Chinese' : 'English'}" title="${n}" data-raw>${FLAG[k]}</button>`).join('')}</span>`;
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-lang]'); if (!b || b.dataset.lang === LANG) return;
   try { localStorage.setItem('luxora-lang', b.dataset.lang); sessionStorage.setItem('luxora-nointro', '1'); } catch (x) {}
