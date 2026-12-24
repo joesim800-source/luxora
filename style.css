@@ -273,3 +273,5 @@ nav.bar{padding-top:8px}nav.bar button{color:#9a9fa3;font-size:13px;font-weight:
 /* words on a duel cover */
 .ct{position:absolute;left:0;right:0;z-index:1;padding:6px 7px;font-size:14px;line-height:1.25;font-weight:800;color:#fff;text-align:center;overflow-wrap:anywhere;background:rgba(11,9,18,.72)}.ct.t{top:0}.ct.b{bottom:0}.ct.m{top:50%;transform:translateY(-50%)}
 .cvE{display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}.cvE .duel{padding:0;flex:none}.cvE .pki{overflow:hidden}.cvE>div:last-child{flex:1;min-width:0}
+.rh{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.rh h2{min-width:0;overflow-wrap:anywhere}.rh .btn{flex:none;padding:8px 12px;font-size:14px}.nt{white-space:pre-line;color:var(--ink);overflow-wrap:anywhere}
+.f textarea{display:block;width:100%;margin-top:6px;padding:12px;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;font-weight:400;resize:vertical}

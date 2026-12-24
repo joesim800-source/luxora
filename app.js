@@ -31,7 +31,7 @@ const stopSpin = () => { if (spinning) { run++; spinning = false; __snd.stop(); 
 // storage and account are pages of the bottom bar: the bar stays in view under them
 const navAt = k => { for (const [b, n] of [['homeBtn', ''], ['bagBtn', 'bag'], ['accBtn', 'acc']]) $(b).classList.toggle('on', n === k); $('ov').style.bottom = k ? document.querySelector('nav.bar').offsetHeight + 'px' : ''; };
 const show = (html, full) => { stopSpin(); navAt(''); if (!backOn) { backOn = true; try { history.pushState(1, ''); } catch (e) {} } $('modal').innerHTML = html; $('ov').classList.toggle('full', !!full); $('ov').classList.add('show'); $('modal').scrollTop = 0; };
-const hide = () => { stopSpin(); navAt(''); editing = false; arm = false; openId = ''; openRm = ''; auto = 0; $('ov').classList.remove('show'); };
+const hide = () => { wording = false; stopSpin(); navAt(''); editing = false; arm = false; openId = ''; openRm = ''; auto = 0; $('ov').classList.remove('show'); };
 // the phone's back button closes the open screen instead of leaving the game
 addEventListener('popstate', () => { backOn = false; if ($('ov').classList.contains('show')) hide(); });
 $('ov').onclick = e => { if (e.target.id === 'ov' && !editing) hide(); };
@@ -371,20 +371,33 @@ function roomNote(r) {
   o.innerHTML = `<div><b>PK 开奖了</b><span>${r.kind === 'rank' ? `<span>你拿到 ${me.pz.t}：</span><span>${esc(nm(me.pz))}</span>` : me.win ? r.pick ? '你赢了！可以转奖品' : `你赢了！+${fmt(r.cost * r.size)} 积分` : `<span data-raw>${esc(top.name)}</span> <span>赢了</span>`}</span></div><button class="btn">看结果</button>`;
   o.querySelector('button').onclick = () => { o.remove(); if (!busy) openRoom(r.id); }; document.body.appendChild(o); setTimeout(() => o.remove(), 8000);
 }
-function openRoom(id) { if (!ME) return askLogin(); openId = ''; editing = false; openRm = id; show('<div id="room"></div>', true); paintRoom(); loadRooms().catch(() => {}); }
+function openRoom(id) { if (!ME) return askLogin(); wording = false; openId = ''; editing = false; openRm = id; show('<div id="room"></div>', true); paintRoom(); loadRooms().catch(() => {}); }
 // numbers with different chances: one line above them says which are good and which cannot win
+let wording = false;
+// Main types the words of a duel right in its room; players never see the pen
+function editWords(row) {
+  const box = $('room'), x = SHOP.pk.rows.find(q => q.id === row); if (!box || !x || !ME || ME.role !== 'main') return; wording = true;
+  const en = LANG === 'en', v = { n: en ? x.en : x.n, d: en ? x.de : x.d, ct: en ? x.cte : x.ct };
+  box.innerHTML = `<h2>改字</h2><label class="f">名字<input id="wN" maxlength="40" value="${esc(v.n || '')}"></label><label class="f">房间里的说明（不填就用原本的）<textarea id="wD" rows="3" maxlength="${en ? 200 : 120}">${esc(v.d || '')}</textarea></label>
+    <div class="cvE"><div class="duel" id="wV"></div><label class="f" style="flex:1">封面的字（可以不填）<input id="wC" maxlength="${en ? 40 : 24}" value="${esc(v.ct || '')}"></label></div>
+    <div class="row"><button class="btn alt" id="wX">取消</button><button class="btn" id="wOk">保存</button></div>`;
+  const see = () => { $('wV').innerHTML = pkCover({ ...x, ct: $('wC').value, cte: '' }); }; see(); $('wC').oninput = see;
+  $('wX').onclick = () => { wording = false; paintRoom(); };
+  $('wOk').onclick = async () => { $('wOk').disabled = true; try { const b = { id: row, lang: LANG, n: $('wN').value, d: $('wD').value, ct: $('wC').value }; await loadRooms('pkText', b); wording = false; paintRoom(); } catch (e) { if ($('wOk')) $('wOk').disabled = false; fail(e); } };
+}
 function seatLine(r) {
   if (!r.so) return ''; const rank = r.kind === 'rank', en = LANG === 'en', e = 100 / r.size, g = new Map();
   r.so.forEach((v, i) => { const w = v <= 0 ? en ? 'cannot win' : '不会中' : v >= 100 ? en ? 'always wins' : '一定中' : Math.abs(v - e) < 0.5 ? en ? 'average chance' : '机会一般' : v > e ? en ? 'high chance' : '机会大' : en ? 'low chance' : '机会小'; g.set(w, [...(g.get(w) || []), i + 1]); });
   return `<div class="so" data-raw>${rank ? en ? 'SP: ' : 'SP：' : ''}${[...g].map(([w, l]) => en ? `No. ${l.join(', ')} ${w}` : `${l.join('、')} 号${w}`).join(en ? '; ' : '，')}${en ? '.' : '。'}</div>`;
 }
 function paintRoom() {
-  const box = $('room'); if (!box || !openRm || spinning) return;
+  const box = $('room'); if (!box || !openRm || spinning || wording) return;
   let r = ROOMS.find(x => x.id === openRm); const k = SHOP.pk;
   if (!r && openRm.startsWith('row:')) { const x = k.rows.find(q => 'row:' + q.id === openRm); if (x) r = rowWait(x) || { id: '', row: x.id, kind: x.kind, name: x.n, en: x.en, cost: x.cost, size: x.size, so: x.so, st: 'wait', can: true, prizes: x.prizes, seats: [], wait: [], open: x.size }; }
   if (!r) { box.innerHTML = '<h2>PK</h2><div class="res">这个房间已经关了</div><div class="row"><button class="btn alt" id="rmX">关闭</button></div>'; $('rmX').onclick = hide; return; }
   const rank = r.kind === 'rank', live = r.st === 'done' && !seenRm.has(r.id), over = r.st === 'done' && !live, top = r.seats.find(s => s.win), pic = [k.img1, k.img2], label = n => (n < 3 ? (LANG === 'en' && k['en' + n] || k['n' + n]) : '') || n + ' 号';
-  box.innerHTML = `<h2 data-raw>${esc(nm({ n: r.name, en: r.en }))}</h2><div class="d">${rank ? `付 ${fmt(r.cost)} 积分选一个号码，人齐就开。每人拿一个奖品。` : r.prizes.length ? `付 ${fmt(r.cost)} 积分选一个号码，人齐就开。开到你的号码，你就转奖品。` : `付 ${fmt(r.cost)} 积分选一个号码，人齐就开。开到你的号码，${fmt(r.cost * r.size)} 积分归你。`}</div>
+  const own = r.row && k.rows.find(q => q.id === r.row), note = own ? nm({ n: own.d, en: own.de }) : '', pen = own && ME && ME.role === 'main' && !over && !live;
+  box.innerHTML = `<div class="rh"><h2 data-raw>${esc(nm({ n: r.name, en: r.en }))}</h2>${pen ? '<button class="btn alt" id="rmE">✏️ <span>改字</span></button>' : ''}</div><div class="d">${note ? `<span>每人 ${fmt(r.cost)} 积分</span><br><span class="nt" data-raw>${esc(note)}</span>` : rank ? `付 ${fmt(r.cost)} 积分选一个号码，人齐就开。每人拿一个奖品。` : r.prizes.length ? `付 ${fmt(r.cost)} 积分选一个号码，人齐就开。开到你的号码，你就转奖品。` : `付 ${fmt(r.cost)} 积分选一个号码，人齐就开。开到你的号码，${fmt(r.cost * r.size)} 积分归你。`}</div>
     ${over ? '' : seatLine(r)}
     <div class="res" id="rmRes" style="font-size:18px">${over ? rank ? `<span>你拿到 ${(r.seats.find(s => s.me) || top).pz.t}：</span><span>${esc(nm((r.seats.find(s => s.me) || top).pz))}</span><br><span>已放进仓库</span>` : resText(r, top) : live ? '开始！' : r.mine ? `等多 ${r.size - r.seats.length} 个人，人齐就开始` : '选一个号码就算参加，选了不能退出'}</div>
     ${over && !rank && r.prizes.length ? wheel(r) + (r.pick ? '<div class="row" style="justify-content:center;margin:0 0 16px"><button class="btn big" id="rmS">转奖品</button></div>' : '') : ''}
@@ -392,7 +405,7 @@ function paintRoom() {
     ${r.wait.length ? `<div class="d"><span>还没参加</span>：<span data-raw>${r.wait.map(esc).join('、')}</span></div>` : ''}
     ${over ? '' : prizeList(r.prizes)}
     <div class="row pdR">${over && !r.pick && !(r.got && !spun.has(r.id)) ? '<button class="btn" id="rmA">再来 PK</button>' : ''}<button class="btn alt" id="rmX">关闭</button></div>`;
-  $('rmX').onclick = hide;
+  $('rmX').onclick = hide; if ($('rmE')) $('rmE').onclick = () => editWords(r.row);
   const go = (n, body) => async () => { box.querySelectorAll('button:not(#rmX)').forEach(b => { b.disabled = true; }); try { await loadRooms(n, body); } catch (e) { fail(e); await loadRooms().catch(() => {}); paintRoom(); } };
   box.querySelectorAll('[data-n1]').forEach(b => b.onclick = go('joinRoom', { ...(r.id ? { id: r.id } : { row: r.row }), n: +b.dataset.n1 }));
   if ($('rmA')) { $('rmA').onclick = r.row && SHOP.pk.rows.some(x => x.id === r.row) ? () => openRoom('row:' + r.row) : () => { hide(); CAT = '卡牌'; renderTabs(); renderGrid(); }; }

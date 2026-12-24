@@ -14,6 +14,7 @@ document.addEventListener('click', e => {
 });
 
 const DICT = {
+  '改字': 'Edit words', '房间里的说明（不填就用原本的）': 'Note in the room (empty = the usual one)',
   '封面': 'Cover', '封面图片': 'Cover picture', '拿掉图片': 'Remove picture', '封面的字（可以不填）': 'Words on the cover (optional)', '封面的英文字（可以不填）': 'English words on the cover (optional)', '字放在哪里': 'Where the words go', '上面': 'Top', '中间': 'Middle', '下面': 'Bottom',
   '按下面来抽，抽到的在仓库，可以卖掉换积分。': 'Tap below to draw. Prizes go to your storage; you can sell them for points.', '机会各不同': 'chances differ', '出了 SP，要隔一段才会再出。机率是平均算的。': 'After an SP there is a gap before the next one. Chances are averages.', '机率是平均算的。': 'Chances are averages.',
   '抽奖记录': 'Draw records', '抽还没出': 'draws without', '现在': 'Now', '谁中了': 'Won by', '次数是全部玩家一起算的。有人抽到，红色就停下来变蓝色，然后从 0 重新开始。': 'Draws of all players are counted together. When someone wins, the red bar stops and turns blue, and the count starts again from 0.',
@@ -64,6 +65,7 @@ const DICT = {
   '热浪传说': 'Heatwave Legend', '火凤凰系列': 'Phoenix series', '火凤凰': 'Phoenix', '月影卡': 'Moonshadow Card', '海浪卡': 'Ocean Card', '星光卡': 'Starlight Card', '草叶卡': 'Leaf Card', '小礼物': 'Small Gift', '食光宝盒': 'Snack Time Box', '零食主题': 'Snack theme', '零食大礼包': 'Mega Snack Pack', '巧克力礼盒': 'Chocolate Gift Box', '饼干盒': 'Cookie Box', '糖果': 'Candy', '陀螺战斗赏': 'Spinner Battle', '玩具主题': 'Toy theme', '传说陀螺': 'Legend Spinner', '金属陀螺': 'Metal Spinner', '发射器': 'Launcher', '贴纸': 'Sticker', '星海对决': 'Star Duel', '火焰竞技': 'Flame Arena', '月影神秘': 'Moon Mystery'
 };
 const PAT = [
+  [/^每人 ([\d.]+) 积分$/, '$1 pts each'],
   [/^付 ([\d.]+) 积分选一个号码，人齐就开。每人拿一个奖品。$/, 'Pay $1 pts and pick a number. It starts when all are in. Everyone gets one prize.'], [/^付 ([\d.]+) 积分选一个号码，人齐就开。开到你的号码，你就转奖品。$/, 'Pay $1 pts and pick a number. It starts when all are in. If your number comes up, you spin for a prize.'], [/^付 ([\d.]+) 积分选一个号码，人齐就开。开到你的号码，([\d.]+) 积分归你。$/, 'Pay $1 pts and pick a number. It starts when all are in. If your number comes up, you get $2 pts.'],
   [/^平均 (\d+) 抽出一次$/, '1 in $1 draws on average'], [/^最近 (\d+) 次平均 (\d+) 抽$/, 'Last $1: $2 draws on average'], [/^还没有记录。有人抽到 (SP|A)，就会写在这里。$/, 'No records yet. They appear here when someone gets $1.'],
   [/^(\d) 号 %$/, 'No. $1 %'], [/^现在加起来 ([\d.]+)%，要刚好 100%$/, 'Now $1%; it must be exactly 100%'],

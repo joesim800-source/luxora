@@ -28,6 +28,7 @@ for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { try { flush(); } ca
 
 const r2 = n => Math.round(n * 100) / 100;
 const num = (v, max = 1e6) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0; };
+const note = (v, n) => String(v ?? '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, n); // like txt, but keeps line breaks
 const txt = (v, n = 40) => String(v ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, n);
 const imgId = v => /^[a-f0-9]{24}$/.test(v || '') ? v : '';
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
@@ -383,12 +384,20 @@ const API = {
     db.fest = { mode: mode === 'off' || Object.hasOwn(FEST, mode) ? mode : 'auto', items: { ...db.fest.items, ...items } }; save(); return { shop: shop(w.u), fest: festAll() };
   } },
   delBox: { role: ['main'], fn: (w, b) => { db.boxes = db.boxes.filter(x => x.id !== b.id); delete db.pool[b.id]; save(); return { shop: shop(w.u) }; } },
+  // words of one duel, typed by Main right in the room: name, note, cover; nothing else changes
+  pkText: { role: ['main'], fn: (w, b) => {
+    const x = db.pk.rows.find(x => x.id === b.id); if (!x) throw new Bad('这个房间已经关了');
+    const en = b.lang === 'en', n = txt(b.n);
+    if (en) { x.en = n; x.de = note(b.d, 200); x.cte = txt(b.ct, 40); } else { x.n = n || x.n; x.d = note(b.d, 120); x.ct = txt(b.ct, 24); }
+    db.rooms.forEach(r => { if (r.row === x.id && r.st === 'wait') { r.name = x.n; r.en = x.en; } });
+    save(); return roomsFor(w);
+  } },
   savePk: { role: ['main'], fn: (w, b) => {
     const k = b.pk || {};
     const rows = (Array.isArray(k.rows) ? k.rows : []).slice(0, 10); if (rows.some(x => !num(x.cost))) throw new Bad('请填每人要多少积分');
     const prizes = l => (Array.isArray(l) ? l : []).slice(0, 12).map(x => ({ n: txt(x.n) || '奖品', en: txt(x.en), e: txt(x.e, 8) || '🎁', img: imgId(x.img), v: r2(num(x.v, 1e5)), w: num(x.w, 100) }));
     if (rows.some(x => x.kind === 'rank' && x.prizes && x.prizes.slice(0, seats(x.size)).some((p, i, l) => i && num(p.v) > num(l[i - 1].v)))) throw new Bad('SP 的积分要最大，然后 A、B、C');
-    db.pk = { seeded: 1, rank1: 1, cost: r2(num(rows[0] && rows[0].cost, 1e5)) || db.pk.cost, prizes: [], n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', en1: txt(k.en1, 20), en2: txt(k.en2, 20), img1: imgId(k.img1), img2: imgId(k.img2), rows: rows.map(r => ({ cost: r2(num(r.cost, 1e5)), kind: r.kind === 'rank' ? 'rank' : 'spin', prizes: r.kind === 'rank' ? ranked(prizes(r.prizes), seats(r.size)) : prizes(r.prizes), id: /^[a-f0-9]{8}$/.test(r.id) ? r.id : crypto.randomBytes(4).toString('hex'), size: seats(r.size), so: seatOdds(r.so, seats(r.size)) || undefined, n: txt(r.n) || '对战', en: txt(r.en), e: txt(r.e, 8) || '🎲', img: imgId(r.img), ct: txt(r.ct, 24), cte: txt(r.cte, 40), cp: ['t', 'm'].includes(r.cp) ? r.cp : 'b', bg: /^#[0-9a-f]{6}$/i.test(r.bg) ? r.bg : '#ffd23f' })) };
+    db.pk = { seeded: 1, rank1: 1, cost: r2(num(rows[0] && rows[0].cost, 1e5)) || db.pk.cost, prizes: [], n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', en1: txt(k.en1, 20), en2: txt(k.en2, 20), img1: imgId(k.img1), img2: imgId(k.img2), rows: rows.map(r => ({ cost: r2(num(r.cost, 1e5)), kind: r.kind === 'rank' ? 'rank' : 'spin', prizes: r.kind === 'rank' ? ranked(prizes(r.prizes), seats(r.size)) : prizes(r.prizes), id: /^[a-f0-9]{8}$/.test(r.id) ? r.id : crypto.randomBytes(4).toString('hex'), size: seats(r.size), so: seatOdds(r.so, seats(r.size)) || undefined, n: txt(r.n) || '对战', en: txt(r.en), e: txt(r.e, 8) || '🎲', img: imgId(r.img), ct: txt(r.ct, 24), cte: txt(r.cte, 40), d: note(r.d, 120), de: note(r.de, 200), cp: ['t', 'm'].includes(r.cp) ? r.cp : 'b', bg: /^#[0-9a-f]{6}$/i.test(r.bg) ? r.bg : '#ffd23f' })) };
     // a deleted duel: close its waiting tables and give the points back
     db.rooms = db.rooms.filter(r => { if (r.st !== 'wait' || !r.row || db.pk.rows.some(x => x.id === r.row)) return true; r.in.forEach(p => refund(r, p)); return false; });
     save(); return { shop: shop(w.u) };
