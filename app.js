@@ -45,7 +45,7 @@ const FX = {
 };
 let festOn = '';
 function paintFest(test) {
-  const f = test || SHOP.fest, key = f ? JSON.stringify(f) : ''; if (key === festOn) return; festOn = key;
+  const f = test || SHOP.fest, key = f ? JSON.stringify(f) : ''; if (key === festOn) return; festOn = key; window.__fest = f ? f.k : '';
   const x = f && FX[f.k], bar = $('fbar'), hero = document.querySelector('.hero'); bar.hidden = !x; hero.style.background = x ? `radial-gradient(circle at 15% 0,${x.bg})` : ''; $('fall').innerHTML = '';
   if (!x) return;
   bar.style.background = `linear-gradient(90deg,${x.bg.replace(/ \d+%/g, '')})`; bar.innerHTML = `<i>${x.i[0]}</i><b data-raw>${esc(LANG === 'en' ? f.en : f.zh)}</b><i>${x.i[1]}</i>`;
