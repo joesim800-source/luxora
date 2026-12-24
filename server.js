@@ -41,21 +41,35 @@ function pickFrom(list) {
   let r = rnd() * list.reduce((s, x) => s + x.w, 0);
   return list.find(x => (r -= x.w) < 0) || list[list.length - 1];
 }
-// the typed percentages are the real chances. Under 100 in total, the rest goes to the biggest one; over 100, all are scaled down.
-// (per/times from the older counting rule stay stored but are not used)
-function weights(box) {
-  const l = box.pool.map(x => ({ x, w: x.w })), t = l.reduce((s, o) => s + o.w, 0);
-  if (t < 100) l.reduce((a, o) => o.w > a.w ? o : a).w += 100 - t;
-  return l;
+// the typed percentages are the real chances. Under 100 in total, the rest goes to the biggest uncounted one; over 100, it is taken from that one.
+// a counted prize (ev > 1) comes out exactly `tm` times in every `ev` draws of a player at random positions, and its percentage is tm / ev.
+// (per/times from the oldest rule stay stored as a reminder for main but are not used)
+const counted = x => x.ev > 1;
+function split(box) {
+  const Q = box.pool.filter(counted), sum = Q.reduce((s, x) => s + x.tm / x.ev * 100, 0), k = Math.max(1, sum / 100), rest = Math.max(0, 100 - sum);
+  let F = box.pool.filter(x => !counted(x) && x.w > 0).map(x => ({ x, w: x.w }));
+  if (!F.length) F = [{ x: [...box.pool].sort((a, b) => (counted(b) ? b.tm / b.ev : 0) - (counted(a) ? a.tm / a.ev : 0))[0], w: 1 }];
+  const t = F.reduce((s, o) => s + o.w, 0);
+  const big = F.reduce((a, o) => o.w > a.w ? o : a); if (big.w + rest - t > 0) big.w += rest - t;
+  return { Q, F, k, rest };
 }
-function chances(box) { const l = weights(box), t = l.reduce((s, o) => s + o.w, 0); return Object.fromEntries(l.map(o => [o.x.id, o.w / t * 100])); }
+function chances(box) {
+  const { Q, F, k, rest } = split(box), t = F.reduce((s, o) => s + o.w, 0), r = Object.fromEntries(box.pool.map(x => [x.id, 0]));
+  Q.forEach(x => { r[x.id] += x.tm / x.ev * 100 / k; }); F.forEach(o => { r[o.x.id] += o.w / t * rest; });
+  return r;
+}
 function roll(box, u) {
-  const c = u.pity[box.id] || (u.pity[box.id] = { sp: 0, a: 0, total: 0 });
-  let item = pickFrom(weights(box)).x;
+  const c = u.pity[box.id] || (u.pity[box.id] = { sp: 0, a: 0, total: 0 }), st = c.e || (c.e = {}), { Q, F } = split(box);
+  const list = Q.map(x => { let s = st[x.id]; if (!s || s.n !== x.ev || s.t !== x.tm || (s.left <= 0 && s.hits <= 0)) s = st[x.id] = { n: x.ev, t: x.tm, left: x.ev, hits: x.tm }; return { x, s }; });
+  let hit = list.filter(o => o.s.hits > 0 && o.s.hits >= o.s.left).sort((a, b) => (b.s.hits - b.s.left) - (a.s.hits - a.s.left))[0];
+  if (!hit) { let r = rnd(); hit = list.find(o => (r -= o.s.hits / Math.max(1, o.s.left)) < 0); }
+  let item = hit ? hit.x : pickFrom(F).x;
+  if (hit) hit.s.hits--;
+  list.forEach(o => o.s.left--);
   c.sp++; c.a++; c.total++;
-  const of = t => box.pool.filter(x => x.t === t && x.w > 0);
-  if (box.pitySp && item.t !== 'SP' && c.sp >= box.pitySp && of('SP').length) item = pickFrom(of('SP'));
-  else if (item.t !== 'SP' && item.t !== 'A' && box.pityA && c.a >= box.pityA && of('A').length) item = pickFrom(of('A'));
+  const of = t => box.pool.filter(x => x.t === t && !counted(x) && x.w > 0);
+  if (!hit && box.pitySp && item.t !== 'SP' && c.sp >= box.pitySp && of('SP').length) item = pickFrom(of('SP'));
+  else if (!hit && item.t !== 'SP' && item.t !== 'A' && box.pityA && c.a >= box.pityA && of('A').length) item = pickFrom(of('A'));
   if (item.t === 'SP') c.sp = 0;
   if (item.t === 'A') c.a = 0;
   return item;
@@ -79,7 +93,7 @@ function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main',
 const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { sp: c.sp, a: c.a, total: c.total }]));
 const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, daily: u.daily === today(), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
 // weights and counts go to main only; everyone else gets the real chance
-const shop = u => ({ pk: db.pk, boxes: db.boxes.map(b => { const o = chances(b), g = t => b.pool.some(x => x.t === t && x.w > 0); return { ...b, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ...x }) => ({ ...x, o: o[x.id], ...(u && u.role === 'main' ? { w, per, times } : {}) })) }; }) });
+const shop = u => ({ pk: db.pk, boxes: db.boxes.map(b => { const o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
 const fails = new Map();
 const cookie = (req, tok, age) => `sid=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}` + (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
 
@@ -186,8 +200,10 @@ const API = {
   // ---- main only: odds, prizes, PK, pictures
   saveBox: { role: ['main'], fn: (w, b) => {
     const x = b.box || {}, old = db.boxes.find(o => o.id === x.id);
-    const pool = (Array.isArray(x.pool) ? x.pool : []).slice(0, 60).map(p => { const per = Math.floor(num(p.per, 1e5)); return { id: /^[a-f0-9]{8}$/.test(p.id) ? p.id : pid(), n: txt(p.n) || '奖品', en: txt(p.en), e: txt(p.e, 8) || '🎁', t: ['SP', 'A', 'B', 'C'].includes(p.t) ? p.t : 'C', w: num(p.w), sell: r2(num(p.sell)), bonus: r2(num(p.bonus)), per, times: Math.max(1, Math.floor(num(p.times, 1e5))), img: imgId(p.img) }; });
+    const pool = (Array.isArray(x.pool) ? x.pool : []).slice(0, 60).map(p => { const per = Math.floor(num(p.per, 1e5)); return { id: /^[a-f0-9]{8}$/.test(p.id) ? p.id : pid(), n: txt(p.n) || '奖品', en: txt(p.en), e: txt(p.e, 8) || '🎁', t: ['SP', 'A', 'B', 'C'].includes(p.t) ? p.t : 'C', w: num(p.w), sell: r2(num(p.sell)), bonus: r2(num(p.bonus)), ev: Math.floor(num(p.ev, 1e6)), tm: Math.max(1, Math.floor(num(p.tm, 1e6))), per, times: Math.max(1, Math.floor(num(p.times, 1e5))), img: imgId(p.img) }; });
     if (!pool.length) throw new Bad('最少要有一个奖品');
+    if (pool.some(p => p.ev > 1 && p.tm > p.ev)) throw new Bad('“出几次”不能比“每几次”大');
+    pool.forEach(p => { if (p.ev > 1) p.w = Math.round(p.tm / p.ev * 1e6) / 1e4; else p.ev = 0; });
     if (!pool.some(p => p.w > 0)) throw new Bad('最少要有一个奖品填机率%');
     if (new Set(pool.map(p => p.id)).size < pool.length) pool.forEach(p => { p.id = pid(); });
     const cost = r2(num(x.cost, 1e5)); if (!cost) throw new Bad('请填每抽要多少积分');

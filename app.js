@@ -349,18 +349,26 @@ function editBox(b) {
   show(`<h2>编辑盲盒</h2><label class="f">名字<input id="aName" value="${esc(b.name)}"></label><label class="f">英文名字（可以不填）<input id="aNameE" value="${esc(b.nameEn)}"></label><label class="f">说明<input id="aDesc" value="${esc(b.desc)}"></label><label class="f">英文说明（可以不填）<input id="aDescE" value="${esc(b.descEn)}"></label><label class="f">每抽积分<input id="aCost" inputmode="decimal" value="${b.cost}"></label>
     <label class="f">抽满几次必中 SP（0 = 不保底）<input id="aSp" inputmode="numeric" value="${b.pitySp}"></label><label class="f">抽满几次必中 A（0 = 不保底）<input id="aA" inputmode="numeric" value="${b.pityA}"></label>
     <label class="f">分类<select id="aCat">${CATS.map(c => `<option value="${c}" ${c === b.cat ? 'selected' : ''}>${catName(c)}</option>`).join('')}</select></label><label class="f">照片（不选就保留原来的）<input id="aImg" type="file" accept="image/*"></label>
-    <div class="d">填多少%，玩家就看到多少%，真正也是照这个抽。</div><div class="f" id="aTot"></div><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
+    <div class="d">填多少%，玩家就看到多少%，真正也是照这个抽。想控制次数就填“每几次出几次”，% 会自动算好。次数只有你看到。</div><div class="f" id="aTot"></div><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
     <div class="res" id="aMsg"></div><div class="row">${b.id ? '<button class="btn alt" id="aDel">删除盲盒</button>' : ''}<button class="btn alt" id="aX">返回</button><button class="btn" id="aOk">保存</button></div>`);
-  const total = () => { $('aTot').textContent = '目前合计：' + +sum().toFixed(3) + '%' + (sum() < 99.9995 ? `，剩下的 ${+(100 - sum()).toFixed(4)}% 会归机率最大的那个` : sum() > 100.0005 ? '，超过 100%，会按比例减' : '');
+  const total = () => { $('aTot').textContent = '目前合计：' + +sum().toFixed(3) + '%' + (sum() < 99.9995 ? `，剩下的 ${+(100 - sum()).toFixed(4)}% 会归机率最大的那个` : sum() > 100.0005 ? `，超过的 ${+(sum() - 100).toFixed(4)}% 会从机率最大的那个扣` : '');
   };
   const paintRows = () => {
     $('aRows').innerHTML = rows.map((x, i) => `<div class="pr" data-i="${i}"><div class="g"><input data-k="e" value="${esc(x.e)}" aria-label="图标"><input data-k="n" value="${esc(x.n)}" aria-label="奖品名字"><span></span><input data-k="en" value="${esc(x.en)}" placeholder="英文名（可以不填）" aria-label="英文名（可以不填）"></div>
       <div class="h"><label>等级 <select data-k="t">${['SP', 'A', 'B', 'C'].map(t => `<option ${t === x.t ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>机率% <input data-k="w" inputmode="decimal" value="${esc(x.w)}"></label></div>
       <div class="h"><label>卖出得积分 <input data-k="sell" inputmode="decimal" value="${esc(x.sell || 0)}"></label><label>送积分 <input data-k="bonus" inputmode="decimal" value="${esc(x.bonus || 0)}"></label></div>
+      <div class="h"><label>每 <input data-k="ev" inputmode="numeric" value="${esc(x.ev || 0)}"> 次</label><label>出 <input data-k="tm" inputmode="numeric" value="${esc(x.tm || 1)}"> 次</label></div>${x.per > 1 && !(num(x.ev) > 1) ? `<button class="btn alt" data-old style="margin-bottom:8px">用回以前的：每 ${fmt(x.per)} 次出 ${fmt(x.times || 1)} 次</button>` : ''}
       <div class="h">${x.img ? `<img src="/img/${esc(x.img)}" alt="" style="width:48px;height:48px;object-fit:contain">` : ''}<label>图片 <input type="file" accept="image/*" data-up style="width:180px"></label><button class="btn alt" data-rm>删</button></div></div>`).join('');
     $('aRows').querySelectorAll('[data-i]').forEach(el => {
       const x = rows[el.dataset.i];
-      el.querySelectorAll('[data-k]').forEach(f => f.oninput = () => { x[f.dataset.k] = f.value; total(); });
+      const F = k => el.querySelector(`[data-k=${k}]`);
+      // the count and the percentage are one setting: typing one works out the other
+      const link = k => {
+        if ((k === 'ev' || k === 'tm') && num(x.ev) > 1) { x.w = +(Math.max(1, num(x.tm)) / num(x.ev) * 100).toFixed(4); F('w').value = x.w; }
+        if (k === 'w') { x.ev = 0; F('ev').value = 0; }
+      };
+      el.querySelectorAll('[data-k]').forEach(f => f.oninput = () => { x[f.dataset.k] = f.value; link(f.dataset.k); total(); });
+      const old = el.querySelector('[data-old]'); if (old) old.onclick = () => { x.ev = x.per; x.tm = x.times || 1; x.w = +(x.tm / x.ev * 100).toFixed(4); paintRows(); };
       el.querySelector('[data-rm]').onclick = () => { rows.splice(+el.dataset.i, 1); paintRows(); };
       wireUp(el.querySelector('[data-up]'), $('aMsg'), $('aOk'), id => { x.img = id; if ($('aRows')) paintRows(); });
     });
@@ -371,7 +379,7 @@ function editBox(b) {
   $('aX').onclick = openBoxes;
   wireUp($('aImg'), $('aMsg'), $('aOk'), id => { img = id; });
   $('aOk').onclick = async () => {
-    const box = { id: b.id, name: $('aName').value, desc: $('aDesc').value, nameEn: $('aNameE').value, descEn: $('aDescE').value, cost: num($('aCost').value), pitySp: num($('aSp').value), pityA: num($('aA').value), cat: $('aCat').value, img, pool: rows.map(x => ({ ...x, w: num(x.w), sell: num(x.sell), bonus: num(x.bonus), per: num(x.per), times: num(x.times) || 1 })) };
+    const box = { id: b.id, name: $('aName').value, desc: $('aDesc').value, nameEn: $('aNameE').value, descEn: $('aDescE').value, cost: num($('aCost').value), pitySp: num($('aSp').value), pityA: num($('aA').value), cat: $('aCat').value, img, pool: rows.map(x => ({ ...x, w: num(x.w), sell: num(x.sell), bonus: num(x.bonus), ev: num(x.ev), tm: num(x.tm) || 1, per: num(x.per), times: num(x.times) || 1 })) };
     $('aOk').disabled = true;
     try { apply(await api('saveBox', { box })); openBoxes(); } catch (e) { $('aMsg').textContent = e.message; $('aOk').disabled = false; }
   };
