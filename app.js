@@ -306,11 +306,8 @@ $('accBtn').onclick = () => {
 // "download the app" strip on top: gone once installed, back if the app is removed again
 let prompt_ = null;
 const inApp = matchMedia('(display-mode: standalone)').matches || !!navigator.standalone, ls = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { return null; } };
-if (new URLSearchParams(location.search).get('app') === '3') ls('luxora-app3', '1');
-const oldApp = inApp && /Android/i.test(navigator.userAgent) && !ls('luxora-app3'); // installed before the dark opening screen
 function paintGet() {
-  $('getApp').hidden = inApp ? !oldApp : !!ls('luxora-installed');
-  if (oldApp) { $('gaT').textContent = '这是旧的 App'; $('gaS').textContent = '删掉再装，就没有白色画面'; $('installBtn').textContent = '怎样做'; }
+  $('getApp').hidden = inApp || !!ls('luxora-installed');
 }
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt_ = e; ls('luxora-installed', null); paintGet(); });
 addEventListener('appinstalled', () => { prompt_ = null; ls('luxora-installed', '1'); paintGet(); });
@@ -318,7 +315,7 @@ paintGet();
 $('installBtn').onclick = async () => {
   if (prompt_) { const p = prompt_; prompt_ = null; p.prompt(); try { if ((await p.userChoice).outcome === 'accepted') { ls('luxora-installed', '1'); paintGet(); } } catch (e) {} return; }
   const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-  show(`<h2>${oldApp ? '换成新的 App' : '下载 Luxora App'}</h2><div class="d" style="font-size:15px;line-height:1.9">${oldApp ? '1. 回到手机桌面，长按 Luxora，选“卸载”<br>2. 用 Chrome 打开这个网址<br>3. 按上面的“下载”<br>户口和积分不会不见' : ios ? '1. 用 Safari 打开这个页面<br>2. 点底部的“分享”按钮<br>3. 选“添加到主屏幕”' : '1. 用 Chrome 打开这个页面<br>2. 点右上角菜单<br>3. 选“安装应用”或“添加到主屏幕”'}</div>
+  show(`<h2>下载 Luxora App</h2><div class="d" style="font-size:15px;line-height:1.9">${ios ? '1. 用 Safari 打开这个页面<br>2. 点底部的“分享”按钮<br>3. 选“添加到主屏幕”' : '1. 用 Chrome 打开这个页面<br>2. 点右上角菜单<br>3. 选“安装应用”或“添加到主屏幕”'}</div>
     <div class="ln"><input id="iU" readonly value="${esc(location.origin)}"><button class="btn alt" id="iC">复制网址</button></div><div class="row"><button class="btn alt" id="iX">关闭</button></div>`);
   $('iX').onclick = hide; $('iC').onclick = async () => { try { await navigator.clipboard.writeText(location.origin); } catch (e) { $('iU').select(); document.execCommand('copy'); } $('iC').textContent = '已复制'; };
 };
