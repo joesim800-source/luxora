@@ -176,10 +176,10 @@ function paintBox() {
 }
 function openHist(b) {
   const c = statOf(b), h = $('hist');
-  const stat = (l, v, s, bg) => `<div class="st" style="background:${bg}"><b>${l}</b><strong>${v}</strong><span>${s}</span></div>`;
+  const stat = (l, v, s, bg) => `<div class="st" style="background:${bg}${bg[0] === '#' ? ';color:#17141f' : ''}"><b>${l}</b><strong>${v}</strong><span>${s}</span></div>`;
   const bar = (l, v, max) => `<div class="hb"><b>${l}</b><div><i style="width:${Math.min(100, v / (max || 100) * 100)}%"></i></div><span>${v} 抽</span></div>`;
   h.innerHTML = `<div class="li"><b style="font-size:18px">抽奖数据</b><button class="btn alt" id="histX">收起</button></div>
-    <div class="sts">${stat('总抽数', c.total, `我抽了 ${(ME && ME.stats[b.id] || { total: 0 }).total} 次`, '#fff')}${stat('SP', c.sp, '大家一起累积，有人中就归 0', '#f5873a')}${stat('A', c.a, '大家一起累积，有人中就归 0', '#ffd23f')}</div><div class="d">这里的次数是全部玩家加起来的。任何一个人抽到 SP，大家的 SP 次数一起归 0，再重新累积。</div>${b.pool.some(x => x.av) ? '<div class="d">有些奖品要大家一起抽够次数之后才会出，出了再重新累积。显示的是平均机率。</div>' : ''}${bar('SP', c.sp, b.pitySp)}${bar('A', c.a, b.pityA)}`;
+    <div class="sts">${stat('总抽数', c.total, `我抽了 ${(ME && ME.stats[b.id] || { total: 0 }).total} 次`, 'var(--card)')}${stat('SP', c.sp, '大家一起累积，有人中就归 0', '#f5873a')}${stat('A', c.a, '大家一起累积，有人中就归 0', '#ffd23f')}</div><div class="d">这里的次数是全部玩家加起来的。任何一个人抽到 SP，大家的 SP 次数一起归 0，再重新累积。</div>${b.pool.some(x => x.av) ? '<div class="d">有些奖品要大家一起抽够次数之后才会出，出了再重新累积。显示的是平均机率。</div>' : ''}${bar('SP', c.sp, b.pitySp)}${bar('A', c.a, b.pityA)}`;
   h.hidden = false; $('histX').onclick = () => { h.hidden = true; };
 }
 
@@ -293,7 +293,7 @@ $('daily').onclick = async () => { if (!ME) return askLogin(); try { apply(await
 $('accBtn').onclick = () => {
   if (!ME) return askLogin();
   show(`<div style="text-align:center"><div class="ava" data-raw>${first(ME.name)}</div><h2>${esc(ME.name)}</h2><div class="d">用户名：${esc(ME.id)} · ${{ main: 'Main', master: 'Master', user: '玩家' }[ME.role]}<br>只用虚拟积分，不能提现</div></div>
-    <div class="ac" style="background:var(--yellow)"><div>我的积分<strong>${fmt(ME.pts)}</strong></div></div>
+    <div class="ac" style="background:var(--yellow);color:#17141f"><div>我的积分<strong>${fmt(ME.pts)}</strong></div></div>
     <div class="ac"><div>我的仓库<strong>${ME.bag.length} 件</strong></div><button class="btn alt" id="accBag">打开仓库</button></div>
     <div class="row">${ME.role === 'main' ? '' : '<button class="btn alt" id="chpw">改密码</button>'}<button class="btn alt" id="logout">登出</button><button class="btn alt" id="aX">关闭</button></div>`);
   $('aX').onclick = hide; $('accBag').onclick = () => openBag();
@@ -573,6 +573,13 @@ function openPkAdmin(draft, msg) {
 
 // ---------- start
 $('flags').innerHTML = flags();
+function paintTheme() {
+  const night = themeNow() === 'night', b = $('themeBtn'); if (b.dataset.t === String(night)) return; b.dataset.t = String(night);
+  b.innerHTML = `<svg viewBox="0 0 24 24">${night ? '<circle cx="12" cy="12" r="4.500"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M19 5l-1.700 1.700M6.700 17.300L5 19"/>' : '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>'}</svg>`;
+  b.setAttribute('aria-label', night ? '换成白天模式' : '换成夜间模式');
+}
+$('themeBtn').onclick = () => { try { localStorage.setItem('luxora-theme', themeNow() === 'night' ? 'day' : 'night'); } catch (e) {} paintTheme(); };
+paintTheme(); setInterval(paintTheme, 60000); document.addEventListener('visibilitychange', paintTheme);
 const refresh = async () => { if (busy || !ME || document.hidden) return; try { const j = await api('me'); if (!busy) apply(j); } catch (e) {} };
 setInterval(refresh, 30000); document.addEventListener('visibilitychange', refresh);
 (async () => {

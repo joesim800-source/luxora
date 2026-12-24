@@ -19,6 +19,10 @@
 #intro i{position:absolute;width:5px;height:5px;border-radius:50%;background:#ffe9a0;box-shadow:0 0 8px 2px #ffc84a;opacity:0;animation:inS 1.7s infinite}
 @keyframes inR{to{transform:rotate(360deg)}}@keyframes inG{from{transform:scale(.85);opacity:.7}}@keyframes inC{from{transform:scale(.6) translateY(24px);opacity:0}}@keyframes inT{from{background-position:100% 0;opacity:0}30%{opacity:1}to{background-position:0 0}}@keyframes inL{from{transform:scaleX(0)}}@keyframes inS{30%{opacity:1}to{opacity:0;transform:translateY(-70px)}}
 @media(display-mode:standalone){#intro svg{animation:none}}@media(prefers-reduced-motion:reduce){#intro *{animation:none!important}}</style>
+<script>
+// day or night colours: the player's own choice, otherwise night from 7 pm to 7 am; set before anything is drawn
+function themeNow(){var t=null;try{t=localStorage.getItem('luxora-theme')}catch(e){}if(t!=='day'&&t!=='night'){var h=new Date().getHours();t=h>=19||h<7?'night':'day'}document.documentElement.setAttribute('data-theme',t);return t}themeNow();
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -26,7 +30,7 @@
 <script>(function(){var o=document.getElementById('intro'),t=setTimeout(go,2200);function go(){clearTimeout(t);o.classList.add('out');setTimeout(function(){o.remove()},520)}o.onclick=go;try{if(sessionStorage.getItem('luxora-nointro')){sessionStorage.removeItem('luxora-nointro');clearTimeout(t);o.remove()}}catch(e){}})()</script>
 <header>
   <div class="logo"><img src="/icon.png" alt="">LUXORA</div>
-  <div class="hr"><span id="flags"></span><button class="btn alt" id="adminBtn" hidden>后台</button></div>
+  <div class="hr"><button id="themeBtn"></button><span id="flags"></span><button class="btn alt" id="adminBtn" hidden>后台</button></div>
 </header>
 <div id="getApp" hidden><img src="/icon.png?v=3" alt=""><div><b id="gaT">下载 Luxora App</b><small id="gaS">装到手机桌面，一按就开</small></div><button class="btn" id="installBtn">下载</button></div>
 <div id="fbar" hidden></div>
