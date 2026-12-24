@@ -15,7 +15,7 @@ document.addEventListener('click', e => {
 
 const DICT = {
   '每个号码中的机率': 'Odds of each number', '没有填，每个号码机会一样': 'Empty: every number has the same chance', '加起来 100%': 'Adds up to 100%', '这是拿到 SP 的机会，其他奖品照样随机分': 'This is the chance of getting SP; the other prizes are still dealt at random', '每个号码的机率加起来要 100%': 'The odds of the numbers must add up to 100%',
-  '后台': 'Admin', '每日免费领 5 积分': 'Claim 5 free pts', '今天已领取': 'Claimed today', '装到主页': 'Install', '仓库': 'Storage', '我的户口': 'Account', '我的积分': 'My points', '积分': 'pts',
+  '后台': 'Admin', '每日免费领 5 积分': 'Claim 5 free pts', '今天已领取': 'Claimed today', '装到主页': 'Install', '仓库': 'Storage', '我的户口': 'Account', '我的': 'Me', '我的积分': 'My points', '积分': 'pts',
   '高爆赏': 'Hot', '零食': 'Snacks', '潮玩': 'Toys', '知道了': 'OK', '好': 'OK', '关闭': 'Close', '取消': 'Cancel', '保存': 'Save', '返回': 'Back', '编辑': 'Edit', '删除': 'Delete', '删': 'Delete',
   '登录': 'Log in', '用户名': 'Username', '密码': 'Password', '先看看': 'Just browse', '请输入用户名和密码。没有户口，请找管理员开。': 'Enter your username and password. No account? Ask the admin to open one.',
   '显示密码': 'Show password', '隐藏密码': 'Hide password', '连不上服务器，请检查网络再试': 'Cannot reach the server. Check your connection and try again.', '出错了，请再试一次': 'Something went wrong. Please try again.',

@@ -28,8 +28,10 @@ const pic = (x, h) => x.img ? `<img src="/img/${esc(x.img)}" alt="" style="width
 // leaving a PK screen stops its animation at once; `run` marks which animation is current
 let run = 0, backOn = false;
 const stopSpin = () => { if (spinning) { run++; spinning = false; __snd.stop(); } };
-const show = (html, full) => { stopSpin(); if (!backOn) { backOn = true; try { history.pushState(1, ''); } catch (e) {} } $('modal').innerHTML = html; $('ov').classList.toggle('full', !!full); $('ov').classList.add('show'); $('modal').scrollTop = 0; };
-const hide = () => { stopSpin(); editing = false; arm = false; openId = ''; openRm = ''; auto = 0; $('ov').classList.remove('show'); };
+// storage and account are pages of the bottom bar: the bar stays in view under them
+const navAt = k => { for (const [b, n] of [['homeBtn', ''], ['bagBtn', 'bag'], ['accBtn', 'acc']]) $(b).classList.toggle('on', n === k); $('ov').style.bottom = k ? document.querySelector('nav.bar').offsetHeight + 'px' : ''; };
+const show = (html, full) => { stopSpin(); navAt(''); if (!backOn) { backOn = true; try { history.pushState(1, ''); } catch (e) {} } $('modal').innerHTML = html; $('ov').classList.toggle('full', !!full); $('ov').classList.add('show'); $('modal').scrollTop = 0; };
+const hide = () => { stopSpin(); navAt(''); editing = false; arm = false; openId = ''; openRm = ''; auto = 0; $('ov').classList.remove('show'); };
 // the phone's back button closes the open screen instead of leaving the game
 addEventListener('popstate', () => { backOn = false; if ($('ov').classList.contains('show')) hide(); });
 $('ov').onclick = e => { if (e.target.id === 'ov' && !editing) hide(); };
@@ -300,7 +302,7 @@ function openBag(safe) {
     <div class="d">${safe ? '放在这里的东西不会被卖掉。想卖就先拿出来。' : '卖掉的东西会变成积分，卖掉就没有了。想留着的，放进保险箱。'}</div>
     ${safe && kept.length ? `<div class="sv"><span>保险箱里一共</span><b>${fmt(kept.reduce((s, b) => s + b.v, 0))} 积分</b></div>` : ''}
     ${list.map(b => `<div class="li bl"><span class="bi">${b.img ? `<img src="/img/${esc(b.img)}" alt="">` : esc(b.e)} <span class="bn"><span>${esc(nm(b))}</span>${safe ? `<b>${fmt(b.v)} 积分</b>` : ''}</span></span><span class="bb">${safe ? `<button class="btn alt" data-safe="${b.id}">拿出来</button>` : `<button class="btn alt" data-safe="${b.id}" aria-label="放进保险箱">🔐 <span>放进</span></button><button class="btn alt" data-sell="${b.id}">卖 +${fmt(b.v)}</button>`}</span></div>`).join('') || `<div class="res">${safe ? '保险箱还是空的' : '仓库还是空的'}</div>`}
-    <div class="row pdR">${!safe && rest.length ? `<button class="btn" id="sellAll">全部卖掉 +${fmt(sum)}</button>` : ''}<button class="btn alt" id="bclose">关闭</button></div>`, true);
+    <div class="row pdR">${!safe && rest.length ? `<button class="btn" id="sellAll">全部卖掉 +${fmt(sum)}</button>` : ''}<button class="btn alt" id="bclose">关闭</button></div>`, true); navAt('bag');
   const act = async (btn, name, body) => { btn.disabled = true; try { apply(await api(name, body)); const y = $('modal').scrollTop; openBag(safe); $('modal').scrollTop = y; } catch (e) { btn.disabled = false; fail(e); } };
   $('bclose').onclick = hide; $('bSw').onclick = () => openBag(!safe);
   document.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => act(b, 'sell', { item: b.dataset.sell }));
@@ -309,13 +311,14 @@ function openBag(safe) {
 }
 function twice(btn, text, fn) { const t = btn.textContent; let on = false; btn.onclick = () => { if (on) return fn(btn); on = true; btn.textContent = text; setTimeout(() => { on = false; btn.textContent = t; }, 3000); }; }
 $('bagBtn').onclick = () => openBag();
+$('homeBtn').onclick = () => { hide(); CAT = '高爆赏'; renderTabs(); renderGrid(); scrollTo({ top: 0, behavior: 'smooth' }); };
 $('daily').onclick = async () => { if (!ME) return askLogin(); try { apply(await api('daily')); say('领到 5 积分。'); } catch (e) { fail(e); } };
 $('accBtn').onclick = () => {
   if (!ME) return askLogin();
   show(`<div style="text-align:center"><div class="ava" data-raw>${first(ME.name)}</div><h2>${esc(ME.name)}</h2><div class="d">用户名：${esc(ME.id)} · ${{ main: 'Main', master: 'Master', user: '玩家' }[ME.role]}<br>只用虚拟积分，不能提现</div></div>
     <div class="ac" style="background:var(--yellow);color:#17141f"><div>我的积分<strong>${fmt(ME.pts)}</strong></div></div>
     <div class="ac"><div>我的仓库<strong>${ME.bag.length} 件</strong></div><button class="btn alt" id="accBag">打开仓库</button></div>
-    <div class="row">${ME.role === 'main' ? '' : '<button class="btn alt" id="chpw">改密码</button>'}<button class="btn alt" id="logout">登出</button><button class="btn alt" id="aX">关闭</button></div>`);
+    <div class="row">${ME.role === 'main' ? '' : '<button class="btn alt" id="chpw">改密码</button>'}<button class="btn alt" id="logout">登出</button><button class="btn alt" id="aX">关闭</button></div>`, true); navAt('acc');
   $('aX').onclick = hide; $('accBag').onclick = () => openBag();
   $('logout').onclick = async () => { try { await api('logout'); location.reload(); } catch (e) { fail(e); } };
   if ($('chpw')) $('chpw').onclick = () => {
