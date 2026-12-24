@@ -203,19 +203,22 @@ window.celebrate = function (item) {
 };
 
 // ---------- bag, daily, account, install
-function openBag() {
+function openBag(safe) {
   if (!ME) return askLogin();
-  const bag = ME.bag, sum = bag.reduce((s, b) => s + b.v, 0);
-  show(`<h2>仓库</h2><div class="d">卖掉的东西会变成积分，卖掉就没有了，要再抽到才有。</div>
-    ${bag.map(b => `<div class="li"><span class="bi">${b.img ? `<img src="/img/${esc(b.img)}" alt="">` : esc(b.e)} <span>${esc(nm(b))}</span></span><button class="btn alt" data-sell="${b.id}">卖 +${fmt(b.v)}</button></div>`).join('') || '<div class="res">仓库还是空的</div>'}
-    <div class="row">${bag.length ? `<button class="btn" id="sellAll">全部卖掉 +${fmt(sum)}</button>` : ''}<button class="btn alt" id="bclose">关闭</button></div>`, true);
-  const sell = async (btn, body) => { btn.disabled = true; try { apply(await api('sell', body)); openBag(); } catch (e) { btn.disabled = false; fail(e); } };
-  $('bclose').onclick = hide;
-  document.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => sell(b, { item: b.dataset.sell }));
-  if ($('sellAll')) twice($('sellAll'), '再按一次确认全部卖掉', b => sell(b, { all: true }));
+  safe = safe === true;
+  const kept = ME.bag.filter(b => b.safe), rest = ME.bag.filter(b => !b.safe), list = safe ? kept : rest, sum = rest.reduce((s, b) => s + b.v, 0);
+  show(`<div class="bh"><button class="btn ${safe ? 'alt' : 'sf'}" id="bSw">${safe ? '← 仓库' : `<span>🔐</span> <span>保险箱</span> <span>${kept.length}</span>`}</button><h2>${safe ? '🔐 <span>保险箱</span>' : '仓库'}</h2></div>
+    <div class="d">${safe ? '放在这里的东西不会被卖掉。想卖就先拿出来。' : '卖掉的东西会变成积分，卖掉就没有了。想留着的，放进保险箱。'}</div>
+    ${list.map(b => `<div class="li bl"><span class="bi">${b.img ? `<img src="/img/${esc(b.img)}" alt="">` : esc(b.e)} <span>${esc(nm(b))}</span></span><span class="bb">${safe ? `<button class="btn alt" data-safe="${b.id}">拿出来</button>` : `<button class="btn alt" data-safe="${b.id}" aria-label="放进保险箱">🔐 <span>放进</span></button><button class="btn alt" data-sell="${b.id}">卖 +${fmt(b.v)}</button>`}</span></div>`).join('') || `<div class="res">${safe ? '保险箱还是空的' : '仓库还是空的'}</div>`}
+    <div class="row pdR">${!safe && rest.length ? `<button class="btn" id="sellAll">全部卖掉 +${fmt(sum)}</button>` : ''}<button class="btn alt" id="bclose">关闭</button></div>`, true);
+  const act = async (btn, name, body) => { btn.disabled = true; try { apply(await api(name, body)); const y = $('modal').scrollTop; openBag(safe); $('modal').scrollTop = y; } catch (e) { btn.disabled = false; fail(e); } };
+  $('bclose').onclick = hide; $('bSw').onclick = () => openBag(!safe);
+  document.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => act(b, 'sell', { item: b.dataset.sell }));
+  document.querySelectorAll('[data-safe]').forEach(b => b.onclick = () => act(b, 'safe', { item: b.dataset.safe, on: !safe }));
+  if ($('sellAll')) twice($('sellAll'), '再按一次确认全部卖掉', b => act(b, 'sell', { all: true }));
 }
 function twice(btn, text, fn) { const t = btn.textContent; let on = false; btn.onclick = () => { if (on) return fn(btn); on = true; btn.textContent = text; setTimeout(() => { on = false; btn.textContent = t; }, 3000); }; }
-$('bagBtn').onclick = openBag;
+$('bagBtn').onclick = () => openBag();
 $('daily').onclick = async () => { if (!ME) return askLogin(); try { apply(await api('daily')); say('领到 20 积分。'); } catch (e) { fail(e); } };
 $('accBtn').onclick = () => {
   if (!ME) return askLogin();
@@ -223,7 +226,7 @@ $('accBtn').onclick = () => {
     <div class="ac" style="background:var(--yellow)"><div>我的积分<strong>${fmt(ME.pts)}</strong></div></div>
     <div class="ac"><div>我的仓库<strong>${ME.bag.length} 件</strong></div><button class="btn alt" id="accBag">打开仓库</button></div>
     <div class="row">${ME.role === 'main' ? '' : '<button class="btn alt" id="chpw">改密码</button>'}<button class="btn alt" id="logout">登出</button><button class="btn alt" id="aX">关闭</button></div>`);
-  $('aX').onclick = hide; $('accBag').onclick = openBag;
+  $('aX').onclick = hide; $('accBag').onclick = () => openBag();
   $('logout').onclick = async () => { try { await api('logout'); location.reload(); } catch (e) { fail(e); } };
   if ($('chpw')) $('chpw').onclick = () => {
     show(`<h2>改密码</h2><label class="f">旧密码<input id="op" type="password"></label><label class="f">新密码（最少 6 个字）<input id="np" type="password"></label><div class="row"><button class="btn alt" id="cX">取消</button><button class="btn" id="cOk">保存</button></div>`);

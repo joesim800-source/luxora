@@ -77,7 +77,7 @@ function seen(id, u, force) { const t = Date.now(); if (force || t - (u.seen || 
 const MAIN = 'main', u_pk = u => u.pk || (u.pk = { w: 0, l: 0 });
 function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main', role: 'main', ok: true, pts: 1000, bag: [], pity: {}, log: [] }); }
 const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { sp: c.sp, a: c.a, total: c.total }]));
-const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, daily: u.daily === today(), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
+const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, daily: u.daily === today(), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
 // weights and counts go to main only; everyone else gets the real chance
 const shop = u => ({ pk: db.pk, boxes: db.boxes.map(b => { const o = chances(b), g = t => b.pool.some(x => x.t === t && x.w > 0); return { ...b, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ...x }) => ({ ...x, o: o[x.id], ...(u && u.role === 'main' ? { w, per, times } : {}) })) }; }) });
 const fails = new Map();
@@ -130,8 +130,14 @@ const API = {
     save(); return { items: items.map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t })), me: me(w.id, w.u) };
   } },
   sell: { fn: (w, b) => {
-    const out = b.all ? w.u.bag : w.u.bag.filter(x => x.id === b.item); if (!out.length) throw new Bad('这个东西已经不在仓库了');
-    w.u.pts = r2(w.u.pts + out.reduce((s, x) => s + x.v, 0)); w.u.bag = b.all ? [] : w.u.bag.filter(x => x.id !== b.item);
+    const out = w.u.bag.filter(x => !x.safe && (b.all || x.id === b.item)); if (!out.length) throw new Bad('这个东西已经不在仓库了');
+    w.u.pts = r2(w.u.pts + out.reduce((s, x) => s + x.v, 0)); w.u.bag = w.u.bag.filter(x => !out.includes(x));
+    save(); return { me: me(w.id, w.u) };
+  } },
+  // the safe: items in it cannot be sold until they are taken out
+  safe: { fn: (w, b) => {
+    const x = w.u.bag.find(x => x.id === b.item); if (!x) throw new Bad('这个东西已经不在仓库了');
+    if (b.on) x.safe = true; else delete x.safe;
     save(); return { me: me(w.id, w.u) };
   } },
   daily: { fn: w => { if (w.u.daily === today()) throw new Bad('今天已经领了'); w.u.daily = today(); w.u.pts = r2(w.u.pts + DAILY); save(); return { me: me(w.id, w.u) }; } },

@@ -153,3 +153,7 @@ header{padding:10px 14px}.logo{font-size:20px}.logo img{width:38px;height:38px;b
 .pw{position:relative;height:90px;display:flex;align-items:center;justify-content:center;margin-bottom:6px}.pw .te{font-size:44px}.pw img{display:block}
 .od{position:absolute;left:-4px;bottom:0;background:rgba(18,12,30,.9);color:#ffd977;font-size:12px;font-weight:800;line-height:1;padding:4px 7px;border-radius:7px;font-variant-numeric:tabular-nums}
 .rl{font-size:14px;font-weight:700;background:#fff6d6;border-radius:8px;padding:6px 10px;margin:4px 0 10px}.pr input:disabled{background:#eceaf2;color:#555}
+/* safe */
+.bh{display:flex;align-items:center;gap:14px;margin-bottom:8px}.bh h2{margin:0}.bh .btn{padding:8px 14px;font-size:15px;white-space:nowrap}
+.btn.sf{background:linear-gradient(#ffe9a0,#e8ab2f);color:#3d2200}
+.bl{border-bottom:1px solid #e4e2ea;padding-bottom:10px}.bi{min-width:0;overflow-wrap:anywhere}.bb{display:flex;gap:8px;flex:none}.bb .btn{padding:7px 11px;font-size:13px;white-space:nowrap}
