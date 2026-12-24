@@ -387,7 +387,7 @@ async function openRoomAdmin() {
 }
 function paintRoomAdmin() {
   const box = $('rmList'); if (!box || box.querySelector('[data-arm]')) return;
-  box.innerHTML = ROOMS.map(r => `<div class="pr"><b data-raw>${esc(r.name)}</b> <span>${r.st === 'done' ? '已结束' : '等待中'}</span><div class="sub">每人 ${fmt(r.cost)} 积分 · ${r.seats.length}/${r.size}</div><div>${r.seats.map(s => `<div class="${s.win ? 'pos' : ''}"><span data-raw>${esc(s.name)}</span> <b>${s.pz ? s.pz.t : s.s}</b>${s.win ? ' 🏆' : ''}</div>`).join('')}${r.wait.map(n => `<div class="sub"><span data-raw>${esc(n)}</span> <span>还没参加</span></div>`).join('')}</div>${r.st === 'wait' ? `<div class="row"><button class="btn alt" data-close="${esc(r.id)}">关掉，退回积分</button></div>` : ''}</div>`).join('') || '<div class="d">还没有房间。</div>';
+  box.innerHTML = ROOMS.map(r => `<div class="pr"><b data-raw>${esc(r.name)}</b> <span>${r.st === 'done' ? '已结束' : '等待中'}</span><div class="sub">每人 ${fmt(r.cost)} 积分 · ${r.seats.length}/${r.size}</div><div>${r.seats.map(s => `<div class="${s.win ? 'pos' : ''}"><span data-raw>${esc(s.name)}</span> <b>${s.pz ? s.pz.t : s.s}</b>${s.win ? ' 🏆' : ''}</div>`).join('')}${r.wait.map(n => `<div class="sub"><span data-raw>${esc(n)}</span> <span>还没参加</span></div>`).join('')}</div><div class="row"><button class="btn alt" data-close="${esc(r.id)}">${r.st === 'wait' ? '删除房间，退回积分' : '删除'}</button></div></div>`).join('') || '<div class="d">还没有房间。</div>';
   box.querySelectorAll('[data-close]').forEach(b => b.onclick = async () => { try { await loadRooms('delRoom', { id: b.dataset.close }); paintRoomAdmin(); } catch (e) { fail(e); } });
 }
 
@@ -401,7 +401,7 @@ function openPanel() {
     ${ME.noVolume ? '<div class="warn">还没有加 Volume：每次更新，户口、积分和设置都会清空。请在 Railway 给 luxora 加 Volume，路径填 /data。</div>' : ''}
     ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnF', '节日气氛', '圣诞、新年、开斋节、屠妖节等，自动换装饰')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
     <div class="row"><button class="btn alt" id="pnS">给自己加 100 积分</button><button class="btn alt" id="pnX">关闭</button></div>`);
-  $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnF').onclick = openFest; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = openPkAdmin; $('pnX').onclick = hide;
+  $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnF').onclick = openFest; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = () => openPkAdmin(); $('pnX').onclick = hide;
   $('pnS').onclick = async () => { try { await api('points', { id: 'main', n: 100 }); apply(await api('me')); } catch (e) { fail(e); } };
 }
 async function openUsers(role) {
@@ -513,12 +513,13 @@ function editBox(b) {
 }
 // same rule as the server
 function spinOdds(w) { const t = w.reduce((a, b) => a + b, 0); if (!t) return w.map(() => 100 / w.length); const o = [...w], i = o.indexOf(Math.max(...o)); if (o[i] + 100 - t > 0) { o[i] += 100 - t; return o; } return o.map(v => v / t * 100); }
-function openPkAdmin() {
-  editing = true; const k = JSON.parse(JSON.stringify(SHOP.pk)); k.rows.forEach(r => r.prizes.forEach(x => { if (x.w === undefined) x.w = Math.round(x.o * 100) / 100; }));
+function openPkAdmin(draft, msg) {
+  editing = true; const k = draft && draft.rows ? draft : JSON.parse(JSON.stringify(SHOP.pk)); k.rows.forEach(r => r.prizes.forEach(x => { if (x.w === undefined) x.w = Math.round((x.o || 0) * 100) / 100; }));
   const f = (id, l, v, m) => `<label class="f">${l}<input id="${id}" value="${esc(v)}" ${m ? 'inputmode="decimal"' : ''}></label>`, up = (id, l) => `<label class="f">${l}<input id="${id}" type="file" accept="image/*"></label>`;
   show(`<h2>PK 设置</h2><div class="d">玩家选号码，人齐才开，每个号码机会一样。对战有放奖品，赢的人就转奖品，转到什么拿什么，机率照你填的，只有你看到。没有放奖品，赢的人拿走大家的积分。<br>“人人有奖”是人齐后，SP、A、B、C 奖品随机分给大家，一人一个。</div>
-    ${k.rows.map((r, i) => `<div class="pr duelE"><h2>第 ${i + 1} 个对战</h2>${f('kn' + i, '名字', r.n)}${f('ke' + i, '英文名（可以不填）', r.en)}<label class="f">玩法<select id="kk${i}"><option value="spin">一个人赢</option><option value="rank" ${r.kind === 'rank' ? 'selected' : ''}>人人有奖（SP、A、B、C 随机分）</option></select></label>${f('kc' + i, '每人多少积分', r.cost, 1)}<label class="f">几个人玩<select id="ks${i}">${[2, 3, 4].map(n => `<option value="${n}" ${n === r.size ? 'selected' : ''}>${n} 人</option>`).join('')}</select></label>${up('kf' + i, '对战图片')}
+    ${k.rows.map((r, i) => `<div class="pr duelE"><div class="li" style="margin:0 0 6px"><h2 style="margin:0">第 ${i + 1} 个对战</h2><button class="btn alt" data-delrow="${i}">删除对战</button></div>${f('kn' + i, '名字', r.n)}${f('ke' + i, '英文名（可以不填）', r.en)}<label class="f">玩法<select id="kk${i}"><option value="spin">一个人赢</option><option value="rank" ${r.kind === 'rank' ? 'selected' : ''}>人人有奖（SP、A、B、C 随机分）</option></select></label>${f('kc' + i, '每人多少积分', r.cost, 1)}<label class="f">几个人玩<select id="ks${i}">${[2, 3, 4].map(n => `<option value="${n}" ${n === r.size ? 'selected' : ''}>${n} 人</option>`).join('')}</select></label>${up('kf' + i, '对战图片')}
       <h3>这个对战的奖品</h3><div id="kP${i}"></div><button class="btn alt" id="kAdd${i}">+ 加奖品</button><div class="d" id="kT${i}" style="margin:10px 0 0"></div></div>`).join('')}
+    ${k.rows.length < 10 ? '<button class="btn alt" id="kNew" style="margin-bottom:14px">+ 加对战</button>' : ''}
     <div class="pr"><h2>号码</h2>${f('k1', '第一个号码的名字', k.n1)}${f('k1e', '第一个号码的英文名（可以不填）', k.en1)}${up('ki1', '第一个号码图片')}${f('k2', '第二个号码的名字', k.n2)}${f('k2e', '第二个号码的英文名（可以不填）', k.en2)}${up('ki2', '第二个号码图片')}</div>
     <div class="row pdR"><div class="res" id="kMsg" style="flex-basis:100%;margin:0"></div><button class="btn alt" id="kX">返回</button><button class="btn" id="kOk">保存</button></div>`, true);
   $('kX').onclick = openPanel;
@@ -541,8 +542,13 @@ function openPkAdmin() {
     };
     paintP(); $('kAdd' + i).onclick = () => { r.prizes.push({ n: '新奖品', en: '', e: '🎁', img: '', v: 0, w: 0 }); paintP(); };
   });
+  const read = () => ({ ...k, n1: $('k1').value, n2: $('k2').value, en1: $('k1e').value, en2: $('k2e').value, rows: k.rows.map((r, i) => ({ ...r, n: $('kn' + i).value, en: $('ke' + i).value, cost: num($('kc' + i).value), size: +$('ks' + i).value, prizes: r.prizes.map(x => ({ ...x, v: num(x.v), w: num(x.w) })) })) });
+  const redo = (fn, m, to) => { const d = read(); fn(d.rows); openPkAdmin(d, m); const l = document.querySelectorAll('.duelE'); if (l[to]) l[to].scrollIntoView(); };
+  document.querySelectorAll('[data-delrow]').forEach(b => { const n = +b.dataset.delrow; twice(b, '再按一次删除', () => redo(l => l.splice(n, 1), '已拿掉，按保存才会真的删掉', Math.max(0, n - 1))); });
+  if ($('kNew')) $('kNew').onclick = () => redo(l => l.push({ id: '', n: '新对战', en: '', e: '⚔️', img: '', bg: '#ffd23f', kind: 'spin', cost: 10, size: 2, prizes: [] }), '', k.rows.length);
+  if (msg) $('kMsg').textContent = msg;
   $('kOk').onclick = async () => {
-    const pk = { ...k, n1: $('k1').value, n2: $('k2').value, en1: $('k1e').value, en2: $('k2e').value, rows: k.rows.map((r, i) => ({ ...r, n: $('kn' + i).value, en: $('ke' + i).value, cost: num($('kc' + i).value), size: +$('ks' + i).value, prizes: r.prizes.map(x => ({ ...x, v: num(x.v), w: num(x.w) })) })) };
+    const pk = read();
     $('kOk').disabled = true;
     try { apply(await api('savePk', { pk })); openPanel(); } catch (e) { $('kMsg').textContent = e.message; $('kOk').disabled = false; }
   };

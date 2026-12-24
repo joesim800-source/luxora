@@ -350,7 +350,11 @@ const API = {
     if (db.rooms.filter(r => r.st === 'wait').length >= 50) throw new Bad('等待中的房间太多了，先关掉一些');
     db.rooms.push({ id: crypto.randomBytes(5).toString('hex'), name: txt(b.name, 24) || 'PK 房间', kind: from.kind, cost, size, prizes: copy(from.prizes), inv, in: [], st: 'wait', at: Date.now() }); save(); return roomsFor(w);
   } },
-  delRoom: { role: ['main'], fn: (w, b) => { const r = findRoom(b.id); r.in.forEach(p => refund(r, p)); db.rooms = db.rooms.filter(x => x !== r); save(); return roomsFor(w); } },
+  delRoom: { role: ['main'], fn: (w, b) => {
+    const r = db.rooms.find(x => x.id === b.id); if (!r) return roomsFor(w);
+    if (toPick(r)) throw new Bad('赢的人还没转奖品，不能删');
+    if (r.st === 'wait') r.in.forEach(p => refund(r, p)); db.rooms = db.rooms.filter(x => x !== r); save(); return roomsFor(w);
+  } },
   fest: { role: ['main'], fn: () => ({ fest: festAll() }) },
   saveFest: { role: ['main'], fn: (w, b) => {
     const mode = String(b.mode || ''), items = {};
@@ -368,6 +372,8 @@ const API = {
     const prizes = l => (Array.isArray(l) ? l : []).slice(0, 12).map(x => ({ n: txt(x.n) || '奖品', en: txt(x.en), e: txt(x.e, 8) || '🎁', img: imgId(x.img), v: r2(num(x.v, 1e5)), w: num(x.w, 100) }));
     if (rows.some(x => x.kind === 'rank' && x.prizes && x.prizes.slice(0, seats(x.size)).some((p, i, l) => i && num(p.v) > num(l[i - 1].v)))) throw new Bad('SP 的积分要最大，然后 A、B、C');
     db.pk = { seeded: 1, rank1: 1, cost: r2(num(rows[0] && rows[0].cost, 1e5)) || db.pk.cost, prizes: [], n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', en1: txt(k.en1, 20), en2: txt(k.en2, 20), img1: imgId(k.img1), img2: imgId(k.img2), rows: rows.map(r => ({ cost: r2(num(r.cost, 1e5)), kind: r.kind === 'rank' ? 'rank' : 'spin', prizes: r.kind === 'rank' ? ranked(prizes(r.prizes), seats(r.size)) : prizes(r.prizes), id: /^[a-f0-9]{8}$/.test(r.id) ? r.id : crypto.randomBytes(4).toString('hex'), size: seats(r.size), n: txt(r.n) || '对战', en: txt(r.en), e: txt(r.e, 8) || '🎲', img: imgId(r.img), bg: /^#[0-9a-f]{6}$/i.test(r.bg) ? r.bg : '#ffd23f' })) };
+    // a deleted duel: close its waiting tables and give the points back
+    db.rooms = db.rooms.filter(r => { if (r.st !== 'wait' || !r.row || db.pk.rows.some(x => x.id === r.row)) return true; r.in.forEach(p => refund(r, p)); return false; });
     save(); return { shop: shop(w.u) };
   } },
   upload: { role: ['main'], fn: (w, b) => {
