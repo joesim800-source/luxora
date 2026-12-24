@@ -7,7 +7,7 @@ const MAIN_PASS = process.env.MAIN_PASSWORD || '';
 const FILE = path.join(DIR, 'data.json'), IMG = path.join(DIR, 'img');
 fs.mkdirSync(IMG, { recursive: true });
 
-const START_PTS = 50, DAILY = 20, BAG_MAX = 3000;
+const START_PTS = 5, DAILY = 20, BAG_MAX = 3000;
 const P = (n, e, t, w, sell, per = 0, times = 1) => ({ n, e, t, w, sell, per, times, img: '' });
 const SEED = {
   users: {}, sessions: {},

@@ -278,7 +278,7 @@ async function openUsers(role) {
   let list; try { list = (await api('users')).users.filter(u => u.role === role); } catch (e) { return fail(e); }
   show(`<h2>${mas ? 'Master 户口' : main ? '用户户口' : '后台 · Master'}</h2><div class="d">${mas ? 'Master 可以开用户、放分、扣分、停用自己开的用户。不可以改盲盒、机率和 PK。' : '积分是免费送的，只能在游戏里玩，不能买卖，也不能换钱。'}</div>
     <div class="pr"><label class="f">用户名（3 到 20 个英文字母或数字）<input id="uId" autocomplete="off" autocapitalize="off" autocorrect="off"></label><label class="f">名字<input id="uName" maxlength="20" autocomplete="off"></label><label class="f">密码（最少 6 个字，开好后给他）<input id="uPw" autocomplete="off" autocapitalize="off"></label>
-      <label class="f">多放多少积分（新户口已送 50）<input id="uPts" inputmode="decimal" value="0"></label><div class="row"><button class="btn" id="uAdd">开户口</button></div></div>
+      <label class="f">多放多少积分（新户口已送 5）<input id="uPts" inputmode="decimal" value="0"></label><div class="row"><button class="btn" id="uAdd">开户口</button></div></div>
     <h2 style="margin:16px 0 8px">全部户口 (${list.length})</h2>
     ${list.map(u => `<div class="pr" data-u="${esc(u.id)}"><b style="font-size:16px">${esc(u.name)}</b>${u.ok ? '' : '（已停用）'}<div class="sub">用户名：${esc(u.id)}${main && u.by !== 'main' ? ' · 由 ' + esc(u.by) + ' 开' : ''}</div><div style="margin:4px 0 8px"><span>现在有</span> <b>${fmt(u.pts)}</b> <span>积分</span><div class="sub">${u.log.slice(0, 3).map(l => new Date(l.at).toLocaleDateString(LANG === 'en' ? 'en-GB' : 'zh-CN', { month: 'numeric', day: 'numeric' }) + ' ' + (l.n > 0 ? '+' : '') + l.n + '（' + esc(l.by) + '）').join(LANG === 'en' ? ', ' : '、')}</div></div>
       <div class="ln"><input class="am" inputmode="decimal" placeholder="积分"><button class="btn" data-a="1">放分</button><button class="btn alt" data-a="-1">扣分</button></div>
