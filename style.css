@@ -169,3 +169,10 @@ button.seat{font:inherit;background:#fff;color:var(--ink);border-color:var(--ink
 button.seat .sn{display:block;font-size:56px;color:#b3142b}button.seat:disabled:not(.in) .sn{color:#b9b5c6}button.seat small{display:block;font-size:13px;margin-top:3px;overflow-wrap:anywhere}button.seat img{width:64px;height:64px;object-fit:contain;display:block;margin:0 auto 4px}
 button.seat.in{background:radial-gradient(#8d0f22,#3d0410);color:#fff}button.seat.in .sn{color:#ffd977}button.seat.mine{outline:4px solid #2f6bff;outline-offset:2px}
 button.seat.lit,button.seat.win{background:linear-gradient(#ffe9a0,#e8ab2f);color:#3d2200;box-shadow:0 0 20px 5px #ffd23f}button.seat.lit .sn,button.seat.win .sn{color:#8a0519}
+/* PK prizes */
+.pz{margin-top:6px}.pz>b{display:block;font-size:17px;margin-bottom:8px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 18px}.cd{font:inherit;min-width:0;min-height:128px;border:3px solid var(--ink);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px;font-size:13px}
+button.cd{cursor:pointer;color:#ffd977;background:repeating-linear-gradient(45deg,#7a0b1c 0 9px,#5e0815 9px 18px);box-shadow:inset 0 0 0 4px #e8ab2f}button.cd span{font-size:34px;font-weight:900;background:#2a0710;border-radius:50%;width:58px;height:58px;line-height:58px}
+.cd.up{background:#fff;opacity:.55}.cd.up.mine{opacity:1;background:linear-gradient(#fff6d6,#ffe08a);box-shadow:0 0 18px 4px #ffd23f}.cd b{overflow-wrap:anywhere}.cd small{font-weight:700}
+.seats.small button.seat{min-height:0;padding:6px}.seats.small button.seat .sn{font-size:26px}
+.cd.dim{opacity:.45}.cd.mine,.cd.lit{background:linear-gradient(#ffe9a0,#ffd257);box-shadow:0 0 18px 4px #ffd23f}.btn.big{font-size:20px;padding:12px 38px}
