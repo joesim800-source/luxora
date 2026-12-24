@@ -49,7 +49,7 @@ function paintFest(test) {
   const x = f && FX[f.k], bar = $('fbar'), hero = document.querySelector('.hero'); bar.hidden = !x; hero.style.background = x ? `radial-gradient(circle at 15% 0,${x.bg})` : ''; $('fall').innerHTML = '';
   if (!x) return;
   bar.style.background = `linear-gradient(90deg,${x.bg.replace(/ \d+%/g, '')})`; bar.innerHTML = `<i>${x.i[0]}</i><b data-raw>${esc(LANG === 'en' ? f.en : f.zh)}</b><i>${x.i[1]}</i>`;
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('fall').innerHTML = Array.from({ length: 12 }, (_, q) => `<i style="left:${(q * 8.3 + Math.random() * 5).toFixed(1)}%;font-size:${16 + Math.round(Math.random() * 12)}px;animation-duration:${(9 + Math.random() * 8).toFixed(1)}s;animation-delay:-${(Math.random() * 16).toFixed(1)}s">${x.i[q % x.i.length]}</i>`).join('');
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('fall').innerHTML = Array.from({ length: 8 }, (_, q) => `<i style="left:${(q * 12.5 + Math.random() * 6).toFixed(1)}%;font-size:${16 + Math.round(Math.random() * 12)}px;animation-duration:${(9 + Math.random() * 8).toFixed(1)}s;animation-delay:-${(Math.random() * 16).toFixed(1)}s">${x.i[q % x.i.length]}</i>`).join('');
 }
 async function openFest() {
   let c; try { c = (await api('fest')).fest; } catch (e) { return fail(e); }
@@ -104,16 +104,33 @@ function askLogin(msg) {
 }
 
 // ---------- shop
+const ICON = {
+  '高爆赏': '<path d="M12 3c1 4 5.500 5.500 5.500 10.500a5.500 5.500 0 0 1-11 0c0-2 1-3.500 2-4.500.5 1.500 1.500 2.500 2.500 2.500 0-3-1-5.500 1-8.500z"/>', '卡牌': '<path d="M5 4l11 11M19 4L8 15M14 17l3-3M10 17l-3-3M17 17l3 3M7 17l-3 3"/>',
+  '零食': '<path d="M7 3h10l1 4-1 14H7L6 7zM6 7h12M10 12h4"/>', '潮玩': '<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/>'
+};
+// a round picture with the first letter of a name; the colour goes by the name
+const HUE = ['#5b3b8c', '#b3402f', '#1f6f64', '#9a6a12', '#2e5aa8', '#8c2f63'], hue = n => HUE[[...String(n)].reduce((a, c) => a + c.codePointAt(0), 0) % HUE.length], first = n => esc([...String(n || '?')][0].toUpperCase());
+function renderWins() {
+  const l = SHOP.wins || [], box = $('wins'); box.hidden = !l.length || CAT === '卡牌'; if (box.hidden) return;
+  const h = `<h3>恭喜中 SP</h3><div>${l.map(x => `<div class="wn"><i class="pl" style="font-style:normal;background:${hue(x.who)}" data-raw>${first(x.who)}</i><div><b data-raw>${esc(x.who)}</b><span><em>SP</em>${fmt(x.v)} 积分</span></div>${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span class="te">${esc(x.e || '🎁')}</span>`}</div>`).join('')}</div>`;
+  if (box.dataset.k !== String(l[0].at) + l.length) { box.dataset.k = String(l[0].at) + l.length; box.innerHTML = h; }
+}
+// who sits where: name and chosen number, free numbers dashed
+const seatRow = (size, seats) => `<div class="sl">${Array.from({ length: size }, (_, i) => { const s = (seats || []).find(q => q.s === i + 1); return s ? `<span class="on ${s.me ? 'me' : ''}"><i style="background:${hue(s.name)}"><span data-raw>${first(s.name)}</span><em>${i + 1}</em></i><b data-raw>${esc(s.name)}</b></span>` : `<span><i>${i + 1}</i>空位</span>`; }).join('')}</div>`;
+const modeTag = r => r.kind === 'rank' ? '人人有奖' : r.prizes.length ? '转奖品' : '赢全部';
 function renderTabs() {
-  $('tabs').innerHTML = CATS.map(c => `<button class="tab ${c === CAT ? 'on' : ''}" data-c="${c}">${catName(c)}${c === '卡牌' && ME && ME.inv ? `<i class="dot">${ME.inv}</i>` : ''}</button>`).join('');
+  $('tabs').innerHTML = CATS.map(c => `<button class="tab ${c === CAT ? 'on' : ''}" data-c="${c}"><svg viewBox="0 0 24 24">${ICON[c]}</svg>${catName(c)}${c === '卡牌' && ME && ME.inv ? `<i class="dot">${ME.inv}</i>` : ''}</button>`).join('');
   $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { CAT = b.dataset.c; renderTabs(); renderGrid(); if (CAT === '卡牌') loadRooms(); });
 }
 let lastGrid = '';
 let ROOMS = [], openRm = '', spinning = false; const seenRm = new Set();
 function renderGrid() {
+  renderWins();
   const list = SHOP.boxes.filter(b => CAT === '高爆赏' || b.cat === CAT), k = SHOP.pk;
-  const pk = CAT === '卡牌' && k ? `<div class="pks">${roomCards()}${k.rows.map(r => { const w = rowWait(r); return `<div class="card duel" data-pk="${esc(r.id)}"><div class="pk"><div class="pki" style="background:${esc(r.bg || '#ffd23f')}">${r.img ? `<img src="/img/${esc(r.img)}" alt="">` : esc(r.e)}</div><div style="flex:1;min-width:0"><div class="name">${esc(nm(r))}</div><div class="desc">${r.kind === 'rank' ? `每人 ${fmt(r.cost)} 积分，人人有奖` : r.prizes.length ? `每人 ${fmt(r.cost)} 积分，赢的转奖品` : `每人 ${fmt(r.cost)} 积分，赢的拿 ${fmt(r.cost * r.size)}`}</div></div><div class="rs2"><b>${w ? w.seats.length : 0}/${r.size}</b><small>${w && w.mine ? '等人齐' : w ? '有人在等' : '可以参加'}</small></div></div>${r.prizes.length ? `<div class="dz">${r.prizes.map(x => `<div>${x.t ? `<em class="tr t${x.t}">${x.t}</em>` : ''}${pic(x, 64)}<span>${esc(nm(x))}</span><b>${fmt(x.v)} 积分</b></div>`).join('')}</div>` : ''}</div>`; }).join('')}</div>` : '';
-  const html = pk + list.map(b => `<div class="card" data-id="${esc(b.id)}"><div class="art" style="background:${esc(b.bg)}">${b.img ? `<img src="/img/${esc(b.img)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc(b.e)}</div>
+  const pk = CAT === '卡牌' && k ? `<div class="pks">${roomCards()}${k.rows.map(r => { const w = rowWait(r); return `<div class="card duel" data-pk="${esc(r.id)}"><div class="pk"><div class="pki" style="background-color:${esc(r.bg || '#ffd23f')}">${r.img ? `<img src="/img/${esc(r.img)}" alt="">` : `<span>${esc(r.e)}</span>`}</div>
+      <div class="dm"><div class="dt"><div class="name">${esc(nm(r))}</div><span class="bdg">${modeTag(r)}</span></div>${seatRow(r.size, w && w.seats)}
+      <div class="df"><div class="desc">${r.kind === 'rank' ? `每人 ${fmt(r.cost)} 积分，人人有奖` : r.prizes.length ? `每人 ${fmt(r.cost)} 积分，赢的转奖品` : `每人 ${fmt(r.cost)} 积分，赢的拿 ${fmt(r.cost * r.size)}`}</div><div class="rs2"><b>${w ? w.seats.length : 0}/${r.size}</b><small>${w && w.mine ? '等人齐' : w ? '有人在等' : '可以参加'}</small></div></div></div></div>${r.prizes.length ? `<div class="dz">${r.prizes.map(x => `<div>${x.t ? `<em class="tr t${x.t}">${x.t}</em>` : ''}${pic(x, 64)}<span>${esc(nm(x))}</span><b>${fmt(x.v)} 积分</b></div>`).join('')}</div>` : ''}</div>`; }).join('')}</div>` : '';
+  const html = pk + list.map(b => `<div class="card" data-id="${esc(b.id)}"><div class="art" style="background-color:${esc(b.bg)}">${b.img ? `<img src="/img/${esc(b.img)}" alt="" style="width:100%;height:100%;object-fit:cover">` : `<span>${esc(b.e)}</span>`}${b.st && b.st.total ? `<span class="cnt">已抽 ${b.st.total}</span>` : ''}</div>
     <div class="body"><div class="name">${esc(bn(b))}</div><div class="desc">${esc(bd(b))}</div><div class="price">${fmt(b.cost)} <small>积分 / 抽</small></div></div></div>`).join('');
   if (html === lastGrid) return; lastGrid = html; $('grid').innerHTML = html;
   $('grid').querySelectorAll('[data-id]').forEach(c => c.onclick = () => openBox(c.dataset.id));
@@ -272,7 +289,7 @@ $('bagBtn').onclick = () => openBag();
 $('daily').onclick = async () => { if (!ME) return askLogin(); try { apply(await api('daily')); say('领到 5 积分。'); } catch (e) { fail(e); } };
 $('accBtn').onclick = () => {
   if (!ME) return askLogin();
-  show(`<div style="text-align:center"><div class="ava">🙂</div><h2>${esc(ME.name)}</h2><div class="d">用户名：${esc(ME.id)} · ${{ main: 'Main', master: 'Master', user: '玩家' }[ME.role]}<br>只用虚拟积分，不能提现</div></div>
+  show(`<div style="text-align:center"><div class="ava" data-raw>${first(ME.name)}</div><h2>${esc(ME.name)}</h2><div class="d">用户名：${esc(ME.id)} · ${{ main: 'Main', master: 'Master', user: '玩家' }[ME.role]}<br>只用虚拟积分，不能提现</div></div>
     <div class="ac" style="background:var(--yellow)"><div>我的积分<strong>${fmt(ME.pts)}</strong></div></div>
     <div class="ac"><div>我的仓库<strong>${ME.bag.length} 件</strong></div><button class="btn alt" id="accBag">打开仓库</button></div>
     <div class="row">${ME.role === 'main' ? '' : '<button class="btn alt" id="chpw">改密码</button>'}<button class="btn alt" id="logout">登出</button><button class="btn alt" id="aX">关闭</button></div>`);
@@ -314,7 +331,7 @@ const waited = new Set();
 // the table of a PK row that this player is at, or the oldest one with a free number
 const rowWait = x => { const l = ROOMS.filter(r => r.row === x.id && r.st === 'wait'); return l.find(r => r.mine) || l.filter(r => r.can).pop(); };
 const prizeList = l => l && l.length ? `<div class="pz"><b>奖品</b><div class="tiers">${l.map(x => `<div class="tile">${x.t ? `<em class="tr t${x.t}">${x.t}</em>` : ''}${pic(x, 70)}<div>${esc(nm(x))}</div><div style="font-weight:700">${fmt(x.v)} 积分</div></div>`).join('')}</div></div>` : '';
-const roomCards = () => ROOMS.filter(r => r.pick || (!r.row && r.st === 'wait')) /* finished games are gone, except a prize still to spin */ .slice(0, 8).map(r => `<div class="card pk rm" data-room="${esc(r.id)}"><div class="pki">⚔️</div><div style="flex:1;min-width:0"><div class="name"><span data-raw>${esc(nm({ n: r.name, en: r.en }))}</span></div><div class="desc">${r.kind === 'rank' ? `每人 ${fmt(r.cost)} 积分，人人有奖` : r.prizes.length ? `每人 ${fmt(r.cost)} 积分，赢的转奖品` : `每人 ${fmt(r.cost)} 积分，赢的拿 ${fmt(r.cost * r.size)}`}</div></div><div class="rs2"><b>${r.seats.length}/${r.size}</b><small>${r.pick ? '去转奖品' : r.st === 'done' ? '已结束' : r.mine ? '等人齐' : r.invited ? '邀请你' : '可以参加'}</small></div></div>`).join('');
+const roomCards = () => ROOMS.filter(r => r.pick || (!r.row && r.st === 'wait')) /* finished games are gone, except a prize still to spin */ .slice(0, 8).map(r => `<div class="card pk rm" data-room="${esc(r.id)}"><div class="pki">⚔️</div><div style="flex:1;min-width:0"><div class="name"><span data-raw>${esc(nm({ n: r.name, en: r.en }))}</span></div><div class="desc">${r.kind === 'rank' ? `每人 ${fmt(r.cost)} 积分，人人有奖` : r.prizes.length ? `每人 ${fmt(r.cost)} 积分，赢的转奖品` : `每人 ${fmt(r.cost)} 积分，赢的拿 ${fmt(r.cost * r.size)}`}</div>${r.st === 'wait' ? seatRow(r.size, r.seats) : ''}</div><div class="rs2"><b>${r.seats.length}/${r.size}</b><small>${r.pick ? '去转奖品' : r.st === 'done' ? '已结束' : r.mine ? '等人齐' : r.invited ? '邀请你' : '可以参加'}</small></div></div>`).join('');
 function openRoom(id) { if (!ME) return askLogin(); openId = ''; editing = false; openRm = id; show('<div id="room"></div>', true); paintRoom(); loadRooms().catch(() => {}); }
 function paintRoom() {
   const box = $('room'); if (!box || !openRm || spinning) return;

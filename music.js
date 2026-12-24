@@ -107,7 +107,7 @@
     } catch (e) {}
   }
   function rest() { if (timer) { clearInterval(timer); timer = null; } if (ac) { cur = ''; ac.suspend().catch(() => {}); } }
-  const paint = () => { const b = document.getElementById('musBtn'); if (b) { b.querySelector('i').textContent = on ? '🎵' : '🔇'; b.querySelector('span').textContent = on ? '音乐：开' : '音乐：关'; } };
+  const paint = () => { const b = document.getElementById('musBtn'); if (b) { b.querySelector('.off').style.display = on ? 'none' : ''; b.querySelector('span').textContent = on ? '音乐：开' : '音乐：关'; } };
   document.addEventListener('click', () => { if (!tapped || (on && ac && ac.state !== 'running')) { tapped = true; play(); } }, true); // phones only allow sound after a tap
   document.addEventListener('visibilitychange', () => document.hidden ? rest() : play());
   document.addEventListener('DOMContentLoaded', () => {
