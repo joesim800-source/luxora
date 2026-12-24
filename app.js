@@ -134,7 +134,7 @@ function openBox(id) {
   openId = id; editing = false;
   const odds = oddsOf(b);
   show(`<h2>${esc(bn(b))}</h2><div class="d">${esc(bd(b))} · 每抽 ${fmt(b.cost)} 积分</div>
-    <div class="d" id="pity" style="font-weight:700"></div>
+    <div class="d" id="pity" style="font-weight:700"></div>${b.cool ? '<div class="sub">有人抽中 SP 之后，要隔一段才会再出 SP。显示的是平均机率。</div>' : ''}
     <div style="margin:10px 0"><button class="btn alt" id="dataBtn">查看抽奖数据</button></div>
     <div class="tiers">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t] || (q.bonus || q.sell) - (p.bonus || p.sell)).map(x => `<div class="tile"><div class="tp">${x.t}</div><div class="pw">${pic(x, 90)}<span class="od" data-od="${esc(x.id)}">${esc(odds(x))}</span></div><div>${esc(nm(x))}</div><div style="font-weight:700;margin-top:4px">${fmt(x.bonus || x.sell)} 积分</div></div>`).join('')}</div>
     <div class="row pdB"><button class="btn alt" id="close">关闭</button>
@@ -461,13 +461,13 @@ function openBoxes() {
     <div class="row"><button class="btn alt" id="bX">返回</button><button class="btn" id="bNew">+ 新盲盒</button></div>`);
   document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => editBox(boxOf(b.dataset.e)));
   $('bX').onclick = openPanel;
-  $('bNew').onclick = () => editBox({ id: '', name: '新盲盒', desc: '', cat: '高爆赏', cost: 30, pitySp: 0, pityA: 0, img: '', pool: [{ n: 'SP 大奖', e: '🌟', t: 'SP', w: 5, sell: 30 }, { n: '普通奖品', e: '🎁', t: 'B', w: 95, sell: 6 }] });
+  $('bNew').onclick = () => editBox({ id: '', name: '新盲盒', desc: '', cat: '高爆赏', cost: 30, gap: 30, pitySp: 0, pityA: 0, img: '', pool: [{ n: 'SP 大奖', e: '🌟', t: 'SP', w: 5, sell: 30 }, { n: '普通奖品', e: '🎁', t: 'B', w: 95, sell: 6 }] });
 }
 function editBox(b) {
   editing = true; let img = b.img;
   const rows = b.pool.map(x => ({ ...x })), sum = () => rows.reduce((s, x) => s + (num(x.ev) > 1 ? 0 : num(x.w)), 0);
   show(`<h2>编辑盲盒</h2><label class="f">名字<input id="aName" value="${esc(b.name)}"></label><label class="f">英文名字（可以不填）<input id="aNameE" value="${esc(b.nameEn)}"></label><label class="f">说明<input id="aDesc" value="${esc(b.desc)}"></label><label class="f">英文说明（可以不填）<input id="aDescE" value="${esc(b.descEn)}"></label><label class="f">每抽积分<input id="aCost" inputmode="decimal" value="${b.cost}"></label>
-    <label class="f">抽满几次必中 SP（0 = 不保底）<input id="aSp" inputmode="numeric" value="${b.pitySp}"></label><label class="f">抽满几次必中 A（0 = 不保底）<input id="aA" inputmode="numeric" value="${b.pityA}"></label>
+    <label class="f">中了 SP 以后，最少隔几抽才再出 SP（0 = 不隔）<input id="aGap" inputmode="numeric" value="${b.gap}"></label><label class="f">抽满几次必中 SP（0 = 不保底）<input id="aSp" inputmode="numeric" value="${b.pitySp}"></label><label class="f">抽满几次必中 A（0 = 不保底）<input id="aA" inputmode="numeric" value="${b.pityA}"></label>
     <label class="f">分类<select id="aCat">${CATS.map(c => `<option value="${c}" ${c === b.cat ? 'selected' : ''}>${catName(c)}</option>`).join('')}</select></label><label class="f">照片（不选就保留原来的）<input id="aImg" type="file" accept="image/*"></label>
     <div class="d">有填次数的：填 1000，就是全部玩家加起来前 1000 次一定不出，过了才随机出（大概第 1001 到 1300 次之间），出了重新算。没填次数的，就照机率% 出。次数只有你看到，玩家看到的是平均机率。</div><div class="f" id="aTot"></div><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
     <div class="res" id="aMsg"></div><div class="row">${b.id ? '<button class="btn alt" id="aDel">删除盲盒</button>' : ''}<button class="btn alt" id="aX">返回</button><button class="btn" id="aOk">保存</button></div>`);
@@ -493,7 +493,7 @@ function editBox(b) {
   $('aX').onclick = openBoxes;
   wireUp($('aImg'), $('aMsg'), $('aOk'), id => { img = id; });
   $('aOk').onclick = async () => {
-    const box = { id: b.id, name: $('aName').value, desc: $('aDesc').value, nameEn: $('aNameE').value, descEn: $('aDescE').value, cost: num($('aCost').value), pitySp: num($('aSp').value), pityA: num($('aA').value), cat: $('aCat').value, img, pool: rows.map(x => ({ ...x, w: num(x.w), sell: num(x.sell), bonus: num(x.bonus), ev: num(x.ev), tm: num(x.tm) || 1, per: num(x.per), times: num(x.times) || 1 })) };
+    const box = { id: b.id, name: $('aName').value, desc: $('aDesc').value, nameEn: $('aNameE').value, descEn: $('aDescE').value, cost: num($('aCost').value), gap: num($('aGap').value), pitySp: num($('aSp').value), pityA: num($('aA').value), cat: $('aCat').value, img, pool: rows.map(x => ({ ...x, w: num(x.w), sell: num(x.sell), bonus: num(x.bonus), ev: num(x.ev), tm: num(x.tm) || 1, per: num(x.per), times: num(x.times) || 1 })) };
     $('aOk').disabled = true;
     try { apply(await api('saveBox', { box })); openBoxes(); } catch (e) { $('aMsg').textContent = e.message; $('aOk').disabled = false; }
   };
