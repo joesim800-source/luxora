@@ -203,8 +203,8 @@ const API = {
     const pool = (Array.isArray(x.pool) ? x.pool : []).slice(0, 60).map(p => { const per = Math.floor(num(p.per, 1e5)); return { id: /^[a-f0-9]{8}$/.test(p.id) ? p.id : pid(), n: txt(p.n) || '奖品', en: txt(p.en), e: txt(p.e, 8) || '🎁', t: ['SP', 'A', 'B', 'C'].includes(p.t) ? p.t : 'C', w: num(p.w), sell: r2(num(p.sell)), bonus: r2(num(p.bonus)), ev: Math.floor(num(p.ev, 1e6)), tm: Math.max(1, Math.floor(num(p.tm, 1e6))), per, times: Math.max(1, Math.floor(num(p.times, 1e5))), img: imgId(p.img) }; });
     if (!pool.length) throw new Bad('最少要有一个奖品');
     if (pool.some(p => p.ev > 1 && p.tm > p.ev)) throw new Bad('“出几次”不能比“每几次”大');
-    pool.forEach(p => { if (p.ev > 1) p.w = Math.round(p.tm / p.ev * 1e6) / 1e4; else p.ev = 0; });
-    if (!pool.some(p => p.w > 0)) throw new Bad('最少要有一个奖品填机率%');
+    pool.forEach(p => { if (p.ev <= 1) p.ev = 0; });
+    if (!pool.some(p => p.w > 0 || p.ev > 1)) throw new Bad('最少要有一个奖品填机率%');
     if (new Set(pool.map(p => p.id)).size < pool.length) pool.forEach(p => { p.id = pid(); });
     const cost = r2(num(x.cost, 1e5)); if (!cost) throw new Bad('请填每抽要多少积分');
     const box = { id: old ? old.id : 'b' + crypto.randomBytes(5).toString('hex'), name: txt(x.name) || '新盲盒', desc: txt(x.desc, 80), nameEn: txt(x.nameEn), descEn: txt(x.descEn, 120), cat: ['高爆赏', '卡牌', '零食', '潮玩'].includes(x.cat) ? x.cat : '高爆赏', cost, pitySp: Math.floor(num(x.pitySp, 1e5)), pityA: Math.floor(num(x.pityA, 1e5)), img: imgId(x.img), bg: old ? old.bg : '#ffd23f', e: old ? old.e : '🎁', pool };
