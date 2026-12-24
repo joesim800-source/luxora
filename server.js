@@ -44,11 +44,16 @@ function pickFrom(list) {
 // a prize with `per` stays closed for that many draws of this player, then joins the random draw by its own odds;
 // after it was won `times` times it closes again and the count restarts
 const lock = (c, x) => { const k = c.k || (c.k = {}); return k[x.id] || (k[x.id] = { c: 0, h: 0 }); };
+// prizes that can come out on the next draw; when every prize is still closed, the one closest to opening comes out
+function openNow(box, c) {
+  const left = x => x.per > 1 ? Math.max(0, x.per - ((c && c.k && c.k[x.id] || {}).c || 0)) : 0, can = box.pool.filter(x => x.w > 0), min = Math.min(...can.map(left));
+  return can.filter(x => left(x) === min);
+}
+// the real chance of every prize on this player's next draw
+function chances(box, c) { const o = openNow(box, c), t = o.reduce((s, x) => s + x.w, 0) || 1; return Object.fromEntries(box.pool.map(x => [x.id, o.includes(x) ? x.w / t * 100 : 0])); }
 function roll(box, u) {
   const c = u.pity[box.id] || (u.pity[box.id] = { sp: 0, a: 0, total: 0 });
-  // when every prize is still closed, the one closest to opening comes out
-  const left = x => x.per > 1 ? Math.max(0, x.per - lock(c, x).c) : 0, can = box.pool.filter(x => x.w > 0), min = Math.min(...can.map(left));
-  let item = pickFrom(can.filter(x => left(x) === min));
+  let item = pickFrom(openNow(box, c));
   box.pool.forEach(x => { if (x.per > 1) lock(c, x).c++; });
   c.sp++; c.a++; c.total++;
   const of = t => box.pool.filter(x => x.t === t && !(x.per > 1) && x.w > 0);
@@ -75,9 +80,10 @@ function rec(id, u, add) {
 function seen(id, u, force) { const t = Date.now(); if (force || t - (u.seen || 0) > 30 * 60e3) { rec(id, u, { l: 1 }); save(); } u.seen = t; }
 const MAIN = 'main', u_pk = u => u.pk || (u.pk = { w: 0, l: 0 });
 function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main', role: 'main', ok: true, pts: 1000, bag: [], pity: {}, log: [] }); }
-const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { sp: c.sp, a: c.a, total: c.total, k: Object.fromEntries(Object.entries(c.k || {}).map(([i, s]) => [i, s.c])) }]));
+const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { sp: c.sp, a: c.a, total: c.total, o: (b => b ? chances(b, c) : {})(db.boxes.find(b => b.id === k)) }]));
 const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, daily: u.daily === today(), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
-const shop = () => ({ boxes: db.boxes, pk: db.pk });
+// weights and counts go to main only; everyone else gets the real chance
+const shop = u => ({ pk: db.pk, boxes: db.boxes.map(b => { const o = chances(b), g = t => b.pool.some(x => x.t === t && !(x.per > 1) && x.w > 0); return { ...b, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ...x }) => ({ ...x, o: o[x.id], ...(u && u.role === 'main' ? { w, per, times } : {}) })) }; }) });
 const fails = new Map();
 const cookie = (req, tok, age) => `sid=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}` + (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
 
@@ -93,7 +99,7 @@ const row = (id, u) => ({ id, name: u.name, role: u.role, ok: u.ok, pts: u.pts, 
 
 const API = {
   // ---- players
-  me: { any: 1, fn: w => (w && seen(w.id, w.u), { me: w ? me(w.id, w.u) : null, shop: shop(), setup: !MAIN_PASS }) },
+  me: { any: 1, fn: w => (w && seen(w.id, w.u), { me: w ? me(w.id, w.u) : null, shop: shop(w && w.u), setup: !MAIN_PASS }) },
   login: { any: 1, fn: async (w, b, req, res) => {
     const id = txt(b.id, 20).toLowerCase(), pw = String(b.pw || '').slice(0, 100);
     const key = (req.headers['x-real-ip'] || req.socket.remoteAddress) + '|' + id, f = fails.get(key) || { n: 0, t: 0 };
@@ -108,7 +114,7 @@ const API = {
     for (const [k, s] of Object.entries(db.sessions)) if (s.exp < Date.now()) delete db.sessions[k];
     db.sessions[sha(tok)] = { id, exp: Date.now() + 30 * 864e5, mp: id === MAIN ? sha(MAIN_PASS) : undefined };
     res.setHeader('Set-Cookie', cookie(req, tok, 30 * 86400)); save();
-    return { me: me(id, u), shop: shop() };
+    return { me: me(id, u), shop: shop(u) };
   } },
   logout: { any: 1, fn: (w, b, req, res) => { if (w) delete db.sessions[w.key]; res.setHeader('Set-Cookie', cookie(req, '', 0)); save(); return {}; } },
   password: { fn: async (w, b) => {
@@ -185,14 +191,14 @@ const API = {
     const cost = r2(num(x.cost, 1e5)); if (!cost) throw new Bad('请填每抽要多少积分');
     const box = { id: old ? old.id : 'b' + crypto.randomBytes(5).toString('hex'), name: txt(x.name) || '新盲盒', desc: txt(x.desc, 80), nameEn: txt(x.nameEn), descEn: txt(x.descEn, 120), cat: ['高爆赏', '卡牌', '零食', '潮玩'].includes(x.cat) ? x.cat : '高爆赏', cost, pitySp: Math.floor(num(x.pitySp, 1e5)), pityA: Math.floor(num(x.pityA, 1e5)), img: imgId(x.img), bg: old ? old.bg : '#ffd23f', e: old ? old.e : '🎁', pool };
     if (old) db.boxes[db.boxes.indexOf(old)] = box; else db.boxes.push(box);
-    save(); return { shop: shop() };
+    save(); return { shop: shop(w.u) };
   } },
-  delBox: { role: ['main'], fn: (w, b) => { db.boxes = db.boxes.filter(x => x.id !== b.id); save(); return { shop: shop() }; } },
+  delBox: { role: ['main'], fn: (w, b) => { db.boxes = db.boxes.filter(x => x.id !== b.id); save(); return { shop: shop(w.u) }; } },
   savePk: { role: ['main'], fn: (w, b) => {
     const k = b.pk || {}, p1 = Number(k.p1); if (!(p1 >= 0 && p1 <= 100)) throw new Bad('机率要 0 到 100');
     const cost = r2(num(k.cost, 1e5)); if (!cost) throw new Bad('请填每次要多少积分');
     db.pk = { cost, reward: r2(num(k.reward, 1e5)), n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', p1, en1: txt(k.en1, 20), en2: txt(k.en2, 20), img1: imgId(k.img1), img2: imgId(k.img2), rows: (Array.isArray(k.rows) ? k.rows : []).slice(0, 10).map(r => ({ n: txt(r.n) || '对战', en: txt(r.en), e: txt(r.e, 8) || '🎲', img: imgId(r.img), bg: /^#[0-9a-f]{6}$/i.test(r.bg) ? r.bg : '#ffd23f' })) };
-    save(); return { shop: shop() };
+    save(); return { shop: shop(w.u) };
   } },
   upload: { role: ['main'], fn: (w, b) => {
     const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(b.data || ''), buf = m && Buffer.from(m[1], 'base64');
