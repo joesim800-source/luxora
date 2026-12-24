@@ -250,3 +250,4 @@ header{background:var(--night);border-bottom:1px solid #2d2640;padding:10px 14px
 [data-theme=night] .art img,[data-theme=night] .pki img{filter:brightness(.88)}[data-theme=night] .overlay{background:rgba(0,0,0,.65)}[data-theme=night] .cd.mine,[data-theme=night] .cd.lit,[data-theme=night] .tile em,[data-theme=night] .dz em{color:#17141f}[data-theme=night] .cd.mine small,[data-theme=night] .cd.lit small{color:#4a2c00}
 @media(max-width:400px){header{padding-left:10px;padding-right:10px}.logo{font-size:17px;letter-spacing:1px;gap:7px}.logo img{width:32px;height:32px}.hr{gap:6px}header .lang button{padding:8px 6px;gap:4px;font-size:12px}.hr .btn{padding:8px 9px}}
 header .lang button.on{color:#17141f}.tr{color:#17141f!important}.tr:not(.tSP):not(.tA):not(.tB){background:#cfcadb}[data-theme=night] .pzi small{color:#9db8ff}.f input{background:var(--card);color:var(--ink)}
+#modal .lang button.on{background:var(--btn);color:#fff}
