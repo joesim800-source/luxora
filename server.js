@@ -110,6 +110,8 @@ const shop = u => ({ pk: db.pk, boxes: db.boxes.map(b => { const c = poolOf(b.id
 if (!db.rooms) db.rooms = [];
 const seats = v => Math.min(4, Math.max(2, Math.floor(Number(v)) || 2));
 if (!db.pk.prizes) db.pk.prizes = [];
+// the owner's first three PK prizes, added once and only if none were set; after that they are edited in the back office
+if (!db.pk.seeded) { db.pk.seeded = 1; if (!db.pk.prizes.length) db.pk.prizes = [['一等奖', '1st prize', '🏆', 160], ['二等奖', '2nd prize', '🥈', 100], ['三等奖', '3rd prize', '🥉', 65]].map(([n, en, e, v]) => ({ n, en, e, img: '', v })); }
 db.pk.rows.forEach(x => { if (!x.id) x.id = crypto.randomBytes(4).toString('hex'); x.size = seats(x.size); });
 const pending = r => r.inv.filter(i => !r.in.some(p => p.id === i)), openSeats = r => r.st === 'wait' ? r.size - r.in.length - pending(r).length : 0;
 const seesRoom = (r, w) => w.u.role === 'main' || r.in.some(p => p.id === w.id) || (r.st === 'wait' && (r.inv.includes(w.id) || openSeats(r) > 0));
@@ -273,7 +275,7 @@ const API = {
     const k = b.pk || {};
     const cost = r2(num(k.cost, 1e5)); if (!cost) throw new Bad('请填每次要多少积分');
     const prizes = (Array.isArray(k.prizes) ? k.prizes : []).slice(0, 12).map(x => ({ n: txt(x.n) || '奖品', en: txt(x.en), e: txt(x.e, 8) || '🎁', img: imgId(x.img), v: r2(num(x.v, 1e5)) }));
-    db.pk = { cost, prizes, n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', en1: txt(k.en1, 20), en2: txt(k.en2, 20), img1: imgId(k.img1), img2: imgId(k.img2), rows: (Array.isArray(k.rows) ? k.rows : []).slice(0, 10).map(r => ({ id: /^[a-f0-9]{8}$/.test(r.id) ? r.id : crypto.randomBytes(4).toString('hex'), size: seats(r.size), n: txt(r.n) || '对战', en: txt(r.en), e: txt(r.e, 8) || '🎲', img: imgId(r.img), bg: /^#[0-9a-f]{6}$/i.test(r.bg) ? r.bg : '#ffd23f' })) };
+    db.pk = { seeded: 1, cost, prizes, n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', en1: txt(k.en1, 20), en2: txt(k.en2, 20), img1: imgId(k.img1), img2: imgId(k.img2), rows: (Array.isArray(k.rows) ? k.rows : []).slice(0, 10).map(r => ({ id: /^[a-f0-9]{8}$/.test(r.id) ? r.id : crypto.randomBytes(4).toString('hex'), size: seats(r.size), n: txt(r.n) || '对战', en: txt(r.en), e: txt(r.e, 8) || '🎲', img: imgId(r.img), bg: /^#[0-9a-f]{6}$/i.test(r.bg) ? r.bg : '#ffd23f' })) };
     save(); return { shop: shop(w.u) };
   } },
   upload: { role: ['main'], fn: (w, b) => {
