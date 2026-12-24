@@ -473,13 +473,13 @@ function openBoxes() {
     <div class="row"><button class="btn alt" id="bX">返回</button><button class="btn" id="bNew">+ 新盲盒</button></div>`);
   document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => editBox(boxOf(b.dataset.e)));
   $('bX').onclick = openPanel;
-  $('bNew').onclick = () => editBox({ id: '', name: '新盲盒', desc: '', cat: '高爆赏', cost: 30, gap: 30, pitySp: 0, pityA: 0, img: '', pool: [{ n: 'SP 大奖', e: '🌟', t: 'SP', w: 5, sell: 30 }, { n: '普通奖品', e: '🎁', t: 'B', w: 95, sell: 6 }] });
+  $('bNew').onclick = () => editBox({ id: '', name: '新盲盒', desc: '', cat: '高爆赏', cost: 30, lo: 200, hi: 500, pitySp: 0, pityA: 0, img: '', pool: [{ n: 'SP 大奖', e: '🌟', t: 'SP', w: 5, sell: 30 }, { n: '普通奖品', e: '🎁', t: 'B', w: 95, sell: 6 }] });
 }
 function editBox(b) {
   editing = true; let img = b.img;
   const rows = b.pool.map(x => ({ ...x })), sum = () => rows.reduce((s, x) => s + (num(x.ev) > 1 ? 0 : num(x.w)), 0);
   show(`<h2>编辑盲盒</h2><label class="f">名字<input id="aName" value="${esc(b.name)}"></label><label class="f">英文名字（可以不填）<input id="aNameE" value="${esc(b.nameEn)}"></label><label class="f">说明<input id="aDesc" value="${esc(b.desc)}"></label><label class="f">英文说明（可以不填）<input id="aDescE" value="${esc(b.descEn)}"></label><label class="f">每抽积分<input id="aCost" inputmode="decimal" value="${b.cost}"></label>
-    <label class="f">中了 SP 以后，最少隔几抽才再出 SP（0 = 不隔）<input id="aGap" inputmode="numeric" value="${b.gap}"></label><label class="f">抽满几次必中 SP（0 = 不保底）<input id="aSp" inputmode="numeric" value="${b.pitySp}"></label><label class="f">抽满几次必中 A（0 = 不保底）<input id="aA" inputmode="numeric" value="${b.pityA}"></label>
+    <div class="f">中了 SP 以后，隔几抽才出下一个 SP（全部玩家一起算）</div><div class="ln"><input id="aLo" inputmode="numeric" value="${b.lo}" aria-label="最少几抽"><b style="align-self:center">到</b><input id="aHi" inputmode="numeric" value="${b.hi}" aria-label="最多几抽"></div><div class="sub" style="margin-bottom:12px">在这两个数字之间随机出一个 SP。两个都填 0 = 不隔，SP 照自己的次数或机率出。</div><label class="f">抽满几次必中 SP（0 = 不保底）<input id="aSp" inputmode="numeric" value="${b.pitySp}"></label><label class="f">抽满几次必中 A（0 = 不保底）<input id="aA" inputmode="numeric" value="${b.pityA}"></label>
     <label class="f">分类<select id="aCat">${CATS.map(c => `<option value="${c}" ${c === b.cat ? 'selected' : ''}>${catName(c)}</option>`).join('')}</select></label><label class="f">照片（不选就保留原来的）<input id="aImg" type="file" accept="image/*"></label>
     <div class="d">有填次数的：填 1000，就是全部玩家加起来前 1000 次一定不出，过了才随机出（大概第 1001 到 1300 次之间），出了重新算。没填次数的，就照机率% 出。次数只有你看到，玩家看到的是平均机率。</div><div class="f" id="aTot"></div><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
     <div class="res" id="aMsg"></div><div class="row">${b.id ? '<button class="btn alt" id="aDel">删除盲盒</button>' : ''}<button class="btn alt" id="aX">返回</button><button class="btn" id="aOk">保存</button></div>`);
@@ -505,7 +505,7 @@ function editBox(b) {
   $('aX').onclick = openBoxes;
   wireUp($('aImg'), $('aMsg'), $('aOk'), id => { img = id; });
   $('aOk').onclick = async () => {
-    const box = { id: b.id, name: $('aName').value, desc: $('aDesc').value, nameEn: $('aNameE').value, descEn: $('aDescE').value, cost: num($('aCost').value), gap: num($('aGap').value), pitySp: num($('aSp').value), pityA: num($('aA').value), cat: $('aCat').value, img, pool: rows.map(x => ({ ...x, w: num(x.w), sell: num(x.sell), bonus: num(x.bonus), ev: num(x.ev), tm: num(x.tm) || 1, per: num(x.per), times: num(x.times) || 1 })) };
+    const box = { id: b.id, name: $('aName').value, desc: $('aDesc').value, nameEn: $('aNameE').value, descEn: $('aDescE').value, cost: num($('aCost').value), lo: num($('aLo').value), hi: num($('aHi').value), pitySp: num($('aSp').value), pityA: num($('aA').value), cat: $('aCat').value, img, pool: rows.map(x => ({ ...x, w: num(x.w), sell: num(x.sell), bonus: num(x.bonus), ev: num(x.ev), tm: num(x.tm) || 1, per: num(x.per), times: num(x.times) || 1 })) };
     $('aOk').disabled = true;
     try { apply(await api('saveBox', { box })); openBoxes(); } catch (e) { $('aMsg').textContent = e.message; $('aOk').disabled = false; }
   };

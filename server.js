@@ -44,7 +44,7 @@ function pickFrom(list) {
 // the typed percentages are the real chances. Under 100 in total, the rest goes to the biggest uncounted one; over 100, it is taken from that one.
 // All counts of a box are one shared pool: every player's draws add up, and one win resets the count for everyone.
 if (!db.pool) db.pool = {};
-db.boxes.forEach(b => { if (b.gap === undefined) b.gap = 30; });
+db.boxes.forEach(b => { if (b.hi === undefined) { b.lo = 200; b.hi = 500; } delete b.gap; });
 const poolOf = id => db.pool[id] || (db.pool[id] = { sp: 0, a: 0, total: 0, e: {} });
 // a counted prize (ev > 1) cannot come out in the first `ev` draws of the pool. After that it comes out `tm` times at random
 // within the next 30% of `ev` (1000 -> somewhere in draws 1001 to 1300), and then the count starts again.
@@ -56,55 +56,63 @@ function due(x, c) {
   return n < x.ev ? 0 : Math.min(1, h / Math.max(1, x.ev + span(x) - n));
 }
 const mean = x => x.tm / (x.ev + (span(x) + 1) * x.tm / (x.tm + 1)) * 100, isSP = x => x.t === 'SP';
-// After any SP, no SP can come out for `gap` draws of the pool. The gap shrinks by itself in boxes where SP is common, so the
-// percentages stay possible. plan() works out, once per setting: the gap in use, the lift that keeps the typed percentages
-// true on average, the cap that keeps the next SP random after the gap, and the real average of counted prizes.
-const plans = new Map();
+// SP pacing: after an SP the next one comes at a random draw between lo and hi of the shared pool (hi 0 = off, SP then follow
+// their own settings). Which SP it is goes by their own rates; one with a count can only come after its count is passed.
+// plan() works out once per setting how often each prize really comes, so the chances shown stay true.
+const plans = new Map(), rate = x => counted(x) ? mean(x) : x.w;
+function pace(box) {
+  if (!box.hi || !box.pool.some(x => isSP(x) && rate(x) > 0) || !box.pool.some(x => !isSP(x) && rate(x) > 0)) return null;
+  const hi = box.pitySp ? Math.min(box.hi, box.pitySp) : box.hi; return { lo: Math.min(box.lo, hi - 1), hi };
+}
 function plan(box) {
-  const key = JSON.stringify([box.gap, box.pool.map(x => [x.id, x.t, x.w, x.ev, x.tm])]), old = plans.get(box.id); if (old && old.key === key) return old;
-  const Q = box.pool.filter(counted), free = box.pool.filter(x => !counted(x) && x.w > 0 && isSP(x)).reduce((s, x) => s + x.w, 0) / 100, R = free + Q.filter(isSP).reduce((s, x) => s + mean(x) / 100, 0);
-  const g = R > 0 && box.pool.some(x => !isSP(x) && (x.w > 0 || counted(x))) ? Math.min(box.gap || 0, Math.floor(.6 / R)) : 0, P = { key, g, lift: 1, cap: 1, avg: Object.fromEntries(Q.map(x => [x.id, mean(x)])) };
-  if (g > 0) {
-    P.cap = Math.min(1, Math.max(.15, 3 * R)); P.lift = 1 / (1 - R * g);
-    const n = Q.length, N = 1200000, sp = Q.map(isSP), end = Q.map(x => x.ev + span(x)), c = new Int32Array(n), h = Q.map(x => x.tm), won = new Int32Array(n), w = free * P.lift; let since = g, cool = 0, z = 1234567;
-    for (let q = 0; q < N; q++) {
-      z = (z + 0x6D2B79F5) | 0; let t = Math.imul(z ^ (z >>> 15), 1 | z); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; let v = ((t ^ (t >>> 14)) >>> 0) / 4294967296, hit = -1; const cooling = since < g; if (cooling) cool++;
-      for (let k = 0; k < n; k++) { if (c[k] >= Q[k].ev && !(cooling && sp[k])) { let p = Math.min(1, h[k] / Math.max(1, end[k] - c[k])); if (sp[k]) p = Math.min(p, P.cap); if (p >= 1) { hit = k; break; } if (hit < 0) { v -= p; if (v < 0) hit = k; } } }
-      for (let k = 0; k < n; k++) c[k]++;
-      if (hit >= 0) { won[hit]++; if (--h[hit] <= 0) { h[hit] = Q[hit].tm; c[hit] = 0; } }
-      since++; if (hit >= 0 ? sp[hit] : !cooling && v < w) since = 0;
+  const key = JSON.stringify([box.lo, box.hi, box.pitySp, box.pool.map(x => [x.id, x.t, x.w, x.ev, x.tm])]), old = plans.get(box.id); if (old && old.key === key) return old;
+  const P = { key, pace: pace(box), avg: Object.fromEntries(box.pool.filter(counted).map(x => [x.id, mean(x)])) };
+  if (P.pace) {
+    let z = 1234567; const rnd = () => { z = (z + 0x6D2B79F5) | 0; let t = Math.imul(z ^ (z >>> 15), 1 | z); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const S = box.pool.filter(x => isSP(x) && rate(x) > 0), n = S.length, c = S.map(() => 0), h = S.map(x => x.tm), won = S.map(() => 0); let q = 0;
+    for (let k = 0; k < 60000; k++) {
+      let d = P.pace.lo + 1 + Math.floor(rnd() * (P.pace.hi - P.pace.lo)), can;
+      for (;;) { can = S.map((x, i) => !counted(x) || c[i] + d - 1 >= x.ev ? rate(x) : 0); if (can.some(v => v > 0)) break; d++; }
+      let v = rnd() * can.reduce((a, b) => a + b, 0), hit = can.findIndex(w => w > 0 && (v -= w) < 0); if (hit < 0) hit = can.findIndex(w => w > 0);
+      q += d; for (let i = 0; i < n; i++) c[i] += d; won[hit]++; if (--h[hit] <= 0) { h[hit] = S[hit].tm; c[hit] = 0; }
     }
-    P.lift = 1 / (1 - cool / N); Q.forEach((x, k) => { P.avg[x.id] = +(won[k] / N * 100).toPrecision(2) || mean(x); });
+    box.pool.filter(isSP).forEach(x => { P.avg[x.id] = 0; }); S.forEach((x, i) => { P.avg[x.id] = +(won[i] / q * 100).toPrecision(2); });
   }
   plans.set(box.id, P); return P;
 }
-// c.total === c.sp means no SP has come out yet
-const cooling = (box, c) => c.total > c.sp && c.sp < plan(box).g;
 function split(box, c) {
-  const P = plan(box), stop = cooling(box, c), Q = box.pool.filter(counted).map(x => ({ x, p: isSP(x) ? stop ? 0 : Math.min(P.cap, due(x, c)) : due(x, c) })), rest = Math.max(0, 100 - Q.reduce((s, o) => s + o.p, 0) * 100);
-  let F = box.pool.filter(x => !counted(x) && x.w > 0 && !(stop && isSP(x))).map(x => ({ x, w: isSP(x) ? x.w * P.lift : x.w }));
-  if (!F.length) F = [{ x: box.pool.filter(x => !(stop && isSP(x))).sort((a, b) => a.ev - b.ev)[0], w: 1 }]; // only counted prizes: the most common one fills in
+  const off = !!plan(box).pace, Q = box.pool.filter(counted).map(x => ({ x, p: off && isSP(x) ? 0 : due(x, c) })), rest = Math.max(0, 100 - Q.reduce((s, o) => s + o.p, 0) * 100);
+  let F = box.pool.filter(x => !counted(x) && x.w > 0 && !(off && isSP(x))).map(x => ({ x, w: x.w }));
+  if (!F.length) F = [{ x: box.pool.filter(x => !(off && isSP(x))).sort((a, b) => a.ev - b.ev)[0], w: 1 }]; // only counted prizes: the most common one fills in
   const t = F.reduce((s, o) => s + o.w, 0), big = F.reduce((a, o) => o.w > a.w ? o : a); if (big.w + rest - t > 0) big.w += rest - t;
   return { Q, F };
 }
-// the chances shown to players: for a counted prize the true average over the whole pool (marked `av`), for the others their own percentage
+// the SP that comes out on this draw, if its time has come
+function spNow(box, c) {
+  const p = plan(box).pace; if (!p) return null;
+  if (!c.next || c.next > p.hi || c.next <= p.lo) c.next = crypto.randomInt(p.lo + 1, p.hi + 1);
+  if (c.sp + 1 < c.next) return null;
+  const can = box.pool.filter(x => isSP(x) && rate(x) > 0 && (!counted(x) || ((c.e[x.id] || {}).c || 0) >= x.ev));
+  return can.length ? pickFrom(can.map(x => ({ x, w: rate(x) }))).x : null;
+}
+// the chances shown to players: true averages over the whole pool for paced SPs and counted prizes (marked `av`), their own percentage for the others
 function chances(box) {
-  const avg = plan(box).avg, rest = Math.max(0, 100 - Object.values(avg).reduce((s, v) => s + v, 0)), r = Object.fromEntries(box.pool.map(x => [x.id, avg[x.id] || 0]));
-  let F = box.pool.filter(x => !counted(x) && x.w > 0).map(x => ({ x, w: x.w })); if (!F.length) F = [{ x: [...box.pool].sort((a, b) => a.ev - b.ev)[0], w: 1 }];
+  const P = plan(box), avg = P.avg, rest = Math.max(0, 100 - Object.values(avg).reduce((s, v) => s + v, 0)), r = Object.fromEntries(box.pool.map(x => [x.id, avg[x.id] || 0]));
+  let F = box.pool.filter(x => !counted(x) && x.w > 0 && !(x.id in avg)).map(x => ({ x, w: x.w })); if (!F.length) F = [{ x: box.pool.filter(x => !(P.pace && isSP(x))).sort((a, b) => a.ev - b.ev)[0], w: 1 }];
   const t = F.reduce((s, o) => s + o.w, 0), big = F.reduce((a, o) => o.w > a.w ? o : a); if (big.w + rest - t > 0) big.w += rest - t;
   const n = F.reduce((s, o) => s + o.w, 0); F.forEach(o => { r[o.x.id] += o.w / n * rest; }); return r;
 }
 function roll(box, u) {
   const c = poolOf(box.id), own = u.pity[box.id] || (u.pity[box.id] = { total: 0 }), { Q, F } = split(box, c), st = c.e || (c.e = {});
-  const wait = cooling(box, c); let r = rnd(), hit = Q.find(o => o.p >= 1) || Q.find(o => (r -= o.p) < 0);
+  const paced = !!plan(box).pace, sp = spNow(box, c); let r = rnd(), hit = sp ? { x: sp } : Q.find(o => o.p >= 1) || Q.find(o => (r -= o.p) < 0);
   let item = hit ? hit.x : pickFrom(F).x;
   Q.forEach(({ x }) => { if (!st[x.id] || st[x.id].c === undefined) st[x.id] = { c: 0, h: x.tm }; st[x.id].c++; });
-  if (hit && --st[item.id].h <= 0) st[item.id] = { c: 0, h: item.tm };
+  if (hit && counted(item) && --st[item.id].h <= 0) st[item.id] = { c: 0, h: item.tm };
   c.sp++; c.a++; c.total++; own.total++;
   const of = t => box.pool.filter(x => x.t === t && !counted(x) && x.w > 0);
-  if (!hit && !wait && box.pitySp && item.t !== 'SP' && c.sp >= box.pitySp && of('SP').length) item = pickFrom(of('SP'));
+  if (!hit && !paced && box.pitySp && item.t !== 'SP' && c.sp >= box.pitySp && of('SP').length) item = pickFrom(of('SP'));
   else if (!hit && item.t !== 'SP' && item.t !== 'A' && box.pityA && c.a >= box.pityA && of('A').length) item = pickFrom(of('A'));
-  if (item.t === 'SP') c.sp = 0;
+  if (item.t === 'SP') { c.sp = 0; c.next = 0; }
   if (item.t === 'A') c.a = 0;
   return item;
 }
@@ -127,7 +135,7 @@ function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main',
 const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { total: c.total }]));
 const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, daily: u.daily === today(), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
 // weights and counts go to main only; everyone else gets the real chance
-const shop = u => ({ pk: pkView(u), fest: festNow(), boxes: db.boxes.map(b => { const c = poolOf(b.id), o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, gap: u && u.role === 'main' ? b.gap : undefined, cool: plan(b).g > 0, st: { sp: c.sp, a: c.a, total: c.total }, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(ev > 1 ? { av: true } : {}), ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
+const shop = u => ({ pk: pkView(u), fest: festNow(), boxes: db.boxes.map(b => { const c = poolOf(b.id), o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, lo: undefined, hi: undefined, ...(u && u.role === 'main' ? { lo: b.lo, hi: b.hi } : {}), cool: !!plan(b).pace, st: { sp: c.sp, a: c.a, total: c.total }, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(ev > 1 || (x.t === 'SP' && plan(b).pace) ? { av: true } : {}), ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
 // chances of PK prizes in %: as typed; under 100 the rest goes to the biggest, over 100 it is taken from it; nothing typed = all equal
 function spinOdds(l) {
   if (!l.some(x => x.w > 0)) return l.map(() => 100 / l.length);
@@ -325,13 +333,14 @@ const API = {
   saveBox: { role: ['main'], fn: (w, b) => {
     const x = b.box || {}, old = db.boxes.find(o => o.id === x.id);
     const pool = (Array.isArray(x.pool) ? x.pool : []).slice(0, 60).map(p => { const per = Math.floor(num(p.per, 1e5)); return { id: /^[a-f0-9]{8}$/.test(p.id) ? p.id : pid(), n: txt(p.n) || '奖品', en: txt(p.en), e: txt(p.e, 8) || '🎁', t: ['SP', 'A', 'B', 'C'].includes(p.t) ? p.t : 'C', w: num(p.w), sell: r2(num(p.sell)), bonus: r2(num(p.bonus)), ev: Math.floor(num(p.ev, 1e6)), tm: Math.max(1, Math.floor(num(p.tm, 1e6))), per, times: Math.max(1, Math.floor(num(p.times, 1e5))), img: imgId(p.img) }; });
+    if (num(x.hi) && num(x.lo) >= num(x.hi)) throw new Bad('SP 隔几抽：后面的数字要比前面大');
     if (!pool.length) throw new Bad('最少要有一个奖品');
     if (pool.some(p => p.ev > 1 && p.tm > p.ev)) throw new Bad('“出几次”不能比“每几次”大');
     pool.forEach(p => { if (p.ev <= 1) p.ev = 0; });
     if (!pool.some(p => p.w > 0 || p.ev > 1)) throw new Bad('最少要有一个奖品填机率%');
     if (new Set(pool.map(p => p.id)).size < pool.length) pool.forEach(p => { p.id = pid(); });
     const cost = r2(num(x.cost, 1e5)); if (!cost) throw new Bad('请填每抽要多少积分');
-    const box = { id: old ? old.id : 'b' + crypto.randomBytes(5).toString('hex'), name: txt(x.name) || '新盲盒', desc: txt(x.desc, 80), nameEn: txt(x.nameEn), descEn: txt(x.descEn, 120), cat: ['高爆赏', '卡牌', '零食', '潮玩'].includes(x.cat) ? x.cat : '高爆赏', cost, gap: Math.floor(num(x.gap, 1e4)), pitySp: Math.floor(num(x.pitySp, 1e5)), pityA: Math.floor(num(x.pityA, 1e5)), img: imgId(x.img), bg: old ? old.bg : '#ffd23f', e: old ? old.e : '🎁', pool };
+    const box = { id: old ? old.id : 'b' + crypto.randomBytes(5).toString('hex'), name: txt(x.name) || '新盲盒', desc: txt(x.desc, 80), nameEn: txt(x.nameEn), descEn: txt(x.descEn, 120), cat: ['高爆赏', '卡牌', '零食', '潮玩'].includes(x.cat) ? x.cat : '高爆赏', cost, lo: Math.floor(num(x.lo, 1e6)), hi: Math.floor(num(x.hi, 1e6)), pitySp: Math.floor(num(x.pitySp, 1e5)), pityA: Math.floor(num(x.pityA, 1e5)), img: imgId(x.img), bg: old ? old.bg : '#ffd23f', e: old ? old.e : '🎁', pool };
     if (old) db.boxes[db.boxes.indexOf(old)] = box; else db.boxes.push(box);
     save(); return { shop: shop(w.u) };
   } },
