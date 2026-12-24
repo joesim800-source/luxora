@@ -339,7 +339,7 @@ function session(req) {
 }
 const body = req => new Promise((ok, no) => { let n = 0; const c = []; req.on('data', d => { n += d.length; if (n > 1e6) { no(new Bad('太大了', 413)); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}') || {}); } catch (e) { no(new Bad('资料不对')); } }); req.on('error', no); });
 const PAGE = { '/': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/lang.js': ['lang.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'], '/icon.png': ['icon.png', 'image/png'] };
-const MANIFEST = JSON.stringify({ name: 'Luxora', short_name: 'Luxora', start_url: '/', display: 'standalone', background_color: '#0c0a14', theme_color: '#0c0a14', icons: ['any', 'maskable'].map(purpose => ({ src: '/icon.png?v=3', sizes: '512x512', type: 'image/png', purpose })) });
+const MANIFEST = JSON.stringify({ name: 'Luxora', short_name: 'Luxora', id: '/', start_url: '/?app=3', display: 'standalone', background_color: '#0c0a14', theme_color: '#0c0a14', icons: ['any', 'maskable'].map(purpose => ({ src: '/icon.png?v=3', sizes: '512x512', type: 'image/png', purpose })) });
 
 http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'same-origin');
