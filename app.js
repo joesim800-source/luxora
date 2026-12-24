@@ -84,13 +84,13 @@ function pityText(b) {
   return [['SP', b.pitySp, c.sp], ['A', b.pityA, c.a]].filter(t => t[1] && b.pool.some(x => x.t === t[0] && !(x.per > 1) && x.w > 0))
     .map(t => `再抽 ${Math.max(1, t[1] - t[2])} 次内必中 ${t[0]}`).join(' · ');
 }
-// what a player can really get on the next draw: closed prizes show how many draws are left, open ones their chance
+// what a player can really get on the next draw: a closed prize is 0%, open ones show their chance
 const pct = v => v > 0 && v < .0001 ? '<0.0001%' : String(Math.round(v * 1e4) / 1e4) + '%';
 const leftOf = (b, x) => x.per > 1 ? Math.max(0, x.per - ((statOf(b).k || {})[x.id] || 0)) : 0;
 function oddsOf(b) {
   const min = Math.min(...b.pool.filter(x => x.w > 0).map(x => leftOf(b, x)));
   const total = b.pool.reduce((s, x) => s + (leftOf(b, x) === min ? x.w : 0), 0) || 1;
-  return x => leftOf(b, x) > min ? `${leftOf(b, x)} 抽后开放` : pct(x.w / total * 100);
+  return x => leftOf(b, x) > min ? '0%' : pct(x.w / total * 100);
 }
 function openBox(id) {
   const b = boxOf(id); if (!b) return;
@@ -107,7 +107,7 @@ function openBox(id) {
   $('pity').textContent = pityText(b);
   $('close').onclick = hide;
   $('draw').onclick = () => doDraw(id, 1); $('draw10').onclick = () => doDraw(id, 10);
-  $('dataBtn').onclick = () => openHist(b);
+  $('dataBtn').onclick = () => openHist(boxOf(id));
   syncAuto();
 }
 function openHist(b) {
@@ -115,7 +115,7 @@ function openHist(b) {
   const stat = (l, v, s, bg) => `<div class="st" style="background:${bg}"><b>${l}</b><strong>${v}</strong><span>${s}</span></div>`;
   const bar = (l, v, max) => `<div class="hb"><b>${l}</b><div><i style="width:${Math.min(100, v / (max || 100) * 100)}%"></i></div><span>${v} 抽</span></div>`;
   h.innerHTML = `<div class="li"><b style="font-size:18px">抽奖数据</b><button class="btn alt" id="histX">收起</button></div>
-    <div class="sts">${stat('总抽数', c.total, '次', '#fff')}${stat('SP', c.sp, '未中抽数（中了归 0）', '#f5873a')}${stat('A', c.a, '未中抽数（中了归 0）', '#ffd23f')}</div>${bar('SP', c.sp, b.pitySp)}${bar('A', c.a, b.pityA)}`;
+    <div class="sts">${stat('总抽数', c.total, '次', '#fff')}${stat('SP', c.sp, '未中抽数（中了归 0）', '#f5873a')}${stat('A', c.a, '未中抽数（中了归 0）', '#ffd23f')}</div>${bar('SP', c.sp, b.pitySp)}${bar('A', c.a, b.pityA)}${b.pool.some(x => leftOf(b, x)) ? `<b>还没开放的奖品（现在 0%）</b>${b.pool.filter(x => leftOf(b, x)).map(x => `<div class="li" style="margin:8px 0 0"><span>${esc(x.t)} <span>${esc(nm(x))}</span></span><b>还差 ${leftOf(b, x)} 抽</b></div>`).join('')}` : ''}`;
   h.hidden = false; $('histX').onclick = () => { h.hidden = true; };
 }
 
@@ -351,7 +351,7 @@ function editBox(b) {
   show(`<h2>编辑盲盒</h2><label class="f">名字<input id="aName" value="${esc(b.name)}"></label><label class="f">英文名字（可以不填）<input id="aNameE" value="${esc(b.nameEn)}"></label><label class="f">说明<input id="aDesc" value="${esc(b.desc)}"></label><label class="f">英文说明（可以不填）<input id="aDescE" value="${esc(b.descEn)}"></label><label class="f">每抽积分<input id="aCost" inputmode="decimal" value="${b.cost}"></label>
     <label class="f">抽满几次必中 SP（0 = 不保底）<input id="aSp" inputmode="numeric" value="${b.pitySp}"></label><label class="f">抽满几次必中 A（0 = 不保底）<input id="aA" inputmode="numeric" value="${b.pityA}"></label>
     <label class="f">分类<select id="aCat">${CATS.map(c => `<option value="${c}" ${c === b.cat ? 'selected' : ''}>${catName(c)}</option>`).join('')}</select></label><label class="f">照片（不选就保留原来的）<input id="aImg" type="file" accept="image/*"></label>
-    <div class="d">机率% 是随机出的机率。“先抽几次后才出”填 3500，就是玩家抽了 3500 次之后，才会按机率% 随机出。玩家会看到还差几抽。</div><div class="f" id="aTot"></div><button class="btn alt" id="aPct" style="margin-bottom:12px">全部一开始就能出（次数变 0）</button><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
+    <div class="d">机率% 是随机出的机率。“先抽几次后才出”填 3500，就是玩家抽了 3500 次之后，才会按机率% 随机出。没到之前，玩家看到 0%。</div><div class="f" id="aTot"></div><button class="btn alt" id="aPct" style="margin-bottom:12px">全部一开始就能出（次数变 0）</button><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
     <div class="res" id="aMsg"></div><div class="row">${b.id ? '<button class="btn alt" id="aDel">删除盲盒</button>' : ''}<button class="btn alt" id="aX">返回</button><button class="btn" id="aOk">保存</button></div>`);
   const total = () => { $('aTot').textContent = '目前合计：' + +sum().toFixed(3) + '%（不用刚好 100%，会按比例分）';
     $('aPct').hidden = !rows.some(isQ);
