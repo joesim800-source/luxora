@@ -537,7 +537,15 @@ const API = {
     const real = r2(Math.max(-u.pts, n)); u.pts = r2(u.pts + real); u.given = r2((u.given || 0) + real); rec(b.id, u, { g: real }); gave(w.id, b.id, u, real);
     u.log = [{ at: Date.now(), n: real, by: w.id }, ...(u.log || [])].slice(0, 50); save(); return { pts: u.pts };
   } },
-  toggleUser: { role: ['main', 'senior', 'master'], fn: (w, b) => { const u = target(w, b.id); u.ok = !u.ok; if (!u.ok) endSessions(b.id); save(); return {}; } },
+  // turning a Senior Master or Master off also freezes everyone under him; turning him on again only unfreezes those this froze
+  toggleUser: { role: ['main', 'senior', 'master'], fn: (w, b) => {
+    const u = target(w, b.id); u.ok = !u.ok;
+    const under = id => Object.entries(db.users).filter(([, x]) => x.by === id);
+    const freeze = (id, root) => { for (const [k, x] of under(id)) { if (x.ok) { x.ok = false; x.frozenBy = root; } endSessions(k); freeze(k, root); } };
+    const thaw = (id, root) => { for (const [k, x] of under(id)) { if (x.frozenBy === root) { x.ok = true; delete x.frozenBy; } thaw(k, root); } };
+    if (!u.ok) { delete u.frozenBy; endSessions(b.id); freeze(b.id, b.id); } else thaw(b.id, b.id);
+    save(); return {};
+  } },
   resetPw: { role: ['main', 'senior', 'master'], fn: async (w, b) => { const u = target(w, b.id); u.hash = await hash(passOk(b.pw), u.salt); endSessions(b.id); save(); return {}; } },
   delUser: { role: ['main', 'senior', 'master'], fn: (w, b) => { const u = target(w, b.id); if (u.role === 'master' && Object.values(db.users).some(x => x.by === b.id)) throw new Bad('这个 Master 还有用户，先删掉他开的用户'); delete db.users[b.id]; delete db.ledger.books[b.id]; endSessions(b.id); db.rooms.forEach(r => { if (r.st === 'wait') { r.in = r.in.filter(p => p.id !== b.id); r.inv = r.inv.filter(i => i !== b.id); } }); save(); return {}; } },
   // ---- the daily ledger: each account keeps its own. You see your own, and the ones under you (Main sees all)
