@@ -722,6 +722,8 @@ async function openReport(from, to) {
   show(`<h2>数据报表</h2><div class="rq">${R.map((q, i) => `<button class="btn ${i === on ? '' : 'alt'}" data-q="${i}">${q[0]}</button>`).join('')}</div>
     <div class="rd"><label>由 <input type="date" id="rF" value="${j.from}" max="${j.today}"></label><label>到 <input type="date" id="rT" value="${j.to}" max="${j.today}"></label></div>
     <div class="rs">${box('有玩的人', t.c + ' / ' + t.all)}${box('登录次数', t.l)}${box('玩的次数', t.p)}${box('总共用了', fmt(t.s))}${box('总共赢回', fmt(t.w))}${box('玩家输赢', net(t.w - t.s))}</div>
+    <h2>谁放了多少积分</h2><table class="rt" style="margin-bottom:18px"><thead><tr><th>谁放的</th><th>放分</th><th>扣分</th><th>一共</th></tr></thead><tbody>
+    ${j.gave.map(x => `<tr><td><b data-raw>${esc(x.name)}</b>${x.me ? ' <span>（我）</span>' : ''}</td><td>${fmt(x.a)}</td><td>${fmt(x.t)}</td><td><b>${fmt(+(x.a - x.t).toFixed(2))}</b></td></tr>`).join('') || '<tr><td colspan="4">这几天没有人放积分</td></tr>'}</tbody></table>
     <h2>每个玩家</h2><table class="rt"><thead><tr><th>名字</th><th>现有积分</th><th>登入</th><th>玩</th><th>输赢</th></tr></thead><tbody>
     ${j.rows.map(x => `<tr><td><b data-raw>${esc(x.name)}</b><small data-raw>${esc(x.id)}</small>${x.gone ? '<small>已删除</small>' : ''}</td><td>${fmt(x.pts)}</td><td>${x.l}</td><td>${x.p}</td><td>${net(x.w - x.s)}<small>用 ${fmt(x.s)}</small><small>赢 ${fmt(x.w)}</small></td></tr>`).join('') || '<tr><td colspan="5">还没有玩家</td></tr>'}</tbody>
     <tfoot><tr><td>全部</td><td>${fmt(t.pts)}</td><td>${t.l}</td><td>${t.p}</td><td>${net(t.w - t.s)}</td></tr></tfoot></table>

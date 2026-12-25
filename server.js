@@ -137,6 +137,13 @@ function rec(id, u, add) {
   const x = db.days[d][id] || (db.days[d][id] = { l: 0, p: 0, s: 0, w: 0, g: 0 }); x.n = u.name; x.by = u.by;
   for (const k in add) x[k] = r2(x[k] + add[k]);
 }
+// free points handed out by hand, per day: who gave them, and whose player got them ("giver|owner"): a added, t taken back
+const dayOf = t => new Date(t + 8 * 3600e3).toISOString().slice(0, 10);
+function gave(by, id, u, n, at = Date.now()) {
+  if (!n || by === id) return; const d = dayOf(at), k = by + '|' + (u.role === 'user' ? u.by || 'main' : id); if (!db.gv[d]) { db.gv[d] = {}; Object.keys(db.gv).sort().slice(0, -400).forEach(q => delete db.gv[q]); }
+  const x = db.gv[d][k] || (db.gv[d][k] = { a: 0, t: 0 }); if (n > 0) x.a = r2(x.a + n); else x.t = r2(x.t - n);
+}
+if (!db.gv) { db.gv = {}; for (const [id, u] of Object.entries(db.users)) for (const g of u.log || []) if (g.by && g.at) gave(g.by, id, u, g.n, g.at); } // what the accounts still remember from before
 // a visit counts as a login when the player was away for 30 minutes or more
 function seen(id, u, force) { const t = Date.now(); if (force || t - (u.seen || 0) > 30 * 60e3) { rec(id, u, { l: 1 }); save(); } u.seen = t; }
 const MAIN = 'main', u_pk = u => u.pk || (u.pk = { w: 0, l: 0 });
@@ -495,8 +502,11 @@ const API = {
       }
       days.push(t);
     }
-    const list = [...rows.values()].sort((a, z) => z.p - a.p || z.l - a.l);
-    return { today: today(), from, to, rows: list, days, total: { ...total, all: list.filter(x => !x.gone).length, c: list.filter(x => x.p).length, pts: r2(list.reduce((s, x) => s + x.pts, 0)) } };
+    const list = [...rows.values()].sort((a, z) => z.p - a.p || z.l - a.l), gv = new Map();
+    for (const d of Object.keys(db.gv).filter(k => k >= from && k <= to)) for (const [k, x] of Object.entries(db.gv[d])) { // Main sees everyone who gave points, a master only what went to his own players
+      const [by, own] = k.split('|'); if (w.u.role !== 'main' && own !== w.id) continue; const q = gv.get(by) || { id: by, name: by === MAIN ? 'Main' : (db.users[by] || {}).name || by, me: by === w.id || undefined, a: 0, t: 0 }; q.a = r2(q.a + x.a); q.t = r2(q.t + x.t); gv.set(by, q);
+    }
+    return { today: today(), from, to, rows: list, days, gave: [...gv.values()].sort((a, z) => z.a - a.a), total: { ...total, all: list.filter(x => !x.gone).length, c: list.filter(x => x.p).length, pts: r2(list.reduce((s, x) => s + x.pts, 0)) } };
   } },
   addUser: { role: ['main', 'master'], fn: async (w, b) => {
     const id = txt(b.id, 20).toLowerCase(), role = w.u.role === 'main' && b.role === 'master' ? 'master' : 'user';
@@ -505,13 +515,13 @@ const API = {
     const salt = crypto.randomBytes(16).toString('hex'), h = await hash(b.pw, salt);
     if (id === MAIN || Object.hasOwn(db.users, id)) throw new Bad('这个用户名有人用了');
     const n = r2(num(b.pts, 1e5));
-    db.users[id] = { name: txt(b.name, 20) || id, role, by: w.id, ok: true, salt, hash: h, pts: r2(START_PTS + n), bag: [], pity: {}, log: n ? [{ at: Date.now(), n, by: w.id }] : [] };
+    db.users[id] = { name: txt(b.name, 20) || id, role, by: w.id, ok: true, salt, hash: h, pts: r2(START_PTS + n), bag: [], pity: {}, log: n ? [{ at: Date.now(), n, by: w.id }] : [] }; gave(w.id, id, db.users[id], n);
     save(); return {};
   } },
   points: { role: ['main', 'master'], fn: (w, b) => {
     const u = b.id === MAIN && w.id === MAIN ? w.u : target(w, b.id), n = r2(num(Math.abs(Number(b.n)), 1e5)) * (Number(b.n) < 0 ? -1 : 1);
     if (!n) throw new Bad('请填 0.01 到 100000 的积分');
-    const real = r2(Math.max(-u.pts, n)); u.pts = r2(u.pts + real); u.given = r2((u.given || 0) + real); rec(b.id, u, { g: real });
+    const real = r2(Math.max(-u.pts, n)); u.pts = r2(u.pts + real); u.given = r2((u.given || 0) + real); rec(b.id, u, { g: real }); gave(w.id, b.id, u, real);
     u.log = [{ at: Date.now(), n: real, by: w.id }, ...(u.log || [])].slice(0, 50); save(); return { pts: u.pts };
   } },
   toggleUser: { role: ['main', 'master'], fn: (w, b) => { const u = target(w, b.id); u.ok = !u.ok; if (!u.ok) endSessions(b.id); save(); return {}; } },
