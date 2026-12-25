@@ -340,7 +340,7 @@ setInterval(() => { if (!document.hidden) loadPerks().then(rainTick).catch(() =>
 loadPerks().then(rainTick).catch(() => {});
 function paintRain() {
   const box = $('rainP'); if (!box || !PERK) return; const l = PERK.slots, top = $('rnT') && $('rnT').scrollLeft; box.dataset.st = l.map(slotSt).join();
-  if (!PERK.on || !l.length) { box.innerHTML = '<div class="res">红包雨还没有开，请等通知。</div>'; return; }
+  if (!PERK.on || !l.length) { box.innerHTML = '<div class="res">红包还没有开，请等通知。</div>'; return; }
   if (!l.some(s => s.id === rainId)) rainId = (l.find(s => slotSt(s) === 'open') || l.find(s => slotSt(s) === 'soon') || l[l.length - 1]).id;
   const s = l.find(x => x.id === rainId), st = slotSt(s), d = s.day, list = rainOld ? s.old : d, mine = d.in.find(x => x.me), low = !!ME && PERK.spent < PERK.min;
   box.innerHTML = `<div class="rnT" id="rnT">${l.map(x => { const t = slotSt(x); return `<button data-h="${x.id}" class="${x.id === rainId ? 'on' : ''}"><b>${hr(x.at)}</b><small>${{ soon: '未开始', open: '进行中', done: '已开奖', over: '已结束' }[t]}</small></button>`; }).join('')}</div>
@@ -355,7 +355,7 @@ function paintRain() {
   $('rnGo').onclick = async () => { if (!ME) return askLogin(); $('rnGo').disabled = true; try { const r = await api('rainJoin', { id: rainId }); ME = r.me; setPerk(r.perks); paint(); paintRain(); } catch (e) { fail(e); loadPerks().then(paintRain).catch(() => {}); } };
 }
 const pageTop = t => `<div class="bxH"><button class="btn alt" id="pgX" aria-label="返回">‹</button><h2>${t}</h2></div>`;
-$('pkRain').onclick = async () => { rainId = ''; rainOld = false; show(`${pageTop('红包雨')}<div class="d">时间到就可以参加。人满了，积分随机分给大家。</div><div id="rainP"></div>`, true); $('pgX').onclick = hide; paintRain(); try { await loadPerks(); paintRain(); } catch (e) { fail(e); } };
+$('pkRain').onclick = async () => { rainId = ''; rainOld = false; show(`${pageTop('红包')}<div class="d">时间到就可以参加。人满了，积分随机分给大家。</div><div id="rainP"></div>`, true); $('pgX').onclick = hide; paintRain(); try { await loadPerks(); paintRain(); } catch (e) { fail(e); } };
 $('pkGrp').onclick = async () => {
   try { await loadPerks(); } catch (e) { return fail(e); }
   const a = (u, n, c) => u ? `<a class="gp" style="background:${c}" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><b data-raw>${n}</b><span>加入 ›</span></a>` : '';
@@ -391,7 +391,7 @@ const pkSave = async (b, msg) => { try { setPerk(await api('savePerk', b)); rain
 async function openRainAdmin() {
   let p; try { p = await loadPerks(); } catch (e) { return fail(e); } editing = true;
   const l = p.slots.map(s => ({ id: s.id, n: s.n, en: s.en, t: hr(s.at), len: s.len, pot: s.pot, need: s.need }));
-  show(`<h2>红包雨</h2><label class="fh"><input type="checkbox" id="qOn" ${p.on ? 'checked' : ''}><b>打开红包雨</b></label><div class="d">每个红包每天同一个时间开。人满了，积分随机分给大家。</div><label class="f">当天要消费多少积分才能参加（0 = 不用）<input id="qL" inputmode="decimal" value="${p.min}"></label>
+  show(`<h2>红包</h2><label class="fh"><input type="checkbox" id="qOn" ${p.on ? 'checked' : ''}><b>打开红包</b></label><div class="d">每个红包每天同一个时间开。人满了，积分随机分给大家。</div><label class="f">当天要消费多少积分才能参加（0 = 不用）<input id="qL" inputmode="decimal" value="${p.min}"></label>
     <div id="qB"></div><button class="btn" id="qA" style="width:100%">＋ 创建红包</button><div class="d" id="qS" style="margin-top:10px"></div>
     <div class="res" id="qM"></div><div class="row pdR"><button class="btn alt" id="qX">返回</button><button class="btn" id="qK">保存</button></div>`, true);
   const sum = () => { $('qS').textContent = `每天最多送出 ${fmt(+l.reduce((s, x) => s + num(x.pot), 0).toFixed(2))} 积分`; };
@@ -583,7 +583,7 @@ function openPanel() {
   const card = (id, t, d) => `<button class="btn alt pn" id="${id}">${t}<span>${d}</span></button>`;
   show(`<h2>后台 · Main</h2><div class="d">你是最高级，全部都可以控制。</div>
     ${ME.noVolume ? '<div class="warn">还没有加 Volume：每次更新，户口、积分和设置都会清空。请在 Railway 给 luxora 加 Volume，路径填 /data。</div>' : ''}
-    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnF', '节日气氛', '圣诞、新年、开斋节、屠妖节等，自动换装饰')}${card('pnQ', '红包雨', '创建红包：几点开、多少积分、几个人')}${card('pnD', '每日盲盒', '添加奖品、图片、机率')}${card('pnW', '社群', 'WhatsApp 和 Telegram 群组链接')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
+    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnF', '节日气氛', '圣诞、新年、开斋节、屠妖节等，自动换装饰')}${card('pnQ', '红包', '创建红包：几点开、多少积分、几个人')}${card('pnD', '每日盲盒', '添加奖品、图片、机率')}${card('pnW', '社群', 'WhatsApp 和 Telegram 群组链接')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
     <div class="row"><button class="btn alt" id="pnS">给自己加 100 积分</button><button class="btn alt" id="pnX">关闭</button></div>`);
   $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnF').onclick = openFest; $('pnQ').onclick = openRainAdmin; $('pnD').onclick = openDayAdmin; $('pnW').onclick = openGroupAdmin; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = () => openPkAdmin(); $('pnX').onclick = hide;
   $('pnS').onclick = async () => { try { await api('points', { id: 'main', n: 100 }); apply(await api('me')); } catch (e) { fail(e); } };

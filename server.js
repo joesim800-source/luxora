@@ -268,7 +268,7 @@ if (closeStale()) save();
 const API = {
   perks: { any: 1, fn: w => perks(w) },
   rainJoin: { fn: (w, b) => {
-    const p = db.perk, x = p.rain.find(x => x.id === b.id), d = today(); if (!p.on || !x) throw new Bad('红包雨还没有开');
+    const p = db.perk, x = p.rain.find(x => x.id === b.id), d = today(); if (!p.on || !x) throw new Bad('红包还没有开');
     const now = Date.now(); if (now < slotAt(d, x.at)) throw new Bad('还没到时间'); if (now >= slotAt(d, Math.min(1440, x.at + x.len))) throw new Bad('这一场已经过了');
     if (spentToday(w.id, w.u) < p.min) throw new Bad(`今天要先消费 ${p.min} 积分才能参加`);
     const k = `${d} ${x.id}`, s = db.rain[k] || (db.rain[k] = { pot: x.pot, need: x.need, in: [] });
