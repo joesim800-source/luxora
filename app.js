@@ -482,6 +482,8 @@ const waited = new Set();
 const asked = x => ROOMS.some(r => r.row === x.id && r.st === 'wait' && r.invited && !r.mine); // tables you are invited to come first
 const rowWait = x => { const l = ROOMS.filter(r => r.row === x.id && r.st === 'wait'); return l.find(r => r.mine) || l.find(r => r.invited && r.can) || l.filter(r => r.can).pop(); };
 const roomCards = () => ROOMS.filter(r => r.pick || (!r.row && r.st === 'wait')) /* finished games are gone, except a prize still to spin */ .slice(0, 8).map(r => `<div class="card pk rm" data-room="${esc(r.id)}"><div class="pki">⚔️</div><div style="flex:1;min-width:0"><div class="name"><span data-raw>${esc(nm({ n: r.name, en: r.en }))}</span></div><div class="desc">${isShare(r.kind) ? r.kind === 'luck' ? `每人 ${fmt(r.cost)} 积分，人人都有奖品` : `每人 ${fmt(r.cost)} 积分，大家平分奖品` : r.kind === 'rank' ? `每人 ${fmt(r.cost)} 积分，人人有奖` : r.prizes.length ? `每人 ${fmt(r.cost)} 积分，赢的转奖品` : `每人 ${fmt(r.cost)} 积分，赢的拿 ${fmt(r.cost * r.size)}`}</div>${r.st === 'wait' ? seatRow(r.size, r.seats) : ''}</div><div class="rs2"><b>${r.seats.length}/${r.size}</b><small>${r.pick ? '去转奖品' : r.st === 'done' ? '已结束' : r.mine ? '等人齐' : r.invited ? '邀请你' : '可以参加'}</small></div></div>`).join('');
+let openRow = '';
+const tip = t => { const old = $('toast'); if (old) old.remove(); const o = document.createElement('div'); o.id = 'toast'; o.textContent = t; document.body.appendChild(o); setTimeout(() => o.remove(), 4000); };
 function roomNote(r) {
   seenRm.add(r.id); const me = r.seats.find(s => s.me), top = r.seats.find(s => s.win), old = $('toast'); if (old) old.remove(); if (!me) return;
   if (r.got) spun.add(r.id);
@@ -489,7 +491,7 @@ function roomNote(r) {
   o.innerHTML = `<div><b>PK 开奖了</b><span>${isShare(r.kind) ? `你分到 ${me.l.length} 个奖品，一共 ${worth(me.l)} 积分` : r.kind === 'rank' ? `<span>你拿到 ${me.pz.t}：</span><span>${esc(nm(me.pz))}</span>` : me.win ? r.pick ? '你赢了！可以转奖品' : `你赢了！+${fmt(r.cost * r.size)} 积分` : `<span data-raw>${esc(top.name)}</span> <span>赢了</span>`}</span></div><button class="btn">看结果</button>`;
   o.querySelector('button').onclick = () => { o.remove(); if (!busy) openRoom(r.id); }; document.body.appendChild(o); setTimeout(() => o.remove(), 8000);
 }
-function openRoom(id) { if (!ME) return askLogin(); wording = false; openId = ''; editing = false; openRm = id; rdAt = 0; rmTab = ''; show('<div id="room"></div>', true); paintRoom(); loadRooms().catch(() => {}); }
+function openRoom(id) { if (!ME) return askLogin(); wording = false; openId = ''; editing = false; openRm = id; openRow = id.startsWith('row:') ? id.slice(4) : ''; rdAt = 0; rmTab = ''; show('<div id="room"></div>', true); paintRoom(); loadRooms().catch(() => {}); }
 // numbers with different chances: one line above them says which are good and which cannot win
 let wording = false;
 // Main types the words of a duel right in its room; players never see the pen
@@ -521,7 +523,10 @@ function paintRoom() {
   const box = $('room'); if (!box || !openRm || spinning || wording) return;
   let r = ROOMS.find(x => x.id === openRm); const k = SHOP.pk;
   if (!r && openRm.startsWith('row:')) { const x = k.rows.find(q => 'row:' + q.id === openRm); if (x) r = rowWait(x) || { id: '', row: x.id, kind: x.kind, name: x.n, en: x.en, cost: x.cost, size: x.size, top: isShare(x.kind) ? gives(x, x.prizes.length, x.size)[0] : 0, low: isShare(x.kind) ? gives(x, x.prizes.length, x.size)[1] : 0, so: x.so, st: 'wait', can: true, prizes: x.prizes, seats: [], wait: [], open: x.size }; }
-  if (!r) { box.innerHTML = '<h2>PK</h2><div class="res">这个房间已经关了</div><div class="row"><button class="btn alt" id="rmX">关闭</button></div>'; $('rmX').onclick = hide; return; }
+  if (!r) { // the table is gone: go on with a new one of the same duel, or back to the list when the duel itself is gone
+    const again = !openRm.startsWith('row:') && k.rows.some(q => q.id === openRow); if (again) { openRm = 'row:' + openRow; paintRoom(); } else hide(); tip(again ? '刚才那一桌已经关了，这是新的一桌' : '这个对战已经拿掉了'); return;
+  }
+  openRow = r.row || '';
   const rank = r.kind === 'rank', share = isShare(r.kind), live = r.st === 'done' && !seenRm.has(r.id), over = r.st === 'done' && !live, top = r.seats.find(s => s.win), pic = [k.img1, k.img2], label = n => (n < 3 ? (LANG === 'en' && k['en' + n] || k['n' + n]) : '') || n + ' 号';
   const own = r.row && k.rows.find(q => q.id === r.row), note = own ? nm({ n: own.d, en: own.de }) : '', pen = own && ME && ME.role === 'main' && !over && !live;
   if (live || r.pick || (over && r.got && !spun.has(r.id))) { rdAt = 0; rmTab = ''; } const no = r.no || (own && own.no) || 0; if (r.row && !live && (LOG.row !== r.row || LOG.no !== (own && own.no) + ':' + r.got)) loadLog(r.row, (own && own.no) + ':' + r.got);
