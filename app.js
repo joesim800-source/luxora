@@ -656,19 +656,20 @@ function openBoxes() {
 }
 function editBox(b) {
   editing = true; let img = b.img;
-  const rows = b.pool.map(x => ({ ...x })), sum = () => rows.reduce((s, x) => s + (num(x.ev) > 1 ? 0 : num(x.w)), 0);
+  const rows = b.pool.map(x => ({ ...x })), sum = () => rows.reduce((s, x) => s + (num(x.ev) >= 1 ? 0 : num(x.w)), 0);
   show(`<h2>编辑盲盒</h2><label class="f">名字<input id="aName" value="${esc(b.name)}"></label><label class="f">英文名字（可以不填）<input id="aNameE" value="${esc(b.nameEn)}"></label><label class="f">说明<input id="aDesc" value="${esc(b.desc)}"></label><label class="f">英文说明（可以不填）<input id="aDescE" value="${esc(b.descEn)}"></label><label class="f">每抽积分<input id="aCost" inputmode="decimal" value="${b.cost}"></label>
     <div class="f">中了 SP 以后，隔几抽才出下一个 SP（全部玩家一起算）</div><div class="ln"><input id="aLo" inputmode="numeric" value="${b.lo}" aria-label="最少几抽"><b style="align-self:center">到</b><input id="aHi" inputmode="numeric" value="${b.hi}" aria-label="最多几抽"></div><div class="sub" style="margin-bottom:12px">在这两个数字之间随机出一个 SP。两个都填 0 = 不隔，SP 照自己的次数或机率出。</div><label class="f">抽满几次必中 SP（0 = 不保底）<input id="aSp" inputmode="numeric" value="${b.pitySp}"></label><label class="f">抽满几次必中 A（0 = 不保底）<input id="aA" inputmode="numeric" value="${b.pityA}"></label>
     <label class="f">分类<select id="aCat">${CATS.map(c => `<option value="${c}" ${c === b.cat ? 'selected' : ''}>${catName(c)}</option>`).join('')}</select></label><label class="f">照片（不选就保留原来的）<input id="aImg" type="file" accept="image/*"></label>
-    <div class="d">有填次数的：填 1000，就是全部玩家加起来前 1000 次一定不出，过了才随机出（大概第 1001 到 1300 次之间），出了重新算。没填次数的，就照机率% 出。次数只有你看到，玩家看到的是平均机率。</div><div class="f" id="aTot"></div><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
+    <div class="d">“每抽 1000 次，才出 1 次”：全部玩家加起来，抽满 1000 次才会出（大概第 1001 到 1300 次之间随机出），出了从 0 重新算。填 1 和 1，就是平时每抽都出这个，别的没中就给它。填 0 就不用次数，照机率% 出。次数只有你看到，玩家看到的是平均机率。</div><div class="f" id="aTot"></div><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
     <div class="res" id="aMsg"></div><div class="row">${b.id ? '<button class="btn alt" id="aDel">删除盲盒</button>' : ''}<button class="btn alt" id="aX">返回</button><button class="btn" id="aOk">保存</button></div>`);
-  const total = () => { $('aTot').textContent = '目前合计：' + +sum().toFixed(3) + '%' + (sum() < 99.9995 ? `，剩下的 ${+(100 - sum()).toFixed(4)}% 会归机率最大的那个` : sum() > 100.0005 ? `，超过的 ${+(sum() - 100).toFixed(4)}% 会从机率最大的那个扣` : '');
+  const total = () => { const every = rows.find(x => num(x.ev) === 1 && x.t !== 'SP'); if (every) { const l = +(100 - sum()).toFixed(3); $('aTot').textContent = l > 0 ? `其他合计 ${+sum().toFixed(3)}%，剩下的 ${l}% 给每抽都出的那个` : '其他奖品已经 100%，请改小一点'; return; }
+    $('aTot').textContent = '目前合计：' + +sum().toFixed(3) + '%' + (sum() < 99.9995 ? `，剩下的 ${+(100 - sum()).toFixed(4)}% 会归机率最大的那个` : sum() > 100.0005 ? `，超过的 ${+(sum() - 100).toFixed(4)}% 会从机率最大的那个扣` : '');
   };
   const paintRows = () => {
     $('aRows').innerHTML = rows.map((x, i) => `<div class="pr" data-i="${i}"><div class="g"><input data-k="e" value="${esc(x.e)}" aria-label="图标"><input data-k="n" value="${esc(x.n)}" aria-label="奖品名字"><span></span><input data-k="en" value="${esc(x.en)}" placeholder="英文名（可以不填）" aria-label="英文名（可以不填）"></div>
       <div class="h"><label>等级 <select data-k="t">${['SP', 'A', 'B', 'C'].map(t => `<option ${t === x.t ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>机率% <input data-k="w" inputmode="decimal" value="${esc(x.w)}"></label></div>
       <div class="h"><label>卖出得积分 <input data-k="sell" inputmode="decimal" value="${esc(x.sell || 0)}"></label><label>送积分 <input data-k="bonus" inputmode="decimal" value="${esc(x.bonus || 0)}"></label></div>
-      <div class="h"><label>过了 <input data-k="ev" inputmode="numeric" value="${esc(x.ev || 0)}"> 次</label><label>出 <input data-k="tm" inputmode="numeric" value="${esc(x.tm || 1)}"> 次</label></div>${x.per > 1 && !(num(x.ev) > 1) ? `<button class="btn alt" data-old style="margin-bottom:8px">用回以前的：过了 ${fmt(x.per)} 次出 ${fmt(x.times || 1)} 次</button>` : ''}
+      <div class="h"><label>每抽 <input data-k="ev" inputmode="numeric" value="${esc(x.ev || 0)}"> 次</label><label>才出 <input data-k="tm" inputmode="numeric" value="${esc(x.tm || 1)}"> 次</label></div>${x.per > 1 && !(num(x.ev) > 1) ? `<button class="btn alt" data-old style="margin-bottom:8px">用回以前的：每抽 ${fmt(x.per)} 次才出 ${fmt(x.times || 1)} 次</button>` : ''}
       <div class="h">${x.img ? `<img src="/img/${esc(x.img)}" alt="" style="width:48px;height:48px;object-fit:contain">` : ''}<label>图片 <input type="file" accept="image/*" data-up style="width:180px"></label><button class="btn alt" data-rm>删</button></div></div>`).join('');
     $('aRows').querySelectorAll('[data-i]').forEach(el => {
       const x = rows[el.dataset.i];

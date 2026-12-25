@@ -51,6 +51,7 @@ const poolOf = id => db.pool[id] || (db.pool[id] = { sp: 0, a: 0, total: 0, e: {
 // a counted prize (ev > 1) cannot come out in the first `ev` draws of the pool. After that it comes out `tm` times at random
 // within the next 30% of `ev` (1000 -> somewhere in draws 1001 to 1300), and then the count starts again.
 // (per/times from the oldest rule stay stored as a reminder for main but are not used)
+const r4 = v => Math.round(v * 1e4) / 1e4;
 const counted = x => x.ev > 1, span = x => Math.max(Math.ceil(x.ev * .3), x.tm);
 // chance of a counted prize on the next draw, 0 while it is still closed
 function due(x, c) {
@@ -432,11 +433,15 @@ const API = {
     if (num(x.hi) && num(x.lo) >= num(x.hi)) throw new Bad('SP 隔几抽：后面的数字要比前面大');
     if (!pool.length) throw new Bad('最少要有一个奖品');
     if (pool.some(p => p.ev > 1 && p.tm > p.ev)) throw new Bad('“出几次”不能比“每几次”大');
-    pool.forEach(p => { if (p.ev <= 1) p.ev = 0; });
-    if (!pool.some(p => p.w > 0 || p.ev > 1)) throw new Bad('最少要有一个奖品填机率%');
+    pool.forEach(p => { if (p.ev === 1) p.tm = 1; });
+    if (!pool.some(p => p.w > 0 || p.ev > 0)) throw new Bad('最少要有一个奖品填机率%');
     if (new Set(pool.map(p => p.id)).size < pool.length) pool.forEach(p => { p.id = pid(); });
     const cost = r2(num(x.cost, 1e5)); if (!cost) throw new Bad('请填每抽要多少积分');
     const box = { id: old ? old.id : 'b' + crypto.randomBytes(5).toString('hex'), name: txt(x.name) || '新盲盒', desc: txt(x.desc, 80), nameEn: txt(x.nameEn), descEn: txt(x.descEn, 120), cat: ['高爆赏', '卡牌', '零食', '潮玩'].includes(x.cat) ? x.cat : '高爆赏', cost, lo: Math.floor(num(x.lo, 1e6)), hi: Math.floor(num(x.hi, 1e6)), pitySp: Math.floor(num(x.pitySp, 1e5)), pityA: Math.floor(num(x.pityA, 1e5)), img: imgId(x.img), bg: old ? old.bg : '#ffd23f', e: old ? old.e : '🎁', pool };
+    // "every 1 draw, gives 1": the everyday prize, it takes all the chance that the others leave
+    const daily = pool.filter(p => p.ev === 1 && !(isSP(p) && box.hi)), rest = r4(100 - pool.filter(p => p.ev < 1 && !(isSP(p) && box.hi)).reduce((s, p) => s + p.w, 0));
+    if (daily.length && rest <= 0) throw new Bad('其他奖品的机率已经 100%，“每抽 1 次出 1 次”的没有位子，请把别的改小');
+    pool.forEach(p => { if (p.ev === 1 && !daily.includes(p) && !p.w) p.w = 1; }); daily.forEach(p => { p.w = r4(rest / daily.length); });
     if (old) db.boxes[db.boxes.indexOf(old)] = box; else db.boxes.push(box);
     save(); return { shop: shop(w.u) };
   } },
