@@ -151,7 +151,7 @@ function renderGrid() {
   const list = SHOP.boxes.filter(b => CAT === '高爆赏' || b.cat === CAT), k = SHOP.pk;
   const pk = CAT === '卡牌' && k ? `<div class="pks">${roomCards()}${k.rows.map(r => { const w = rowWait(r); return `<div class="card duel" data-pk="${esc(r.id)}"><div class="pk">${pkCover(r)}
       <div class="dm"><div class="dt"><div class="name">${esc(nm(r))}</div><span class="bdg">${modeTag(r)}</span></div>${seatRow(r.size, w && w.seats)}
-      <div class="df"><div class="desc">${r.kind === 'rank' ? `每人 ${fmt(r.cost)} 积分，人人有奖` : r.prizes.length ? `每人 ${fmt(r.cost)} 积分，赢的转奖品` : `每人 ${fmt(r.cost)} 积分，赢的拿 ${fmt(r.cost * r.size)}`}</div><div class="rs2"><b>${w ? w.seats.length : 0}/${r.size}</b><small>${w && w.mine ? '等人齐' : w ? '有人在等' : '可以参加'}</small></div></div></div></div>${r.prizes.length ? `<div class="dz">${r.prizes.map(x => `<div>${x.t ? `<em class="tr t${x.t}">${x.t}</em>` : ''}${pic(x, 64)}<span>${esc(nm(x))}</span><b>${fmt(x.v)} 积分</b></div>`).join('')}</div>` : ''}</div>`; }).join('')}</div>` : '';
+      <div class="df"><div class="desc">${r.kind === 'rank' ? `每人 ${fmt(r.cost)} 积分，人人有奖` : r.prizes.length ? `每人 ${fmt(r.cost)} 积分，赢的转奖品` : `每人 ${fmt(r.cost)} 积分，赢的拿 ${fmt(r.cost * r.size)}`}</div><div class="rs2"><b>${w ? w.seats.length : 0}/${r.size}</b><small>${w && w.mine ? '等人齐' : w ? '有人在等' : '可以参加'}</small></div></div></div></div></div>`; }).join('')}</div>` : '';
   const html = pk + list.map(b => `<div class="card" data-id="${esc(b.id)}"><div class="art" style="background-color:${esc(b.bg)}">${b.img ? `<img src="/img/${esc(b.img)}" alt="" style="width:100%;height:100%;object-fit:cover">` : `<span>${esc(b.e)}</span>`}${b.st && b.st.total ? `<span class="cnt">已抽 ${b.st.total}</span>` : ''}</div>
     <div class="body"><div class="name">${esc(bn(b))}</div><div class="desc">${esc(bd(b))}</div><div class="price">${fmt(b.cost)} <small>积分 / 抽</small></div></div></div>`).join('');
   if (html === lastGrid) return; lastGrid = html; $('grid').innerHTML = html;
@@ -463,7 +463,6 @@ async function loadRooms(name, body) {
 const waited = new Set();
 // the table of a PK row that this player is at, or the oldest one with a free number
 const rowWait = x => { const l = ROOMS.filter(r => r.row === x.id && r.st === 'wait'); return l.find(r => r.mine) || l.filter(r => r.can).pop(); };
-const prizeList = l => l && l.length ? `<div class="pz"><b>奖品</b>${l[0].t ? '' : ' <small>机会各不同</small>'}<div class="tiers">${l.map(x => `<div class="tile">${x.t ? `<em class="tr t${x.t}">${x.t}</em>` : ''}${pic(x, 70)}<div>${esc(nm(x))}</div><div style="font-weight:700">${fmt(x.v)} 积分</div></div>`).join('')}</div></div>` : '';
 const roomCards = () => ROOMS.filter(r => r.pick || (!r.row && r.st === 'wait')) /* finished games are gone, except a prize still to spin */ .slice(0, 8).map(r => `<div class="card pk rm" data-room="${esc(r.id)}"><div class="pki">⚔️</div><div style="flex:1;min-width:0"><div class="name"><span data-raw>${esc(nm({ n: r.name, en: r.en }))}</span></div><div class="desc">${r.kind === 'rank' ? `每人 ${fmt(r.cost)} 积分，人人有奖` : r.prizes.length ? `每人 ${fmt(r.cost)} 积分，赢的转奖品` : `每人 ${fmt(r.cost)} 积分，赢的拿 ${fmt(r.cost * r.size)}`}</div>${r.st === 'wait' ? seatRow(r.size, r.seats) : ''}</div><div class="rs2"><b>${r.seats.length}/${r.size}</b><small>${r.pick ? '去转奖品' : r.st === 'done' ? '已结束' : r.mine ? '等人齐' : r.invited ? '邀请你' : '可以参加'}</small></div></div>`).join('');
 function roomNote(r) {
   seenRm.add(r.id); const me = r.seats.find(s => s.me), top = r.seats.find(s => s.win), old = $('toast'); if (old) old.remove(); if (!me) return;
@@ -472,7 +471,7 @@ function roomNote(r) {
   o.innerHTML = `<div><b>PK 开奖了</b><span>${r.kind === 'rank' ? `<span>你拿到 ${me.pz.t}：</span><span>${esc(nm(me.pz))}</span>` : me.win ? r.pick ? '你赢了！可以转奖品' : `你赢了！+${fmt(r.cost * r.size)} 积分` : `<span data-raw>${esc(top.name)}</span> <span>赢了</span>`}</span></div><button class="btn">看结果</button>`;
   o.querySelector('button').onclick = () => { o.remove(); if (!busy) openRoom(r.id); }; document.body.appendChild(o); setTimeout(() => o.remove(), 8000);
 }
-function openRoom(id) { if (!ME) return askLogin(); wording = false; openId = ''; editing = false; openRm = id; show('<div id="room"></div>', true); paintRoom(); loadRooms().catch(() => {}); }
+function openRoom(id) { if (!ME) return askLogin(); wording = false; openId = ''; editing = false; openRm = id; rdAt = 0; rmTab = ''; show('<div id="room"></div>', true); paintRoom(); loadRooms().catch(() => {}); }
 // numbers with different chances: one line above them says which are good and which cannot win
 let wording = false;
 // Main types the words of a duel right in its room; players never see the pen
@@ -491,6 +490,13 @@ function seatLine(r) {
   r.so.forEach((v, i) => { const w = v <= 0 ? en ? 'cannot win' : '不会中' : v >= 100 ? en ? 'always wins' : '一定中' : Math.abs(v - e) < 0.5 ? en ? 'average chance' : '机会一般' : v > e ? en ? 'high chance' : '机会大' : en ? 'low chance' : '机会小'; g.set(w, [...(g.get(w) || []), i + 1]); });
   return `<div class="so" data-raw>${rank ? en ? 'SP: ' : 'SP：' : ''}${[...g].map(([w, l]) => en ? `No. ${l.join(', ')} ${w}` : `${l.join('、')} 号${w}`).join(en ? '; ' : '，')}${en ? '.' : '。'}</div>`;
 }
+// rounds that were played at this duel
+let LOG = { row: '', no: '', l: [] }, rdAt = 0, rmTab = '';
+const loadLog = async (row, no) => { if (LOG.busy) return; LOG.busy = 1; try { const { l } = await api('pkLog', { row }); LOG = { row, no, l }; paintRoom(); } catch (e) { LOG = { row, no, l: [] }; } };
+const pic2 = x => x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span class="te">${esc(x.e || '🎁')}</span>`;
+const oldText = g => { const t = g.s.find(s => s.win); return `<span data-raw>${esc(t.name)}</span> ` + (t.z ? `<span>拿到 SP：</span><span>${esc(nm(t.z))}</span>` : g.z ? `<span>转到：</span><span>${esc(nm(g.z))}</span>` : g.pot ? `<span>赢了 ${fmt(g.pot)} 积分</span>` : '<span>赢了，正在转奖品</span>'); };
+const logList = row => { const l = LOG.row === row ? LOG.l : []; return `<div class="rmL">${l.map(g => { const t = g.s.find(s => s.win), z = t.z || g.z; return `<div class="rlg"><div class="rlH"><b>第 ${g.k} 轮</b><time>${ago(g.at)}</time></div><div class="rlS">${[...g.s].sort((a, b) => a.s - b.s).map(s => `<span class="${s.win ? 'w' : ''}"><i class="pl" style="background:${hue(s.name)}" data-raw>${first(s.name)}</i><em data-raw>${s.s}</em><b data-raw>${esc(s.name)}</b>${s.win ? ' 🏆' : ''}</span>`).join('')}</div>${z ? `<div class="rlZ">${pic2(z)}<span data-raw>${esc(nm(z))}</span><b>${fmt(z.v)} 积分</b></div>` : g.pot ? `<div class="rlZ"><b>赢了 ${fmt(g.pot)} 积分</b></div>` : ''}</div>`; }).join('') || '<div class="sub">还没有对战记录</div>'}</div>`; };
+const roomPrizes = (r, rank) => r.prizes.length ? `<div class="pz rmP"><div class="rmI">${rank ? '每人随机拿一个，人人有奖。' : `每一轮从 ${r.prizes.length} 个奖品里转出 1 个。`}${rank ? '' : ' <small>机会各不同</small>'}</div><div class="rmG ${r.prizes.length === 4 ? 'g4' : ''}">${r.prizes.map(x => `<div><div class="pw">${pic2(x)}${x.t ? `<em class="tr t${x.t}">${x.t}</em>` : ''}</div><span>${esc(nm(x))}</span><b>${fmt(x.v)} 积分</b></div>`).join('')}</div></div>` : `<div class="pz rmP"><div class="res">赢的人拿走 ${fmt(r.cost * r.size)} 积分</div></div>`;
 function paintRoom() {
   const box = $('room'); if (!box || !openRm || spinning || wording) return;
   let r = ROOMS.find(x => x.id === openRm); const k = SHOP.pk;
@@ -498,17 +504,33 @@ function paintRoom() {
   if (!r) { box.innerHTML = '<h2>PK</h2><div class="res">这个房间已经关了</div><div class="row"><button class="btn alt" id="rmX">关闭</button></div>'; $('rmX').onclick = hide; return; }
   const rank = r.kind === 'rank', live = r.st === 'done' && !seenRm.has(r.id), over = r.st === 'done' && !live, top = r.seats.find(s => s.win), pic = [k.img1, k.img2], label = n => (n < 3 ? (LANG === 'en' && k['en' + n] || k['n' + n]) : '') || n + ' 号';
   const own = r.row && k.rows.find(q => q.id === r.row), note = own ? nm({ n: own.d, en: own.de }) : '', pen = own && ME && ME.role === 'main' && !over && !live;
-  box.innerHTML = `<div class="rh"><h2 data-raw>${esc(nm({ n: r.name, en: r.en }))}</h2>${pen ? '<button class="btn alt" id="rmE">✏️ <span>改字</span></button>' : ''}</div><div class="d">${note ? `<span>每人 ${fmt(r.cost)} 积分</span><br><span class="nt" data-raw>${esc(note)}</span>` : rank ? `付 ${fmt(r.cost)} 积分选一个号码，人齐就开。每人拿一个奖品。` : r.prizes.length ? `付 ${fmt(r.cost)} 积分选一个号码，人齐就开。开到你的号码，你就转奖品。` : `付 ${fmt(r.cost)} 积分选一个号码，人齐就开。开到你的号码，${fmt(r.cost * r.size)} 积分归你。`}</div>
-    ${over ? '' : seatLine(r)}
-    <div class="res" id="rmRes" style="font-size:18px">${over ? rank ? `<span>你拿到 ${(r.seats.find(s => s.me) || top).pz.t}：</span><span>${esc(nm((r.seats.find(s => s.me) || top).pz))}</span><br><span>已放进仓库</span>` : resText(r, top) : live ? '开始！' : r.mine ? `等多 ${r.size - r.seats.length} 个人，人齐就开始` : '选一个号码就算参加，选了不能退出'}</div>
-    ${over && !rank && r.prizes.length ? wheel(r) + (r.pick ? '<div class="row" style="justify-content:center;margin:0 0 16px"><button class="btn big" id="rmS">转奖品</button></div>' : '') : ''}
-    <div class="seats ${over && !rank && r.prizes.length ? 'small' : ''}">${Array.from({ length: r.size }, (_, i) => { const n = i + 1, s = r.seats.find(q => q.s === n), free = !s && r.can; return `<button class="seat ${s ? 'in' : ''} ${over && s.win ? 'win' : ''} ${s && s.me ? 'mine' : ''}" data-n1="${n}" ${free ? '' : 'disabled'}><span class="sn">${over && rank ? s.pz.t : n}</span>${over && rank ? prizeBit(s.pz) : pic[i] ? `<img src="/img/${esc(pic[i])}" alt="">` : ''}${over && rank || /^\d 号$/.test(label(n)) ? '' : `<b>${esc(label(n))}</b>`}${s ? `<small><span data-raw>${esc(s.name)}</span>${s.me ? ' <span>（我）</span>' : ''}</small>` : `<small>${free ? '点我选' : '等人选'}</small>`}</button>`; }).join('')}</div>
-    ${r.wait.length ? `<div class="d"><span>还没参加</span>：<span data-raw>${r.wait.map(esc).join('、')}</span></div>` : ''}
-    ${over ? '' : prizeList(r.prizes)}
-    <div class="row pdR">${over && !r.pick && !(r.got && !spun.has(r.id)) ? '<button class="btn" id="rmA">再来 PK</button>' : ''}<button class="btn alt" id="rmX">关闭</button></div>`;
+  if (live || r.pick || (over && r.got && !spun.has(r.id))) { rdAt = 0; rmTab = ''; } const no = r.no || (own && own.no) || 0; if (r.row && !live && (LOG.row !== r.row || LOG.no !== (own && own.no) + ':' + r.got)) loadLog(r.row, (own && own.no) + ':' + r.got);
+  const past = rdAt && LOG.row === r.row && LOG.l.find(g => g.k === rdAt); if (rdAt && !past) rdAt = 0; const at = past ? past.k : no, last = LOG.row === r.row && LOG.l.length ? LOG.l[LOG.l.length - 1].k : no;
+  const face = (s, n) => `<i class="av" style="background:${hue(s.name)}" data-raw>${first(s.name)}</i>`, small = over && !rank && r.prizes.length;
+  const seatNow = i => { const n = i + 1, s = r.seats.find(q => q.s === n), free = !s && r.can, z = over && rank; return `<button class="seat ${s ? 'in' : ''} ${over && s.win ? 'win' : ''} ${s && s.me ? 'mine' : ''}" data-n1="${n}" ${free ? '' : 'disabled'}><span class="bub ${s ? '' : 'no'}">${s ? over ? s.win ? '🏆' : '✓' : '准备好' : ''}</span><span class="cir">${z ? pic2(s.pz) : s ? face(s) : pic[i] ? `<img src="/img/${esc(pic[i])}" alt="">` : ''}<span class="sn">${z ? s.pz.t : n}</span></span>${z || /^\d 号$/.test(label(n)) ? '' : `<b>${esc(label(n))}</b>`}${s ? `<small><span data-raw>${esc(s.name)}</span>${s.me ? ' <span>（我）</span>' : ''}</small>` : `<small>${free ? '点我选' : '等人选'}</small>`}${z ? `<small class="zp">${fmt(s.pz.v)} 积分</small>` : ''}<span class="pod"></span></button>`; };
+  const seatOld = i => { const n = i + 1, s = past.s.find(q => q.s === n); return s ? `<div class="seat in ${s.win ? 'win' : ''} ${s.me ? 'mine' : ''}"><span class="bub">${s.win ? '🏆' : '✓'}</span><span class="cir">${s.z ? pic2(s.z) : face(s)}<span class="sn">${s.z ? s.z.t : n}</span></span><small><span data-raw>${esc(s.name)}</span>${s.me ? ' <span>（我）</span>' : ''}</small>${s.z ? `<small class="zp">${fmt(s.z.v)} 积分</small>` : ''}<span class="pod"></span></div>` : ''; };
+  const say1 = over ? rank ? `<span>你拿到 ${(r.seats.find(s => s.me) || top).pz.t}：</span><span>${esc(nm((r.seats.find(s => s.me) || top).pz))}</span><br><span>已放进仓库</span>` : resText(r, top) : live ? '开始！' : r.mine ? `等多 ${r.size - r.seats.length} 个人，人齐就开始` : '选一个号码就算参加，选了不能退出';
+  const how = note ? `<span>每人 ${fmt(r.cost)} 积分</span><br><span class="nt" data-raw>${esc(note)}</span>` : rank ? `付 ${fmt(r.cost)} 积分选一个号码，人齐就开。每人拿一个奖品。` : r.prizes.length ? `付 ${fmt(r.cost)} 积分选一个号码，人齐就开。开到你的号码，你就转奖品。` : `付 ${fmt(r.cost)} 积分选一个号码，人齐就开。开到你的号码，${fmt(r.cost * r.size)} 积分归你。`;
+  const again = over && !r.pick && !(r.got && !spun.has(r.id)), can = !over && !live && r.can && !past, y = $('modal').scrollTop;
+  box.innerHTML = `<div class="bxH"><button class="btn alt" id="rmX" aria-label="关闭">‹</button><h2 data-raw>${esc(nm({ n: r.name, en: r.en }))}</h2>${pen ? '<button class="btn alt" id="rmE">✏️ <span>改字</span></button>' : ''}</div>
+    <div class="d rmD">${how}</div>${over ? '' : seatLine(r)}
+    <div class="seats stage n${r.size}">${Array.from({ length: r.size }, (_, i) => past ? seatOld(i) : seatNow(i)).join('')}</div>
+    ${at ? `<div class="rdB"><button id="rdP" ${at > last ? '' : 'disabled'}>‹ 上一轮</button><div class="rdN">第 <b>${at}</b> 轮</div><button id="rdX" ${past ? '' : 'disabled'}>下一轮 ›</button></div>` : ''}
+    <div class="res" id="rmRes" style="font-size:18px">${past ? oldText(past) : say1}</div>
+    ${r.wait.length && !past ? `<div class="d"><span>还没参加</span>：<span data-raw>${r.wait.map(esc).join('、')}</span></div>` : ''}
+    <div class="rmT"><button data-t="" class="${rmTab ? '' : 'on'}">奖品${r.prizes.length ? `（${r.prizes.length}）` : ''}</button><button data-t="log" class="${rmTab ? 'on' : ''}">对战记录</button></div>
+    ${rmTab ? logList(r.row) : !past && small ? wheel(r) : roomPrizes(r, rank)}
+    <div class="rmB">${r.pick && !past && !live ? '<button class="btn" id="rmS">转奖品</button>' : again && !past ? '<button class="btn" id="rmA">再来 PK</button>' : past ? '<button class="btn" id="rdBack">回到现在这一轮</button>' : `<button class="btn" id="rmJ" ${can ? '' : 'disabled'}>${can ? `<span>加入对战</span> <small>${fmt(r.cost)} 积分</small>` : live ? '开始！' : r.mine ? '已参加，等人齐' : '满人了'}</button>`}</div>`;
+  $('modal').scrollTop = y;
   $('rmX').onclick = hide; if ($('rmE')) $('rmE').onclick = () => editWords(r.row);
+  if (at) { $('rdP').onclick = () => { const g = LOG.l.find(q => q.k < at); if (g) { rdAt = g.k; paintRoom(); } }; $('rdX').onclick = () => { const g = [...LOG.l].reverse().find(q => q.k > at); rdAt = g && g.k < no ? g.k : 0; paintRoom(); }; }
+  if ($('rdBack')) $('rdBack').onclick = () => { rdAt = 0; paintRoom(); };
+  box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { rmTab = b.dataset.t; paintRoom(); });
   const go = (n, body) => async () => { box.querySelectorAll('button:not(#rmX)').forEach(b => { b.disabled = true; }); try { await loadRooms(n, body); } catch (e) { fail(e); await loadRooms().catch(() => {}); paintRoom(); } };
-  box.querySelectorAll('[data-n1]').forEach(b => b.onclick = go('joinRoom', { ...(r.id ? { id: r.id } : { row: r.row }), n: +b.dataset.n1 }));
+  const sit = n => go('joinRoom', { ...(r.id ? { id: r.id } : { row: r.row }), n });
+  box.querySelectorAll('button[data-n1]').forEach(b => b.onclick = sit(+b.dataset.n1));
+  // the big button takes a free number; when the numbers differ, the best one that is left
+  if ($('rmJ') && can) { const free = Array.from({ length: r.size }, (_, i) => i + 1).filter(n => !r.seats.some(s => s.s === n)); $('rmJ').onclick = sit(r.so ? free.reduce((a, n) => r.so[n - 1] > r.so[a - 1] ? n : a) : free[0]); }
   if ($('rmA')) { $('rmA').onclick = r.row && SHOP.pk.rows.some(x => x.id === r.row) ? () => openRoom('row:' + r.row) : () => { hide(); CAT = '卡牌'; renderTabs(); renderGrid(); }; }
   if ($('rmS')) $('rmS').onclick = async () => { $('rmS').disabled = true; try { await loadRooms('spinPrize', { id: r.id }); } catch (e) { fail(e); paintRoom(); } };
   if (over && r.got && !spun.has(r.id)) { spinWheel(r, top); return; }

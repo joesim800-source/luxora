@@ -160,7 +160,7 @@ function spinOdds(l) {
 const withOdds = l => { const o = spinOdds(l || []); return (l || []).map((x, i) => ({ ...x, o: o[i] })); };
 // the odds go to main only; players see the prizes without numbers
 const noOdds = l => (l || []).map(({ w, ...x }) => x);
-const pkView = u => { const main = u && u.role === 'main'; return { ...db.pk, prizes: undefined, rows: db.pk.rows.map(x => ({ ...x, prizes: main ? withOdds(x.prizes) : noOdds(x.prizes) })) }; };
+const pkView = u => { const main = u && u.role === 'main'; return { ...db.pk, prizes: undefined, rows: db.pk.rows.map(x => ({ ...x, no: roundOf(x.id), prizes: main ? withOdds(x.prizes) : noOdds(x.prizes) })) }; };
 // PK tables: 2 to 4 seats, one number each. A player pays and takes a free number, then waits; when all numbers are taken
 // one is drawn with equal chance and its owner takes the whole pot. Tables come from the PK list (row) or are opened by main.
 if (!db.rooms) db.rooms = [];
@@ -177,7 +177,9 @@ if (!db.pk.rank1) { db.pk.rank1 = 1; if (db.pk.rows.length < 10) db.pk.rows.push
 db.pk.rows.forEach(x => { if (!x.cost) x.cost = db.pk.cost; if (!x.prizes) x.prizes = copy(db.pk.prizes); if (!x.id) x.id = crypto.randomBytes(4).toString('hex'); x.size = seats(x.size); });
 const pending = r => r.inv.filter(i => !r.in.some(p => p.id === i)), openSeats = r => r.st === 'wait' ? r.size - r.in.length - pending(r).length : 0;
 const seesRoom = (r, w) => w.u.role === 'main' || r.in.some(p => p.id === w.id) || (r.st === 'wait' && (r.inv.includes(w.id) || openSeats(r) > 0));
-const roomView = (r, w) => { const deal = r.kind === 'rank' && r.st === 'done'; const mine = r.in.some(p => p.id === w.id); return { id: r.id, row: r.row, kind: r.kind, name: r.name, en: r.en, out: r.out, cost: r.cost, size: r.size, so: r.so || undefined, st: r.st, mine, can: r.st === 'wait' && !mine && (r.inv.includes(w.id) || openSeats(r) > 0), invited: r.inv.includes(w.id), seats: r.in.map(p => ({ name: p.name, me: p.id === w.id, s: p.s, win: r.win === p.id, ...(deal ? { pz: noOdds([r.prizes[p.g]])[0] } : {}) })), wait: pending(r).map(i => db.users[i] ? db.users[i].name : i), open: openSeats(r), prizes: noOdds(r.prizes), got: r.got || 0, pick: r.st === 'done' && r.win === w.id && toPick(r) }; };
+// a table keeps the prizes it was opened with; only their name and picture follow PK settings, so a new photo shows on tables already waiting
+const fresh = r => { const x = r.row && db.pk.rows.find(q => q.id === r.row); return (r.prizes || []).map((p, i) => { const q = x && x.prizes && x.prizes[i]; return q && q.v === p.v ? { ...p, n: q.n, en: q.en, img: q.img, e: q.e } : p; }); };
+const roomView = (r, w) => { const deal = r.kind === 'rank' && r.st === 'done'; const mine = r.in.some(p => p.id === w.id); return { id: r.id, row: r.row, no: r.no || (r.row ? roundOf(r.row) : 0), kind: r.kind, name: r.name, en: r.en, out: r.out, cost: r.cost, size: r.size, so: r.so || undefined, st: r.st, mine, can: r.st === 'wait' && !mine && (r.inv.includes(w.id) || openSeats(r) > 0), invited: r.inv.includes(w.id), seats: r.in.map(p => ({ name: p.name, me: p.id === w.id, s: p.s, win: r.win === p.id, ...(deal ? { pz: noOdds([r.prizes[p.g]])[0] } : {}) })), wait: pending(r).map(i => db.users[i] ? db.users[i].name : i), open: openSeats(r), prizes: noOdds(fresh(r)), got: r.got || 0, pick: r.st === 'done' && r.win === w.id && toPick(r) }; };
 // a table with prizes: the winner spins once for a prize (by its chance) instead of taking the points
 const toPick = r => !!(r.kind !== 'rank' && r.prizes && r.prizes.length && r.st === 'done' && !r.got);
 const roomsFor = w => ({ rooms: db.rooms.filter(r => seesRoom(r, w)).map(r => roomView(r, w)).reverse().slice(0, 40), pk: pkView(w.u), me: me(w.id, w.u) });
@@ -191,14 +193,21 @@ function dealRoom(r) {
   if (r.so) { const n = seatHit(r), i = r.in.findIndex(p => p.s === n), j = g.indexOf(0); [g[i], g[j]] = [g[j], g[i]]; } // who gets SP goes by the odds of the numbers; the rest stays random
   r.st = 'done'; r.end = Date.now();
   r.in.forEach((p, i) => {
-    p.g = g[i]; const x = r.prizes[p.g], u = db.users[p.id]; if (!p.g) r.win = p.id; if (!u) return;
+    p.g = g[i]; const x = fresh(r)[p.g], u = db.users[p.id]; if (!p.g) r.win = p.id; if (!u) return;
     u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.v }); rec(p.id, u, { p: 1, s: r.cost, w: x.v }); feed(u, { n: r.name, en: r.en, pk: 1 }, [x]);
   });
 }
+// rounds of each duel: how many were played, and the last 30 with who sat where and who won (names masked for others)
+if (!db.pkl) db.pkl = {};
+const roundOf = id => ((db.pkl[id] || {}).n || 0) + 1, brief = x => ({ n: x.n, en: x.en, e: x.e, img: x.img, v: x.v, t: x.t });
+function logGame(r) {
+  if (!r.row) return; const g = db.pkl[r.row] || (db.pkl[r.row] = { n: 0, l: [] }), z = r.kind === 'rank' ? fresh(r) : null; r.no = ++g.n;
+  g.l.unshift({ k: r.no, id: r.id, at: Date.now(), pot: !z && !(r.prizes && r.prizes.length) ? r2(r.cost * r.in.length) : 0, s: r.in.map(p => ({ u: p.id, name: p.name, s: p.s, win: p.id === r.win, z: z ? brief(z[p.g]) : undefined })) }); g.l = g.l.slice(0, 30);
+}
 function playRoom(r) {
-  if (r.kind === 'rank') return dealRoom(r);
+  if (r.kind === 'rank') { dealRoom(r); logGame(r); return; }
   r.out = seatHit(r); const top = r.in.find(p => p.s === r.out), pot = r.prizes && r.prizes.length ? 0 : r2(r.cost * r.in.length); r.win = top.id; r.st = 'done'; r.end = Date.now();
-  r.in.forEach(p => { const u = db.users[p.id]; if (!u) return; const won = p === top ? pot : 0; u.pts = r2(u.pts + won); rec(p.id, u, { p: 1, s: r.cost, w: won }); });
+  r.in.forEach(p => { const u = db.users[p.id]; if (!u) return; const won = p === top ? pot : 0; u.pts = r2(u.pts + won); rec(p.id, u, { p: 1, s: r.cost, w: won }); }); logGame(r);
   const done = db.rooms.filter(x => x.st === 'done' && !toPick(x)); if (done.length > 100) { const old = new Set(done.slice(0, -100)); db.rooms = db.rooms.filter(x => !old.has(x)); }
 }
 // nobody came for a day: close the table and give the points back
@@ -368,6 +377,7 @@ const API = {
   } },
   feed: { any: 1, fn: () => ({ feed: spFeed() }) },
   rooms: { fn: w => roomsFor(w) },
+  pkLog: { fn: (w, b) => ({ row: String(b.row || ''), l: ((db.pkl[Object.hasOwn(db.pkl, String(b.row)) ? b.row : ''] || {}).l || []).map(({ id, ...g }) => ({ ...g, s: g.s.map(({ u, name, ...p }) => ({ ...p, me: u === w.id || undefined, name: u === w.id ? name : mask(name) })) })) }) },
   joinRoom: { fn: (w, b) => {
     let r; const n = Math.floor(num(b.n));
     if (b.id) r = findRoom(b.id);
@@ -386,7 +396,7 @@ const API = {
   } },
   spinPrize: { fn: (w, b) => {
     const r = db.rooms.find(x => x.id === b.id); if (!r || r.win !== w.id || !toPick(r)) throw new Bad('这里没有奖品可以转');
-    { let q = rnd() * 100; const o = spinOdds(r.prizes); r.got = o.findIndex(v => (q -= v) < 0) + 1 || o.indexOf(Math.max(...o)) + 1; } const x = r.prizes[r.got - 1]; w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.v }); rec(w.id, w.u, { w: x.v }); feed(w.u, { n: r.name, en: r.en, pk: 1 }, [x]);
+    { let q = rnd() * 100; const o = spinOdds(r.prizes); r.got = o.findIndex(v => (q -= v) < 0) + 1 || o.indexOf(Math.max(...o)) + 1; } const x = fresh(r)[r.got - 1], g = ((db.pkl[r.row] || {}).l || []).find(q => q.id === r.id); if (g) g.z = brief(x); w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.v }); rec(w.id, w.u, { w: x.v }); feed(w.u, { n: r.name, en: r.en, pk: 1 }, [x]);
     save(); return roomsFor(w);
   } },
   // ---- main and master

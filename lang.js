@@ -14,6 +14,7 @@ document.addEventListener('click', e => {
 });
 
 const DICT = {
+  '准备好': 'Ready', '‹ 上一轮': '‹ Last', '下一轮 ›': 'Next ›', '对战记录': 'History', '加入对战': 'Join', '已参加，等人齐': 'Joined, waiting for players', '满人了': 'Full', '回到现在这一轮': 'Back to this round', '还没有对战记录': 'No games yet', '拿到 SP：': 'got SP: ', '第': 'Round', '轮': '', '每人随机拿一个，人人有奖。': 'Everyone gets one at random.',
   '其他奖品已经 100%，请改小一点': 'The other prizes already add up to 100%. Please lower them', '其他奖品的机率已经 100%，“每抽 1 次出 1 次”的没有位子，请把别的改小': 'The other prizes already add up to 100%, so there is no room for the everyday prize. Please lower them',
   '积分随机': 'Random points', '有些人会没有': 'some players get none', '这次没抢到': 'Nothing this time', '没抢到': 'Nothing', '一人最多（0=不限）': 'Most per player (0 = no limit)', '多少 % 的人拿不到': '% of players who get none',
   '还没到时间，要等 24 小时': 'Not yet. Please wait 24 hours',
@@ -74,6 +75,7 @@ const DICT = {
   '热浪传说': 'Heatwave Legend', '火凤凰系列': 'Phoenix series', '火凤凰': 'Phoenix', '月影卡': 'Moonshadow Card', '海浪卡': 'Ocean Card', '星光卡': 'Starlight Card', '草叶卡': 'Leaf Card', '小礼物': 'Small Gift', '食光宝盒': 'Snack Time Box', '零食主题': 'Snack theme', '零食大礼包': 'Mega Snack Pack', '巧克力礼盒': 'Chocolate Gift Box', '饼干盒': 'Cookie Box', '糖果': 'Candy', '陀螺战斗赏': 'Spinner Battle', '玩具主题': 'Toy theme', '传说陀螺': 'Legend Spinner', '金属陀螺': 'Metal Spinner', '发射器': 'Launcher', '贴纸': 'Sticker', '星海对决': 'Star Duel', '火焰竞技': 'Flame Arena', '月影神秘': 'Moon Mystery'
 };
 const PAT = [
+  [/^第 (\d+) 轮$/, 'Round $1'], [/^奖品（(\d+)）$/, 'Prizes ($1)'], [/^每一轮从 (\d+) 个奖品里转出 1 个。$/, 'Each round spins 1 of $1 prizes.'], [/^赢的人拿走 ([\d.]+) 积分$/, 'The winner takes $1 pts'],
   [/^其他合计 ([\d.]+)%，剩下的 ([\d.]+)% 给每抽都出的那个$/, 'Others add up to $1%; the everyday prize takes the other $2%'],
   [/^每人最多 ([\d.]+) 积分$/, 'Up to $1 pts each'], [/^人太少：(\d+) 个人，每人最多 ([\d.]+)，只能送 ([\d.]+) 积分$/, 'Too few players: $1 players at most $2 each can only take $3 pts'],
   [/^今天要先消费 ([\d.]+) 积分$/, 'Spend $1 pts today first'], [/^今天要先消费 ([\d.]+) 积分才能参加$/, 'Spend $1 pts today to join'], [/^还差 ([\d.]+) 积分$/, '$1 pts to go'],
