@@ -261,6 +261,10 @@ const perks = w => {
     slots: p.rain.map(x => ({ ...x, from: slotAt(today(), x.at), to: slotAt(today(), Math.min(1440, x.at + x.len)), day: see(today(), x), old: see(dayAt(-1), x) })) };
 };
 
+// a waiting table of a duel that was deleted, or whose odds per number were changed, closes and the points go back
+const closeStale = () => { const n = db.rooms.length; db.rooms = db.rooms.filter(r => { if (r.st !== 'wait' || !r.row) return true; const x = db.pk.rows.find(x => x.id === r.row); if (x && String(x.so || '') === String(r.so || '')) return true; r.in.forEach(p => refund(r, p)); return false; }); return n - db.rooms.length; };
+if (closeStale()) save();
+
 const API = {
   perks: { any: 1, fn: w => perks(w) },
   rainJoin: { fn: (w, b) => {
@@ -460,8 +464,7 @@ const API = {
     const prizes = l => (Array.isArray(l) ? l : []).slice(0, 12).map(x => ({ n: txt(x.n) || '奖品', en: txt(x.en), e: txt(x.e, 8) || '🎁', img: imgId(x.img), v: r2(num(x.v, 1e5)), w: num(x.w, 100) }));
     if (rows.some(x => x.kind === 'rank' && x.prizes && x.prizes.slice(0, seats(x.size)).some((p, i, l) => i && num(p.v) > num(l[i - 1].v)))) throw new Bad('SP 的积分要最大，然后 A、B、C');
     db.pk = { seeded: 1, rank1: 1, cost: r2(num(rows[0] && rows[0].cost, 1e5)) || db.pk.cost, prizes: [], n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', en1: txt(k.en1, 20), en2: txt(k.en2, 20), img1: imgId(k.img1), img2: imgId(k.img2), rows: rows.map(r => ({ cost: r2(num(r.cost, 1e5)), kind: r.kind === 'rank' ? 'rank' : 'spin', prizes: r.kind === 'rank' ? ranked(prizes(r.prizes), seats(r.size)) : prizes(r.prizes), id: /^[a-f0-9]{8}$/.test(r.id) ? r.id : crypto.randomBytes(4).toString('hex'), size: seats(r.size), so: seatOdds(r.so, seats(r.size)) || undefined, n: txt(r.n) || '对战', en: txt(r.en), e: txt(r.e, 8) || '🎲', img: imgId(r.img), ct: txt(r.ct, 24), cte: txt(r.cte, 40), d: note(r.d, 120), de: note(r.de, 200), cp: ['t', 'm'].includes(r.cp) ? r.cp : 'b', bg: /^#[0-9a-f]{6}$/i.test(r.bg) ? r.bg : '#ffd23f' })) };
-    // a deleted duel: close its waiting tables and give the points back
-    db.rooms = db.rooms.filter(r => { if (r.st !== 'wait' || !r.row || db.pk.rows.some(x => x.id === r.row)) return true; r.in.forEach(p => refund(r, p)); return false; });
+    closeStale();
     save(); return { shop: shop(w.u) };
   } },
   upload: { role: ['main'], fn: (w, b) => {
