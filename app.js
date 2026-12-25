@@ -321,11 +321,11 @@ $('bagBtn').onclick = () => openBag();
 $('homeBtn').onclick = () => { hide(); CAT = '高爆赏'; renderTabs(); renderGrid(); scrollTo({ top: 0, behavior: 'smooth' }); };
 
 // ---------- red packets, group, daily box, invite
-let PERK = null, skew = 0, rainH = -1, rainOld = false, dayRun = 0;
+let PERK = null, skew = 0, rainId = '', rainOld = false, dayRun = 0;
 const nowS = () => Date.now() + skew, setPerk = p => { PERK = p; skew = p.now - Date.now(); return p; };
 const loadPerks = async () => setPerk(await api('perks'));
 const hms = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return [s / 3600, s / 60 % 60, s % 60].map(v => String(Math.floor(v)).padStart(2, '0')).join(':'); };
-const hr = h => `${String(h).padStart(2, '0')}:00`, clk = t => new Date(t + 8 * 3600e3).toISOString().slice(11, 16);
+const hr = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`, clk = t => new Date(t + 8 * 3600e3).toISOString().slice(11, 16);
 const slotSt = s => nowS() < s.from ? 'soon' : s.day.done ? 'done' : nowS() < s.to ? 'open' : 'over';
 function rainTick() {
   const c = $('rainCd'); if (!PERK) return;
@@ -341,20 +341,20 @@ loadPerks().then(rainTick).catch(() => {});
 function paintRain() {
   const box = $('rainP'); if (!box || !PERK) return; const l = PERK.slots, top = $('rnT') && $('rnT').scrollLeft; box.dataset.st = l.map(slotSt).join();
   if (!PERK.on || !l.length) { box.innerHTML = '<div class="res">红包雨还没有开，请等通知。</div>'; return; }
-  if (!l.some(s => s.h === rainH)) rainH = (l.find(s => slotSt(s) === 'open') || l.find(s => slotSt(s) === 'soon') || l[l.length - 1]).h;
-  const s = l.find(x => x.h === rainH), st = slotSt(s), d = s.day, list = rainOld ? s.old : d, mine = d.in.find(x => x.me);
-  box.innerHTML = `<div class="rnT" id="rnT">${l.map(x => { const t = slotSt(x); return `<button data-h="${x.h}" class="${x.h === rainH ? 'on' : ''}"><b>${hr(x.h)}</b><small>${{ soon: '未开始', open: '进行中', done: '已开奖', over: '已结束' }[t]}</small></button>`; }).join('')}</div>
-    <div class="rnB"><svg viewBox="0 0 48 48"><rect x="9" y="4" width="30" height="40" rx="5" fill="#c4242f"/><path d="M9 9a5 5 0 0 1 5-5h20a5 5 0 0 1 5 5v5c-9 9-21 9-30 0z" fill="#e8434d"/><circle cx="24" cy="21" r="7" fill="#f7cf62"/><path d="M24 17.500l3.500 3.500-3.500 3.500-3.500-3.500z" fill="#a06a12"/></svg><strong>${fmt(d.pot)} 积分</strong></div>
+  if (!l.some(s => s.id === rainId)) rainId = (l.find(s => slotSt(s) === 'open') || l.find(s => slotSt(s) === 'soon') || l[l.length - 1]).id;
+  const s = l.find(x => x.id === rainId), st = slotSt(s), d = s.day, list = rainOld ? s.old : d, mine = d.in.find(x => x.me);
+  box.innerHTML = `<div class="rnT" id="rnT">${l.map(x => { const t = slotSt(x); return `<button data-h="${x.id}" class="${x.id === rainId ? 'on' : ''}"><b>${hr(x.at)}</b><small>${{ soon: '未开始', open: '进行中', done: '已开奖', over: '已结束' }[t]}</small></button>`; }).join('')}</div>
+    <div class="rnB"><svg viewBox="0 0 48 48"><rect x="9" y="4" width="30" height="40" rx="5" fill="#c4242f"/><path d="M9 9a5 5 0 0 1 5-5h20a5 5 0 0 1 5 5v5c-9 9-21 9-30 0z" fill="#e8434d"/><circle cx="24" cy="21" r="7" fill="#f7cf62"/><path d="M24 17.500l3.500 3.500-3.500 3.500-3.500-3.500z" fill="#a06a12"/></svg>${s.n || s.en ? `<b class="rnN" data-raw>${esc(nm(s))}</b>` : ''}<strong>${fmt(d.pot)} 积分</strong></div>
     <div class="rnC"><div class="li"><b>满 ${d.need} 人开奖</b><b>${d.n}/${d.need}</b></div><div class="rnG"><i style="width:${Math.min(100, d.n / d.need * 100)}%"></i></div>
       <button class="btn" id="rnGo" ${st === 'open' && !d.mine ? '' : 'disabled'}>${st === 'soon' ? `<span data-cd="${s.from}">${hms(s.from - nowS())}</span> <span>后开始</span>` : st === 'open' ? d.mine ? '已参加，等人满' : '免费参加' : st === 'done' ? mine ? `你抢到 ${fmt(mine.v)} 积分` : '已经抢完了' : d.n ? '人不够，没有开' : '已结束'}</button></div>
     <div class="li" style="margin:14px 0 8px"><b>参加的人（${list.n}）</b><div class="hs"><button data-o="" class="${rainOld ? '' : 'on'}">今天</button><button data-o="1" class="${rainOld ? 'on' : ''}">昨天</button></div></div>
     ${list.in.map((x, i) => `<div class="rnR ${x.me ? 'me' : ''}"><em>${i + 1}</em><i class="pl" style="background:${hue(x.who)}" data-raw>${first(x.who)}</i><div><b data-raw>${esc(x.who)}</b><small data-raw>${clk(x.at)}</small></div><strong>${x.v ? `${fmt(x.v)} 积分` : '等开奖'}</strong></div>`).join('') || '<div class="sub">还没有人参加</div>'}`;
   $('rnT').scrollLeft = top ?? 0; if (top == null) { const o = $('rnT').querySelector('.on'); $('rnT').scrollLeft = o.offsetLeft - 90; }
-  box.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { rainH = +b.dataset.h; paintRain(); }); box.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { rainOld = !!b.dataset.o; paintRain(); });
-  $('rnGo').onclick = async () => { if (!ME) return askLogin(); $('rnGo').disabled = true; try { const r = await api('rainJoin', { h: rainH }); ME = r.me; setPerk(r.perks); paint(); paintRain(); } catch (e) { fail(e); loadPerks().then(paintRain).catch(() => {}); } };
+  box.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { rainId = b.dataset.h; paintRain(); }); box.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { rainOld = !!b.dataset.o; paintRain(); });
+  $('rnGo').onclick = async () => { if (!ME) return askLogin(); $('rnGo').disabled = true; try { const r = await api('rainJoin', { id: rainId }); ME = r.me; setPerk(r.perks); paint(); paintRain(); } catch (e) { fail(e); loadPerks().then(paintRain).catch(() => {}); } };
 }
 const pageTop = t => `<div class="bxH"><button class="btn alt" id="pgX" aria-label="返回">‹</button><h2>${t}</h2></div>`;
-$('pkRain').onclick = async () => { rainH = -1; rainOld = false; show(`${pageTop('红包雨')}<div class="d">时间到就免费参加。人满了，积分随机分给大家。</div><div id="rainP"></div>`, true); $('pgX').onclick = hide; paintRain(); try { await loadPerks(); paintRain(); } catch (e) { fail(e); } };
+$('pkRain').onclick = async () => { rainId = ''; rainOld = false; show(`${pageTop('红包雨')}<div class="d">时间到就免费参加。人满了，积分随机分给大家。</div><div id="rainP"></div>`, true); $('pgX').onclick = hide; paintRain(); try { await loadPerks(); paintRain(); } catch (e) { fail(e); } };
 $('pkGrp').onclick = async () => {
   try { await loadPerks(); } catch (e) { return fail(e); }
   const a = (u, n, c) => u ? `<a class="gp" style="background:${c}" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><b data-raw>${n}</b><span>加入 ›</span></a>` : '';
@@ -366,36 +366,66 @@ $('pkInv').onclick = () => {
   $('ivC').onclick = async () => { try { await navigator.clipboard.writeText(url); } catch (e) { $('ivU').select(); document.execCommand('copy'); } $('ivC').textContent = '已复制'; };
   if ($('ivS')) $('ivS').onclick = () => navigator.share({ title: 'Luxora', url }).catch(() => {});
 };
+const dayName = x => x.k === 'item' || x.n ? nm(x) : `${fmt(x.v)} 积分`;
+const dayCard = (x, c = '') => `<div class="dyC ${c}">${x.k === 'item' ? `${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<i>${esc(x.e || '🎁')}</i>`}<small data-raw>${esc(nm(x))}</small>` : `<b>${fmt(x.v)}</b><small>积分</small>`}</div>`;
 function paintDay(won) {
   const p = PERK, got = ME && ME.daily;
-  show(`${pageTop('每日盲盒')}<div class="d">每天免费开一次，抽到多少积分就拿多少。</div><div class="dyB"><div class="dyM"></div><div class="dyS" id="dyS">${won == null ? '<span class="dyQ">🎁</span>' : `<div class="dyC win"><b>${fmt(won)}</b><small>积分</small></div>`}</div></div>
+  show(`${pageTop('每日盲盒')}<div class="d">每天免费开一次。抽到积分马上拿，抽到奖品放进仓库。</div><div class="dyB"><div class="dyM"></div><div class="dyS" id="dyS">${won == null ? '<span class="dyQ">🎁</span>' : dayCard(won, 'win')}</div></div>
     <button class="btn dyG" id="dyG" ${got ? 'disabled' : ''}>${got ? `<span data-cd="${p.next}">${hms(p.next - nowS())}</span> <span>后再来</span>` : '免费开'}</button>
-    <h3>里面有什么</h3><div class="dyL">${p.box.map(x => `<div><b>${fmt(x.v)} 积分</b><small>${+x.o.toFixed(2)}%</small></div>`).join('')}</div>
-    <h3>最近开到的</h3>${p.log.map(x => `<div class="rnR"><i class="pl" style="background:${hue(x.who)}" data-raw>${first(x.who)}</i><div><b data-raw>${esc(x.who)}</b><small>${ago(x.at)}</small></div><strong>${fmt(x.v)} 积分</strong></div>`).join('') || '<div class="sub">还没有人开</div>'}`, true);
+    <h3>里面有什么</h3><div class="dyL">${[...p.box].sort((x, y) => y.v - x.v).map(x => `<div>${x.k === 'item' ? `${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<i>${esc(x.e || '🎁')}</i>`}<b data-raw>${esc(nm(x))}</b><small>${fmt(x.v)} 积分</small>` : `<b>${fmt(x.v)} 积分</b>`}<small>${+x.o.toFixed(3)}%</small></div>`).join('')}</div>
+    <h3>最近开到的</h3>${p.log.map(x => `<div class="rnR"><i class="pl" style="background:${hue(x.who)}" data-raw>${first(x.who)}</i><div><b data-raw>${esc(x.who)}</b><small>${ago(x.at)}</small></div><strong ${x.n ? 'data-raw' : ''}>${esc(dayName(x))}</strong></div>`).join('') || '<div class="sub">还没有人开</div>'}`, true);
   $('pgX').onclick = hide; $('dyG').onclick = openDay;
 }
 async function openDay() {
   if (!ME) return askLogin(); const b = $('dyG'); b.disabled = true; let r; try { r = await api('daily'); } catch (e) { fail(e); return; }
-  const my = ++dayRun, l = PERK.box, end = () => { if (my !== dayRun) return; dayRun++; ME = r.me; paint(); if (!$('dyS')) return; loadPerks().catch(() => {}).then(() => { if ($('dyS')) { paintDay(r.v); say(`恭喜！抽到 ${fmt(r.v)} 积分。`); } }); };
+  const my = ++dayRun, l = PERK.box, got = { ...(l[r.i] || {}), v: r.v }, end = () => { if (my !== dayRun) return; dayRun++; ME = r.me; paint(); if (!$('dyS')) return; loadPerks().catch(() => {}).then(() => { if ($('dyS')) { paintDay(got); say(got.k === 'item' ? `恭喜！抽到 ${nm(got)}，已经放进仓库。` : `恭喜！抽到 ${fmt(r.v)} 积分。`); } }); };
   if (!$('dyS')) { ME = r.me; paint(); return; }
-  const n = 30, seq = Array.from({ length: n + 4 }, (_, i) => i === n ? r.v : l[Math.floor(Math.random() * l.length)].v);
-  $('dyS').innerHTML = `<div class="dyT">${seq.map(v => `<div class="dyC"><b>${fmt(v)}</b><small>积分</small></div>`).join('')}</div>`; b.disabled = false; b.textContent = '跳过'; b.onclick = end;
+  const n = 30, seq = Array.from({ length: n + 4 }, (_, i) => i === n ? got : l[Math.floor(Math.random() * l.length)]);
+  $('dyS').innerHTML = `<div class="dyT">${seq.map(x => dayCard(x)).join('')}</div>`; b.disabled = false; b.textContent = '跳过'; b.onclick = end;
   const t = $('dyS').firstChild; t.style.transform = 'translateX(-44px)'; t.offsetWidth; t.style.transition = 'transform 3.2s cubic-bezier(.12,.7,.15,1)'; t.style.transform = `translateX(${-44 - n * 96}px)`; setTimeout(end, 3500);
 }
 $('pkDay').onclick = async () => { if (!ME) return askLogin(); try { if (!PERK) await loadPerks(); paintDay(); await loadPerks(); if ($('dyS') && !$('dyS').querySelector('.dyT')) paintDay(); } catch (e) { fail(e); } };
-async function openPerkAdmin() {
-  let p; try { p = await loadPerks(); } catch (e) { return fail(e); } editing = true; const hrs = new Set(p.slots.map(s => s.h)), bx = p.box.map(x => ({ v: x.v, w: +x.o.toFixed(2) }));
-  show(`<h2>红包、盲盒、社群</h2><h3>红包雨</h3><label class="fh"><input type="checkbox" id="qOn" ${p.on ? 'checked' : ''}><b>打开红包雨</b></label><label class="f">每一场总共多少积分<input id="qP" inputmode="decimal" value="${p.pot}"></label><label class="f">满几个人开奖<input id="qN" inputmode="numeric" value="${p.need}"></label>
-    <div class="f">几点有红包（每场开一个小时）</div><div class="qH">${Array.from({ length: 24 }, (_, h) => `<button data-q="${h}" class="${hrs.has(h) ? 'on' : ''}" data-raw>${hr(h)}</button>`).join('')}</div><div class="d" id="qS"></div>
-    <h3>每日盲盒</h3><div id="qB"></div><button class="btn alt" id="qA">＋ 加一个</button><div class="d" id="qT" style="margin-top:8px"></div>
-    <h3>社群</h3><label class="f">WhatsApp 群组链接<input id="qW" inputmode="url" placeholder="https://" value="${esc(p.wa)}"></label><label class="f">Telegram 群组链接<input id="qG" inputmode="url" placeholder="https://" value="${esc(p.tg)}"></label>
+const pkSave = async (b, msg) => { try { setPerk(await api('savePerk', b)); rainTick(); msg.textContent = '已保存，玩家马上看到'; return true; } catch (e) { msg.textContent = e.message; } };
+// back office: red packets, each with its own time, points and number of players
+async function openRainAdmin() {
+  let p; try { p = await loadPerks(); } catch (e) { return fail(e); } editing = true;
+  const l = p.slots.map(s => ({ id: s.id, n: s.n, en: s.en, t: hr(s.at), len: s.len, pot: s.pot, need: s.need }));
+  show(`<h2>红包雨</h2><label class="fh"><input type="checkbox" id="qOn" ${p.on ? 'checked' : ''}><b>打开红包雨</b></label><div class="d">每个红包每天同一个时间开。人满了，积分随机分给大家。</div>
+    <div id="qB"></div><button class="btn" id="qA" style="width:100%">＋ 创建红包</button><div class="d" id="qS" style="margin-top:10px"></div>
     <div class="res" id="qM"></div><div class="row pdR"><button class="btn alt" id="qX">返回</button><button class="btn" id="qK">保存</button></div>`, true);
-  const sum = () => { const t = +bx.reduce((s, x) => s + num(x.w), 0).toFixed(2), a = bx.reduce((s, x) => s + num(x.v) * num(x.w), 0) / 100; $('qT').innerHTML = t === 100 ? `平均每人每天拿 ${+a.toFixed(2)} 积分` : `<b style="color:var(--redt)">现在加起来 ${t}%，要刚好 100%</b>`; $('qS').textContent = `每天最多送出 ${fmt(+(num($('qP').value) * hrs.size).toFixed(2))} 积分`; };
-  const rows = () => { $('qB').innerHTML = bx.map((x, i) => `<div class="qR"><label>积分<input inputmode="decimal" data-v="${i}" value="${x.v}"></label><label>机率 %<input inputmode="decimal" data-w="${i}" value="${x.w}"></label><button class="btn alt" data-x="${i}">删除</button></div>`).join('');
-    $('qB').querySelectorAll('[data-v]').forEach(e => e.oninput = () => { bx[e.dataset.v].v = e.value; sum(); }); $('qB').querySelectorAll('[data-w]').forEach(e => e.oninput = () => { bx[e.dataset.w].w = e.value; sum(); }); $('qB').querySelectorAll('[data-x]').forEach(e => e.onclick = () => { bx.splice(+e.dataset.x, 1); rows(); }); sum(); }; rows();
-  $('qP').oninput = sum; $('qA').onclick = () => { if (bx.length < 12) bx.push({ v: '', w: '' }); rows(); }; $('qX').onclick = openPanel;
-  document.querySelectorAll('[data-q]').forEach(e => e.onclick = () => { const h = +e.dataset.q; hrs.has(h) ? hrs.delete(h) : hrs.add(h); e.classList.toggle('on'); sum(); });
-  $('qK').onclick = async () => { try { setPerk(await api('savePerk', { on: $('qOn').checked, pot: $('qP').value, need: $('qN').value, hrs: [...hrs], box: bx, wa: $('qW').value, tg: $('qG').value })); rainTick(); $('qM').textContent = '已保存'; } catch (e) { $('qM').textContent = e.message; } };
+  const sum = () => { $('qS').textContent = `每天最多送出 ${fmt(+l.reduce((s, x) => s + num(x.pot), 0).toFixed(2))} 积分`; };
+  const rows = () => {
+    $('qB').innerHTML = l.map((x, i) => `<div class="pr" data-i="${i}"><div class="li"><b>红包 ${i + 1}</b><button class="btn alt" data-x>删除</button></div><div class="q2"><label>几点开<input type="time" data-k="t" value="${esc(x.t)}"></label><label>开几分钟<input inputmode="numeric" data-k="len" value="${esc(x.len)}"></label><label>总共多少积分<input inputmode="decimal" data-k="pot" value="${esc(x.pot)}"></label><label>满几个人开奖<input inputmode="numeric" data-k="need" value="${esc(x.need)}"></label><label>名字（可以不填）<input data-k="n" maxlength="20" value="${esc(x.n || '')}"></label><label>英文名（可以不填）<input data-k="en" maxlength="30" value="${esc(x.en || '')}"></label></div></div>`).join('') || '<div class="res">还没有红包，按下面创建。</div>';
+    $('qB').querySelectorAll('[data-i]').forEach(r => { const x = l[+r.dataset.i]; r.querySelectorAll('[data-k]').forEach(e => e.oninput = () => { x[e.dataset.k] = e.value; sum(); }); r.querySelector('[data-x]').onclick = () => { l.splice(+r.dataset.i, 1); rows(); }; }); sum();
+  }; rows();
+  $('qA').onclick = () => { if (l.length >= 48) return; const z = l[l.length - 1]; l.push({ t: '', len: z ? z.len : 60, pot: z ? z.pot : 10, need: z ? z.need : 5 }); rows(); $('qB').lastElementChild.scrollIntoView({ block: 'center' }); };
+  $('qX').onclick = openPanel; $('qK').onclick = async () => { if (await pkSave({ on: $('qOn').checked, rain: l }, $('qM'))) { l.splice(0, l.length, ...PERK.slots.map(s => ({ id: s.id, n: s.n, en: s.en, t: hr(s.at), len: s.len, pot: s.pot, need: s.need }))); rows(); } };
+}
+// back office: prizes of the daily box, points or things that go to storage
+async function openDayAdmin() {
+  let p; try { p = await loadPerks(); } catch (e) { return fail(e); } editing = true;
+  const l = p.box.map(({ o, ...x }) => ({ ...x, w: +o.toFixed(3) }));
+  show(`<h2>每日盲盒</h2><div class="d">玩家每天免费开一次，机率会给玩家看到。</div><div id="qB"></div><button class="btn" id="qA" style="width:100%">＋ 添加奖品</button>
+    <div class="d" id="qT" style="margin:10px 0"></div><button class="btn alt" id="qF">自动补到 100%</button>
+    <div class="res" id="qM"></div><div class="row pdR"><button class="btn alt" id="qX">返回</button><button class="btn" id="qK">保存</button></div>`, true);
+  const tot = () => +l.reduce((s, x) => s + num(x.w), 0).toFixed(3);
+  const sum = () => { const t = tot(); $('qT').innerHTML = t === 100 ? `平均每人每天拿 ${+(l.reduce((s, x) => s + num(x.v) * num(x.w), 0) / 100).toFixed(2)} 积分` : `<b style="color:var(--redt)">现在加起来 ${t}%，要刚好 100%</b>`; $('qF').hidden = t === 100 || !l.length; };
+  const rows = () => {
+    $('qB').innerHTML = l.map((x, i) => `<div class="pr" data-i="${i}"><div class="li"><b>奖品 ${i + 1}</b><button class="btn alt" data-x>删除</button></div>
+      <div class="qI">${x.k === 'item' ? `<span class="qP">${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : esc(x.e || '🎁')}</span>` : ''}<label class="f">送什么<select data-k="k"><option value="pts">积分，马上拿</option><option value="item" ${x.k === 'item' ? 'selected' : ''}>奖品，放进仓库</option></select></label></div>
+      ${x.k === 'item' ? `<div class="q2"><label>奖品名字<input data-k="n" maxlength="40" value="${esc(x.n || '')}"></label><label>英文名（可以不填）<input data-k="en" maxlength="40" value="${esc(x.en || '')}"></label></div><label class="f">奖品图片<input id="dq${i}" type="file" accept="image/*"></label>` : ''}
+      <div class="q2"><label>${x.k === 'item' ? '卖掉值多少积分' : '多少积分'}<input inputmode="decimal" data-k="v" value="${esc(x.v)}"></label><label>机率 %<input inputmode="decimal" data-k="w" value="${esc(x.w)}"></label></div></div>`).join('');
+    $('qB').querySelectorAll('[data-i]').forEach(r => { const i = +r.dataset.i, x = l[i]; r.querySelectorAll('[data-k]').forEach(e => e.oninput = () => { x[e.dataset.k] = e.value; e.dataset.k === 'k' ? rows() : sum(); }); r.querySelector('[data-x]').onclick = () => { l.splice(i, 1); rows(); };
+      if ($('dq' + i)) wireUp($('dq' + i), $('qM'), $('qK'), id => { x.img = id; if ($('qB')) rows(); }); }); sum();
+  }; rows();
+  $('qA').onclick = () => { if (l.length >= 30) return; l.push({ k: 'item', n: '', en: '', e: '', img: '', v: '', w: '' }); rows(); $('qB').lastElementChild.scrollIntoView({ block: 'center' }); };
+  $('qF').onclick = () => { const b = l.reduce((m, x) => num(x.w) > num(m.w) ? x : m, l[0]), n = +(num(b.w) + 100 - tot()).toFixed(3); if (n <= 0) { $('qM').textContent = '太多了，请先改小一点'; return; } b.w = n; $('qM').textContent = ''; rows(); };
+  $('qX').onclick = openPanel; $('qK').onclick = () => pkSave({ box: l }, $('qM'));
+}
+async function openGroupAdmin() {
+  let p; try { p = await loadPerks(); } catch (e) { return fail(e); } editing = true;
+  show(`<h2>社群</h2><label class="f">WhatsApp 群组链接<input id="qW" inputmode="url" placeholder="https://" value="${esc(p.wa)}"></label><label class="f">Telegram 群组链接<input id="qG" inputmode="url" placeholder="https://" value="${esc(p.tg)}"></label><div class="res" id="qM"></div><div class="row"><button class="btn alt" id="qX">返回</button><button class="btn" id="qK">保存</button></div>`);
+  $('qX').onclick = openPanel; $('qK').onclick = () => pkSave({ wa: $('qW').value, tg: $('qG').value }, $('qM'));
 }
 $('accBtn').onclick = () => {
   if (!ME) return askLogin();
@@ -552,9 +582,9 @@ function openPanel() {
   const card = (id, t, d) => `<button class="btn alt pn" id="${id}">${t}<span>${d}</span></button>`;
   show(`<h2>后台 · Main</h2><div class="d">你是最高级，全部都可以控制。</div>
     ${ME.noVolume ? '<div class="warn">还没有加 Volume：每次更新，户口、积分和设置都会清空。请在 Railway 给 luxora 加 Volume，路径填 /data。</div>' : ''}
-    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnF', '节日气氛', '圣诞、新年、开斋节、屠妖节等，自动换装饰')}${card('pnQ', '红包、盲盒、社群', '红包雨、每日盲盒、群组链接')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
+    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnF', '节日气氛', '圣诞、新年、开斋节、屠妖节等，自动换装饰')}${card('pnQ', '红包雨', '创建红包：几点开、多少积分、几个人')}${card('pnD', '每日盲盒', '添加奖品、图片、机率')}${card('pnW', '社群', 'WhatsApp 和 Telegram 群组链接')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
     <div class="row"><button class="btn alt" id="pnS">给自己加 100 积分</button><button class="btn alt" id="pnX">关闭</button></div>`);
-  $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnF').onclick = openFest; $('pnQ').onclick = openPerkAdmin; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = () => openPkAdmin(); $('pnX').onclick = hide;
+  $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnF').onclick = openFest; $('pnQ').onclick = openRainAdmin; $('pnD').onclick = openDayAdmin; $('pnW').onclick = openGroupAdmin; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = () => openPkAdmin(); $('pnX').onclick = hide;
   $('pnS').onclick = async () => { try { await api('points', { id: 'main', n: 100 }); apply(await api('me')); } catch (e) { fail(e); } };
 }
 async function openUsers(role) {

@@ -238,27 +238,32 @@ const passOk = p => { if (typeof p !== 'string' || p.length < 6 || p.length > 10
 const row = (id, u) => ({ id, name: u.name, role: u.role, ok: u.ok, pts: u.pts, by: u.by, log: (u.log || []).slice(0, 5) });
 
 // ---------- red packets, daily box, group links (virtual points only)
-// a red packet opens on the hour (Malaysia time) for one hour; as soon as enough players joined, its points are split at random
+// a red packet opens every day at its own time (Malaysia time) for as long as Main set; as soon as enough players joined, its points are split at random
 if (!db.perk) db.perk = { on: false, pot: 10, need: 5, hrs: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21], wa: '', tg: '', box: [{ v: 50, w: 1 }, { v: 20, w: 4 }, { v: 10, w: 15 }, { v: 5, w: 20 }, { v: 2, w: 60 }] };
 if (!db.rain) db.rain = {};
+if (!db.perk.rain) { // from "hours + one amount" to separate packets
+  db.perk.rain = (db.perk.hrs || []).map(h => ({ id: 'h' + h, n: '', at: h * 60, len: 60, pot: db.perk.pot, need: db.perk.need }));
+  for (const k of Object.keys(db.rain)) { const m = /^(\S+) (\d+)$/.exec(k); if (m) { db.rain[`${m[1]} h${m[2]}`] = db.rain[k]; delete db.rain[k]; } }
+  delete db.perk.hrs; delete db.perk.pot; delete db.perk.need;
+}
 if (!db.dlog) db.dlog = [];
-const myNow = () => new Date(Date.now() + 8 * 3600e3), dayAt = k => new Date(myNow().getTime() + k * 864e5).toISOString().slice(0, 10), slotAt = (d, h) => Date.parse(`${d}T00:00:00Z`) - 8 * 3600e3 + h * 3600e3;
+const myNow = () => new Date(Date.now() + 8 * 3600e3), dayAt = k => new Date(myNow().getTime() + k * 864e5).toISOString().slice(0, 10), slotAt = (d, m) => Date.parse(`${d}T00:00:00Z`) - 8 * 3600e3 + m * 60e3;
 function splitPot(pot, n) { // everyone gets at least 0.01, the rest at random
   const c = Math.round(pot * 100) - n, g = Array.from({ length: n }, () => -Math.log(1 - rnd())), t = g.reduce((a, b) => a + b, 0) || 1, o = g.map(x => 1 + Math.floor(c * x / t));
   o[crypto.randomInt(n)] += c + n - o.reduce((a, b) => a + b, 0); return o.map(x => r2(x / 100));
 }
 const perks = w => {
-  const p = db.perk, t = p.box.reduce((s, x) => s + x.w, 0), see = (d, h) => { const s = db.rain[`${d} ${h}`]; return s ? { n: s.in.length, need: s.need, pot: s.pot, done: !!s.done, mine: !!(w && s.in.some(q => q.id === w.id)), in: s.in.map(q => ({ who: mask(q.n), at: q.at, v: q.v, me: w && q.id === w.id || undefined })) } : { n: 0, need: p.need, pot: p.pot, in: [] }; };
-  return { now: Date.now(), on: p.on, pot: p.pot, need: p.need, wa: p.wa, tg: p.tg, next: slotAt(dayAt(1), 0), box: p.box.map(x => ({ v: x.v, o: x.w / t * 100 })), log: db.dlog,
-    slots: p.hrs.map(h => ({ h, from: slotAt(today(), h), to: slotAt(today(), h + 1), day: see(today(), h), old: see(dayAt(-1), h) })) };
+  const p = db.perk, t = p.box.reduce((q, x) => q + x.w, 0), see = (d, x) => { const s = db.rain[`${d} ${x.id}`]; return s ? { n: s.in.length, need: s.need, pot: s.pot, done: !!s.done, mine: !!(w && s.in.some(q => q.id === w.id)), in: s.in.map(q => ({ who: mask(q.n), at: q.at, v: q.v, me: w && q.id === w.id || undefined })) } : { n: 0, need: x.need, pot: x.pot, in: [] }; };
+  return { now: Date.now(), on: p.on, wa: p.wa, tg: p.tg, next: slotAt(dayAt(1), 0), box: p.box.map(({ w: q, ...x }) => ({ ...x, o: q / t * 100 })), log: db.dlog,
+    slots: p.rain.map(x => ({ ...x, from: slotAt(today(), x.at), to: slotAt(today(), Math.min(1440, x.at + x.len)), day: see(today(), x), old: see(dayAt(-1), x) })) };
 };
 
 const API = {
   perks: { any: 1, fn: w => perks(w) },
   rainJoin: { fn: (w, b) => {
-    const p = db.perk, h = Math.floor(num(b.h, 23)), d = today(); if (!p.on || !p.hrs.includes(h)) throw new Bad('红包雨还没有开');
-    const now = Date.now(); if (now < slotAt(d, h)) throw new Bad('还没到时间'); if (now >= slotAt(d, h + 1)) throw new Bad('这一场已经过了');
-    const k = `${d} ${h}`, s = db.rain[k] || (db.rain[k] = { pot: p.pot, need: p.need, in: [] });
+    const p = db.perk, x = p.rain.find(x => x.id === b.id), d = today(); if (!p.on || !x) throw new Bad('红包雨还没有开');
+    const now = Date.now(); if (now < slotAt(d, x.at)) throw new Bad('还没到时间'); if (now >= slotAt(d, Math.min(1440, x.at + x.len))) throw new Bad('这一场已经过了');
+    const k = `${d} ${x.id}`, s = db.rain[k] || (db.rain[k] = { pot: x.pot, need: x.need, in: [] });
     if (s.done) throw new Bad('红包已经被抢完了'); if (s.in.some(q => q.id === w.id)) throw new Bad('你已经参加了');
     s.in.push({ id: w.id, n: w.u.name, at: now });
     if (s.in.length >= s.need) { s.done = 1; const o = splitPot(s.pot, s.in.length); s.in.forEach((q, i) => { const u = db.users[q.id]; q.v = o[i]; if (u) u.pts = r2(u.pts + o[i]); }); }
@@ -267,11 +272,23 @@ const API = {
   } },
   savePerk: { role: ['main'], fn: (w, b) => {
     const link = v => { v = String(v || '').trim().slice(0, 300); if (!v) return ''; let u; try { u = new URL(v); } catch (e) {} if (!u || u.protocol !== 'https:') throw new Bad('群组的链接要用 https:// 开头'); return u.href; };
-    const need = Math.floor(num(b.need, 500)), pot = r2(num(b.pot, 1e5)), hrs = [...new Set((Array.isArray(b.hrs) ? b.hrs : []).map(Number).filter(h => Number.isInteger(h) && h >= 0 && h < 24))].sort((x, y) => x - y);
-    if (need < 1) throw new Bad('要写几个人开奖'); if (pot * 100 < need) throw new Bad('红包积分太少，不够分'); if (b.on && !hrs.length) throw new Bad('最少选一个时间');
-    const box = (Array.isArray(b.box) ? b.box : []).slice(0, 12).map(x => ({ v: r2(num(x && x.v, 1e5)), w: num(x && x.w, 100) })).filter(x => x.v > 0 && x.w > 0);
-    if (!box.length || Math.abs(box.reduce((s, x) => s + x.w, 0) - 100) > 0.011) throw new Bad('每日盲盒的机率加起来要 100%');
-    db.perk = { on: !!b.on, pot, need, hrs, wa: link(b.wa), tg: link(b.tg), box }; save(); return perks(w);
+    const p = { ...db.perk };
+    if (Array.isArray(b.rain)) {
+      p.on = !!b.on; const ids = new Set();
+      p.rain = b.rain.slice(0, 48).map(x => {
+        x = x || {}; const m = /^(\d\d):(\d\d)$/.exec(x.t || ''), at = m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : -1, need = Math.floor(num(x.need, 500)), pot = r2(num(x.pot, 1e5)), len = Math.floor(num(x.len, 1440));
+        if (at < 0) throw new Bad('每个红包都要选时间'); if (len < 1) throw new Bad('要写开几分钟'); if (need < 1) throw new Bad('要写几个人开奖'); if (Math.round(pot * 100) < need) throw new Bad('红包积分太少，不够分');
+        const id = /^[a-z0-9]{2,12}$/.test(x.id || '') && !ids.has(x.id) ? x.id : crypto.randomBytes(4).toString('hex'); ids.add(id); return { id, n: txt(x.n, 20), en: txt(x.en, 30), at, len, pot, need };
+      }).sort((x, y) => x.at - y.at);
+      if (p.on && !p.rain.length) throw new Bad('先创建一个红包');
+    }
+    if (Array.isArray(b.box)) {
+      p.box = b.box.slice(0, 30).map(x => ({ k: x && x.k === 'item' ? 'item' : 'pts', n: txt(x && x.n), en: txt(x && x.en), e: txt(x && x.e, 8), img: imgId(x && x.img), v: r2(num(x && x.v, 1e5)), w: num(x && x.w, 100) }));
+      if (!p.box.length) throw new Bad('最少放一个奖品'); if (p.box.some(x => x.k === 'item' && !x.n)) throw new Bad('每个奖品都要有名字'); if (p.box.some(x => !x.v)) throw new Bad('每个奖品都要写多少积分');
+      if (Math.abs(p.box.reduce((q, x) => q + x.w, 0) - 100) > 0.011) throw new Bad('每日盲盒的机率加起来要 100%');
+    }
+    if ('wa' in b || 'tg' in b) { p.wa = link(b.wa); p.tg = link(b.tg); }
+    db.perk = p; save(); return perks(w);
   } },
   // ---- players
   me: { any: 1, fn: w => (w && seen(w.id, w.u), { me: w ? me(w.id, w.u) : null, shop: shop(w && w.u), setup: !MAIN_PASS }) },
@@ -323,8 +340,9 @@ const API = {
   } },
   daily: { fn: w => {
     if (w.u.daily === today()) throw new Bad('今天已经领了');
-    const l = db.perk.box; let q = rnd() * l.reduce((s, x) => s + x.w, 0); const i = Math.max(0, l.findIndex(x => (q -= x.w) < 0)), v = l[i].v;
-    w.u.daily = today(); w.u.pts = r2(w.u.pts + v); if (w.u.role === 'user') { db.dlog.unshift({ who: mask(w.u.name), at: Date.now(), v }); db.dlog = db.dlog.slice(0, 20); }
+    const l = db.perk.box; let q = rnd() * l.reduce((s, x) => s + x.w, 0); const i = Math.max(0, l.findIndex(x => (q -= x.w) < 0)), x = l[i], v = x.v, item = x.k === 'item';
+    if (item && w.u.bag.length >= BAG_MAX) throw new Bad('仓库满了，请先卖掉一些东西');
+    w.u.daily = today(); if (item) w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e || '🎁', img: x.img, v }); else w.u.pts = r2(w.u.pts + v); if (w.u.role === 'user') { db.dlog.unshift({ who: mask(w.u.name), at: Date.now(), v, ...(item ? { n: x.n, en: x.en } : {}) }); db.dlog = db.dlog.slice(0, 20); }
     save(); return { me: me(w.id, w.u), v, i };
   } },
   feed: { any: 1, fn: () => ({ feed: spFeed() }) },
