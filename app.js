@@ -116,7 +116,7 @@ const ICON = {
 // a round picture with the first letter of a name; the colour goes by the name
 const HUE = ['#5b3b8c', '#b3402f', '#1f6f64', '#9a6a12', '#2e5aa8', '#8c2f63'], hue = n => HUE[[...String(n)].reduce((a, c) => a + c.codePointAt(0), 0) % HUE.length], first = n => esc([...String(n || '?')][0].toUpperCase());
 function renderWins() {
-  const l = SHOP.wins || [], box = $('wins'); last = SHOP.last || [], k = JSON.stringify([l[0] && l[0].at, l.length, last]); box.hidden = !(l.length || last.length) || CAT === '卡牌'; if (box.hidden) return;
+  const l = SHOP.wins || [], box = $('wins'), last = SHOP.last || [], k = JSON.stringify([l[0] && l[0].at, l.length, last]); box.hidden = !(l.length || last.length) || CAT === '卡牌'; if (box.hidden) return;
   const h = `${l.length ? `<h3>恭喜中 SP</h3><div>${l.map(x => `<div class="wn"><i class="pl" style="font-style:normal;background:${hue(x.who)}" data-raw>${first(x.who)}</i><div><b data-raw>${esc(x.who)}</b><span><em>SP</em>${fmt(x.v)} 积分</span></div>${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span class="te">${esc(x.e || '🎁')}</span>`}</div>`).join('')}</div>` : ''}<button id="allGot"><b>全部玩家中的 SP</b><span>${last.map(x => x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<i>${esc(x.e || '🎁')}</i>`).join('')}</span><em>看全部 ›</em></button>`;
   if (box.dataset.k !== k) { box.dataset.k = k; box.innerHTML = h; $('allGot').onclick = openFeed; }
 }
