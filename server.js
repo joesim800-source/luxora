@@ -292,6 +292,15 @@ function festNow() {
 }
 const festAll = () => ({ mode: db.fest.mode, items: Object.keys(FEST).map(k => { const i = festItem(k); return { k, on: i.on, b: i.b, a: i.a, zh: i.zh, en: i.en, date: festNext(k), fixed: !!FEST[k].md }; }) });
 const fails = new Map();
+// counts per key inside a time window; true = over the limit
+const hits = new Map();
+const over = (key, max, ms) => { const t = Date.now(), h = hits.get(key); if (!h || t - h.t > ms) { hits.set(key, { n: 1, t, ms }); return false; } return ++h.n > max; };
+setInterval(() => { const t = Date.now(); for (const [k, h] of hits) if (t - h.t > h.ms) hits.delete(k); for (const [k, f] of fails) if (t - f.t > 10 * 60e3) fails.delete(k); }, 60e3).unref();
+const ipOf = req => String(req.headers['x-real-ip'] || req.socket.remoteAddress || '');
+const deviceOf = req => { const u = String(req.headers['user-agent'] || ''); return (/iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Macintosh/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : '?') + (/Edg\//.test(u) ? ' Edge' : /Firefox|FxiOS/.test(u) ? ' Firefox' : /Chrome|CriOS/.test(u) ? ' Chrome' : /Safari/.test(u) ? ' Safari' : ''); };
+// wrong passwords on accounts that exist, newest first, for Main's safety page
+if (!db.bad) db.bad = [];
+const noteBad = (id, req) => { const d = deviceOf(req), x = db.bad[0]; if (x && x.id === id && x.d === d && Date.now() - x.at < 10 * 60e3) { x.n++; x.at = Date.now(); } else { db.bad.unshift({ id, d, n: 1, at: Date.now() }); db.bad = db.bad.slice(0, 30); } save(); };
 const cookie = (req, tok, age) => `sid=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}` + (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
 
 function target(who, id) { // an account that `who` may manage
@@ -300,7 +309,7 @@ function target(who, id) { // an account that `who` may manage
   if (who.u.role !== 'main' && (u.role !== 'user' || u.by !== who.id)) throw new Bad('你不能管理这个户口', 403);
   return u;
 }
-const endSessions = id => { for (const [k, s] of Object.entries(db.sessions)) if (s.id === id) delete db.sessions[k]; };
+const endSessions = (id, but) => { for (const [k, s] of Object.entries(db.sessions)) if (s.id === id && k !== but) delete db.sessions[k]; };
 const passOk = p => { if (typeof p !== 'string' || p.length < 6 || p.length > 100) throw new Bad('密码最少 6 个字'); return p; };
 const row = (id, u) => ({ id, name: u.name, role: u.role, ok: u.ok, pts: u.pts, by: u.by, log: (u.log || []).slice(0, 5) });
 
@@ -388,23 +397,30 @@ const API = {
     const id = txt(b.id, 20).toLowerCase(), pw = String(b.pw || '').slice(0, 100);
     const key = (req.headers['x-real-ip'] || req.socket.remoteAddress) + '|' + id, f = fails.get(key) || { n: 0, t: 0 };
     if (f.n >= 6 && Date.now() - f.t < 10 * 60e3) throw new Bad('试太多次了，请等 10 分钟再试', 429);
+    // one address trying many names, or many addresses trying one name
+    if (over('ip|' + ipOf(req), 40, 10 * 60e3)) throw new Bad('试太多次了，请等 10 分钟再试', 429);
+    if (((hits.get('acc|' + id) || {}).n || 0) >= 40 && Date.now() - hits.get('acc|' + id).t < 10 * 60e3) throw new Bad('试太多次了，请等 10 分钟再试', 429);
     let u = null;
     if (id === MAIN) { if (MAIN_PASS && same(pw, MAIN_PASS)) u = mainUser(); }
     else { const x = Object.hasOwn(db.users, id) ? db.users[id] : null; const h = await hash(pw, x ? x.salt : 'x'); if (x && same(h, x.hash)) u = x; }
-    if (!u) { if (fails.size > 5000) fails.clear(); fails.set(key, { n: Date.now() - f.t < 10 * 60e3 ? f.n + 1 : 1, t: Date.now() }); throw new Bad('用户名或密码不对', 401); }
+    if (!u) { over('acc|' + id, 40, 10 * 60e3); if (id === MAIN || Object.hasOwn(db.users, id)) noteBad(id, req); if (fails.size > 5000) fails.clear(); fails.set(key, { n: Date.now() - f.t < 10 * 60e3 ? f.n + 1 : 1, t: Date.now() }); throw new Bad('用户名或密码不对', 401); }
     if (!u.ok) throw new Bad('这个户口停用了，请联系管理员', 403);
     fails.delete(key); seen(id, u, true);
     const tok = crypto.randomBytes(24).toString('hex');
     for (const [k, s] of Object.entries(db.sessions)) if (s.exp < Date.now()) delete db.sessions[k];
-    db.sessions[sha(tok)] = { id, exp: Date.now() + 30 * 864e5, mp: id === MAIN ? sha(MAIN_PASS) : undefined };
+    db.sessions[sha(tok)] = { id, exp: Date.now() + 30 * 864e5, mp: id === MAIN ? sha(MAIN_PASS) : undefined, at: Date.now(), d: deviceOf(req) };
     res.setHeader('Set-Cookie', cookie(req, tok, 30 * 86400)); save();
     return { me: me(id, u), shop: shop(u) };
   } },
   logout: { any: 1, fn: (w, b, req, res) => { if (w) delete db.sessions[w.key]; res.setHeader('Set-Cookie', cookie(req, '', 0)); save(); return {}; } },
+  // ---- safety page of Main
+  sec: { role: ['main'], fn: w => ({ weak: MAIN_PASS.length < 12, bad: db.bad.slice(0, 15), backups: backups().length, on: Object.entries(db.sessions).filter(([, s]) => s.id === MAIN && s.exp > Date.now()).map(([k, s]) => ({ me: k === w.key || undefined, d: s.d || '', at: s.at || s.exp - 30 * 864e5 })).sort((a, b) => !!b.me - !!a.me || b.at - a.at) }) },
+  secOut: { role: ['main'], fn: w => { endSessions(MAIN, w.key); save(); return {}; } },
   password: { fn: async (w, b) => {
     if (w.id === MAIN) throw new Bad('Main 的密码要在 Railway 的 Variables 改');
-    if (!same(await hash(String(b.old || ''), w.u.salt), w.u.hash)) throw new Bad('旧密码不对');
-    w.u.hash = await hash(passOk(b.pw), w.u.salt); save(); return {};
+    if (over('pw|' + w.id, 8, 10 * 60e3)) throw new Bad('试太多次了，请等 10 分钟再试', 429);
+    if (!same(await hash(String(b.old || '').slice(0, 100), w.u.salt), w.u.hash)) throw new Bad('旧密码不对');
+    w.u.hash = await hash(passOk(b.pw), w.u.salt); endSessions(w.id, w.key); save(); return {}; // the other phones are signed out
   } },
   draw: { fn: (w, b) => {
     const box = db.boxes.find(x => x.id === b.box), n = [3, 5, 10].includes(b.n) ? b.n : 1; if (!box) throw new Bad('找不到这个盲盒');
@@ -582,8 +598,16 @@ const body = req => new Promise((ok, no) => { let n = 0; const c = []; req.on('d
 const PAGE = { '/': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/music.js': ['music.js', 'text/javascript; charset=utf-8'], '/lang.js': ['lang.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'], '/icon.png': ['icon.png', 'image/png'] };
 const MANIFEST = JSON.stringify({ name: 'Luxora', short_name: 'Luxora', id: '/', start_url: '/?app=3', display: 'standalone', background_color: '#0c0a14', theme_color: '#0c0a14', icons: ['any', 'maskable'].map(purpose => ({ src: '/icon.png?v=3', sizes: '512x512', type: 'image/png', purpose })) });
 
-http.createServer(async (req, res) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'same-origin');
+// one copy of all data per day, the last 7 are kept
+const BAK = path.join(DIR, 'backup'), backups = () => { try { return fs.readdirSync(BAK).filter(f => /^data-\d{4}-\d\d-\d\d\.json$/.test(f)).sort(); } catch (e) { return []; } };
+function backup() { try { const f = path.join(BAK, `data-${today()}.json`); fs.mkdirSync(BAK, { recursive: true }); if (fs.existsSync(f) || !Object.keys(db.users).length) return; fs.writeFileSync(f + '.tmp', JSON.stringify(db)); fs.renameSync(f + '.tmp', f); backups().slice(0, -7).forEach(x => fs.unlinkSync(path.join(BAK, x))); } catch (e) { console.error('backup failed', e.message); } }
+backup(); setInterval(backup, 30 * 60e3).unref();
+// the browser runs only the scripts of this site: the files, and the ones written in index.html (known by their fingerprint)
+const INLINE = [...fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
+const CSP = `default-src 'self'; script-src 'self' ${INLINE}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
+const server = http.createServer(async (req, res) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'same-origin'); res.setHeader('Content-Security-Policy', CSP); res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()'); res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  if (req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   const url = req.url.split('?')[0];
   const json = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
   try {
@@ -591,7 +615,9 @@ http.createServer(async (req, res) => {
       const name = url.slice(5), a = Object.hasOwn(API, name) && API[name];
       if (!a) throw new Bad('没有这个功能', 404);
       if (req.method !== 'POST' || !/^application\/json/.test(req.headers['content-type'] || '')) throw new Bad('不支持', 405);
-      const b = await body(req), w = session(req);
+      if (req.headers['sec-fetch-site'] === 'cross-site') throw new Bad('不支持', 403); // other websites cannot press buttons here
+      const w = session(req); if (over('req|' + ipOf(req), +process.env.IP_RATE || 3000, 60e3) || (w && over('usr|' + w.id, +process.env.USER_RATE || 600, 60e3))) throw new Bad('按太快了，请等一分钟', 429);
+      const b = await body(req);
       if (!a.any && !w) throw new Bad('请先登录', 401);
       if (a.role && !a.role.includes(w.u.role)) throw new Bad('你没有权限', 403);
       return json(200, await a.fn(w, b, req, res));
@@ -606,4 +632,6 @@ http.createServer(async (req, res) => {
     if (!(e instanceof Bad)) console.error(e);
     if (!res.headersSent) json(e instanceof Bad ? e.code : 500, { error: e instanceof Bad ? e.message : '服务器出错，请再试一次' });
   }
-}).listen(PORT, '0.0.0.0', () => { console.log('Luxora on ' + PORT + ', data in ' + DIR); if (!MAIN_PASS) console.log('Set MAIN_PASSWORD to sign in as main'); });
+});
+server.requestTimeout = 30e3; server.headersTimeout = 15e3; server.keepAliveTimeout = 65e3; server.maxRequestsPerSocket = 0;
+server.listen(PORT, '0.0.0.0', () => { console.log('Luxora on ' + PORT + ', data in ' + DIR); if (!MAIN_PASS) console.log('Set MAIN_PASSWORD to sign in as main'); });

@@ -672,10 +672,20 @@ function openPanel() {
   const card = (id, t, d) => `<button class="btn alt pn" id="${id}">${t}<span>${d}</span></button>`;
   show(`<h2>后台 · Main</h2><div class="d">你是最高级，全部都可以控制。</div>
     ${ME.noVolume ? '<div class="warn">还没有加 Volume：每次更新，户口、积分和设置都会清空。请在 Railway 给 luxora 加 Volume，路径填 /data。</div>' : ''}
-    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnF', '节日气氛', '圣诞、新年、开斋节、屠妖节等，自动换装饰')}${card('pnQ', '红包', '创建红包：几点开、多少积分、几个人')}${card('pnD', '每日盲盒', '添加奖品、图片、机率')}${card('pnW', '社群', 'WhatsApp 和 Telegram 群组链接')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
+    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnZ', '安全', '谁登录了 Main、谁试错密码')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnF', '节日气氛', '圣诞、新年、开斋节、屠妖节等，自动换装饰')}${card('pnQ', '红包', '创建红包：几点开、多少积分、几个人')}${card('pnD', '每日盲盒', '添加奖品、图片、机率')}${card('pnW', '社群', 'WhatsApp 和 Telegram 群组链接')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
     <div class="row"><button class="btn alt" id="pnS">给自己加 100 积分</button><button class="btn alt" id="pnX">关闭</button></div>`);
-  $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnF').onclick = openFest; $('pnQ').onclick = openRainAdmin; $('pnD').onclick = openDayAdmin; $('pnW').onclick = openGroupAdmin; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = () => openPkAdmin(); $('pnX').onclick = hide;
+  $('pnZ').onclick = openSec; $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnF').onclick = openFest; $('pnQ').onclick = openRainAdmin; $('pnD').onclick = openDayAdmin; $('pnW').onclick = openGroupAdmin; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = () => openPkAdmin(); $('pnX').onclick = hide;
   $('pnS').onclick = async () => { try { await api('points', { id: 'main', n: 100 }); apply(await api('me')); } catch (e) { fail(e); } };
+}
+async function openSec() {
+  let j; try { j = await api('sec'); } catch (e) { return fail(e); } editing = false; const others = j.on.filter(x => !x.me).length;
+  show(`<h2>安全</h2>${j.weak ? '<div class="warn">Main 的密码太短，容易被猜到。请到 Railway 的 Variables 改长一点，最少 12 个字。</div>' : ''}
+    <h3>现在登录着 Main 的手机</h3>${j.on.map(x => `<div class="rnR ${x.me ? 'me' : ''}"><div><b data-raw>${esc(x.d) || '?'}</b><small>${ago(x.at)}</small></div><strong>${x.me ? '这一台' : ''}</strong></div>`).join('')}
+    <div class="d" style="margin-top:8px">有不认识的手机，就按下面，然后去 Railway 改 Main 的密码。</div>${others ? '<button class="btn" id="zOut">其他手机全部登出</button>' : ''}
+    <h3>最近试错密码的</h3>${j.bad.map(x => `<div class="rnR"><div><b data-raw>${esc(x.id)}</b><small><span data-raw>${esc(x.d)}</span> · <span>${ago(x.at)}</span></small></div><strong>错 ${x.n} 次</strong></div>`).join('') || '<div class="sub">没有人试错</div>'}
+    <h3>备份</h3><div class="d">每天自动备份一次，留最近 7 天。现在有 ${j.backups} 份。</div>
+    <div class="row pdR"><button class="btn alt" id="zX">返回</button></div>`, true);
+  $('zX').onclick = openPanel; if ($('zOut')) twice($('zOut'), '再按一次确认全部登出', async () => { try { await api('secOut'); openSec(); } catch (e) { fail(e); } });
 }
 async function openUsers(role) {
   editing = true;
