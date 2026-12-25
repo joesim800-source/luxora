@@ -304,3 +304,4 @@ nav.bar{padding-top:8px}nav.bar button{color:#9a9fa3;font-size:13px;font-weight:
 .rmB{position:sticky;bottom:0;margin:0 -18px;padding:10px 18px calc(14px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);z-index:3}.rmB .btn{width:100%;padding:16px;font-size:18px;color:var(--gold)}.rmB small{font-size:13px;font-weight:600;color:#cfc8dd}
 .rmG.g4{grid-template-columns:repeat(4,1fr);gap:8px}.rmG.g4 .te{font-size:38px}
 .rmG .pw{height:auto;width:100%;margin:0 0 6px}
+.addT{display:block;width:100%;margin:8px 0 14px}

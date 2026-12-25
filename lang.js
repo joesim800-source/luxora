@@ -14,6 +14,8 @@ document.addEventListener('click', e => {
 });
 
 const DICT = {
+  '已经 20 个奖品，最多就 20 个': '20 prizes, the most allowed',
+  '每人随机拿一个，人人有奖。同一种有几个，每轮随机出 1 个。': 'Everyone gets one at random. Where a tier has several prizes, one of them is drawn each round.',
   '准备好': 'Ready', '‹ 上一轮': '‹ Last', '下一轮 ›': 'Next ›', '对战记录': 'History', '加入对战': 'Join', '已参加，等人齐': 'Joined, waiting for players', '满人了': 'Full', '回到现在这一轮': 'Back to this round', '还没有对战记录': 'No games yet', '拿到 SP：': 'got SP: ', '第': 'Round', '轮': '', '每人随机拿一个，人人有奖。': 'Everyone gets one at random.',
   '其他奖品已经 100%，请改小一点': 'The other prizes already add up to 100%. Please lower them', '其他奖品的机率已经 100%，“每抽 1 次出 1 次”的没有位子，请把别的改小': 'The other prizes already add up to 100%, so there is no room for the everyday prize. Please lower them',
   '积分随机': 'Random points', '有些人会没有': 'some players get none', '这次没抢到': 'Nothing this time', '没抢到': 'Nothing', '一人最多（0=不限）': 'Most per player (0 = no limit)', '多少 % 的人拿不到': '% of players who get none',
@@ -64,7 +66,7 @@ const DICT = {
   '下载 Luxora App': 'Get the Luxora app', '装到手机桌面，一按就开': 'On your home screen, one tap to open', '下载': 'Install', '复制网址': 'Copy address', '已复制': 'Copied',
   '音乐：开': 'Music: on', '音乐：关': 'Music: off',
   '中了 SP 以后，隔几抽才出下一个 SP（全部玩家一起算）': 'Draws between one SP and the next (all players together)', '最少几抽': 'At least', '最多几抽': 'At most', '在这两个数字之间随机出一个 SP。两个都填 0 = 不隔，SP 照自己的次数或机率出。': 'The next SP comes at random between these two numbers. Both 0 = off, SP then follow their own count or odds.', 'SP 隔几抽：后面的数字要比前面大': 'SP pacing: the second number must be larger than the first', '有人抽中 SP 之后，要隔一段才会再出 SP。显示的是平均机率。': 'After someone wins an SP, there is a pause before the next SP. Chances shown are averages.',
-  '“人人有奖”是人齐后，SP、A、B、C 奖品随机分给大家，一人一个。': '“Everyone wins”: when the table is full, the SP, A, B and C prizes are dealt at random, one each.', '玩法': 'How it is played', '一个人赢': 'One winner', '人人有奖（SP、A、B、C 随机分）': 'Everyone wins (SP, A, B, C dealt at random)', 'SP 的积分要最大，然后 A、B、C': 'SP must be worth the most, then A, B, C',
+  '“人人有奖”是人齐后，SP、A、B、C 奖品随机分给大家，一人一个。同一种可以放几个，每一轮随机出其中一个。': '“Everyone wins”: when the table is full, the SP, A, B and C prizes are dealt at random, one each. A tier can hold several prizes; one of them is drawn each round.', '玩法': 'How it is played', '一个人赢': 'One winner', '人人有奖（SP、A、B、C 随机分）': 'Everyone wins (SP, A, B, C dealt at random)', 'SP 的积分要最大，然后 A、B、C': 'SP must be worth the most, then A, B, C',
   '恭喜中 SP': 'Latest SP wins', '全部玩家中的 SP': 'Everyone\'s SP wins', '看全部 ›': 'See all ›', '谁中了 SP 都在这里，大家都看得到。': 'Every SP win is here, and everyone can see it.', '还没有人中 SP': 'No SP wins yet', '刚刚': 'Just now', '赢全部': 'Winner takes all', '人人有奖': 'Everyone wins',
   '显示的是平均机率。': 'Chances shown are averages.', '自动：开': 'Auto: on', '自动：关': 'Auto: off', '一共': 'Total', '抽': 'draws', '自动开了。按下面抽几次，就会一直抽，直到你按停或积分不够。': 'Auto is on. Tap a draw button and it keeps drawing until you press Stop or run out of points.',
   '换成白天模式': 'Switch to day mode', '换成夜间模式': 'Switch to night mode',
@@ -75,6 +77,7 @@ const DICT = {
   '热浪传说': 'Heatwave Legend', '火凤凰系列': 'Phoenix series', '火凤凰': 'Phoenix', '月影卡': 'Moonshadow Card', '海浪卡': 'Ocean Card', '星光卡': 'Starlight Card', '草叶卡': 'Leaf Card', '小礼物': 'Small Gift', '食光宝盒': 'Snack Time Box', '零食主题': 'Snack theme', '零食大礼包': 'Mega Snack Pack', '巧克力礼盒': 'Chocolate Gift Box', '饼干盒': 'Cookie Box', '糖果': 'Candy', '陀螺战斗赏': 'Spinner Battle', '玩具主题': 'Toy theme', '传说陀螺': 'Legend Spinner', '金属陀螺': 'Metal Spinner', '发射器': 'Launcher', '贴纸': 'Sticker', '星海对决': 'Star Duel', '火焰竞技': 'Flame Arena', '月影神秘': 'Moon Mystery'
 };
 const PAT = [
+  [/^\+ 加 (SP|A|B|C) 奖品$/, '+ Add $1 prize'],
   [/^第 (\d+) 轮$/, 'Round $1'], [/^奖品（(\d+)）$/, 'Prizes ($1)'], [/^每一轮从 (\d+) 个奖品里转出 1 个。$/, 'Each round spins 1 of $1 prizes.'], [/^赢的人拿走 ([\d.]+) 积分$/, 'The winner takes $1 pts'],
   [/^其他合计 ([\d.]+)%，剩下的 ([\d.]+)% 给每抽都出的那个$/, 'Others add up to $1%; the everyday prize takes the other $2%'],
   [/^每人最多 ([\d.]+) 积分$/, 'Up to $1 pts each'], [/^人太少：(\d+) 个人，每人最多 ([\d.]+)，只能送 ([\d.]+) 积分$/, 'Too few players: $1 players at most $2 each can only take $3 pts'],
