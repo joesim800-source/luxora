@@ -14,6 +14,7 @@ document.addEventListener('click', e => {
 });
 
 const DICT = {
+  '平分奖品': 'Share all', '平分奖品（全部奖品随机分给大家）': 'Share all (every prize is dealt out at random)', '“平分奖品”是人齐后，全部奖品随机分给大家，每人一样多。': '"Share all": when everyone is in, all prizes are dealt out at random, the same number each.', '奖品最少要跟玩家一样多': 'There must be at least as many prizes as players', '平分奖品：奖品最少要跟玩家一样多': 'Share all: there must be at least as many prizes as players',
   '已经 20 个奖品，最多就 20 个': '20 prizes, the most allowed',
   '每人随机拿一个，人人有奖。同一种有几个，每轮随机出 1 个。': 'Everyone gets one at random. Where a tier has several prizes, one of them is drawn each round.',
   '今天玩几次': 'Games today', '今天输赢积分': 'Points today',
@@ -80,6 +81,9 @@ const DICT = {
   '热浪传说': 'Heatwave Legend', '火凤凰系列': 'Phoenix series', '火凤凰': 'Phoenix', '月影卡': 'Moonshadow Card', '海浪卡': 'Ocean Card', '星光卡': 'Starlight Card', '草叶卡': 'Leaf Card', '小礼物': 'Small Gift', '食光宝盒': 'Snack Time Box', '零食主题': 'Snack theme', '零食大礼包': 'Mega Snack Pack', '巧克力礼盒': 'Chocolate Gift Box', '饼干盒': 'Cookie Box', '糖果': 'Candy', '陀螺战斗赏': 'Spinner Battle', '玩具主题': 'Toy theme', '传说陀螺': 'Legend Spinner', '金属陀螺': 'Metal Spinner', '发射器': 'Launcher', '贴纸': 'Sticker', '星海对决': 'Star Duel', '火焰竞技': 'Flame Arena', '月影神秘': 'Moon Mystery'
 };
 const PAT = [
+  [/^每人 ([\d.]+) 积分，大家平分奖品$/, '$1 pts each, prizes are shared'], [/^你分到 (\d+) 个奖品，一共 ([\d.]+) 积分$/, 'You got $1 prizes, $2 pts in all'], [/^(\d+) 个，([\d.]+) 积分$/, '$1 prizes, $2 pts'], [/^分到最多：([\d.]+) 积分$/, 'got the most: $1 pts'],
+  [/^付 ([\d.]+) 积分选一个号码，人齐就开。全部奖品随机平分给大家。$/, 'Pay $1 pts and pick a number. When all are in, every prize is shared out at random.'], [/^(\d+) 个奖品全部送出，随机平分，每人 (\d+) 个。$/, 'All $1 prizes are shared out at random, $2 each.'], [/^(\d+) 个奖品全部送出，随机平分，每人 (\d+) 到 (\d+) 个。$/, 'All $1 prizes are shared out at random, $2 to $3 each.'],
+  [/^(\d+) 个奖品，(\d+) 个人，每人 (\d+) 个$/, '$1 prizes, $2 players, $3 each'], [/^(\d+) 个奖品，(\d+) 个人，每人 (\d+) 到 (\d+) 个$/, '$1 prizes, $2 players, $3 to $4 each'], [/^每个奖品，每个人拿到的机率 ([\d.]+)%（只有你看到）$/, 'Each player gets each prize with a $1% chance (only you see this)'], [/^机率 ([\d.]+)%$/, 'Chance $1%'],
   [/^\+ 加 (SP|A|B|C) 奖品$/, '+ Add $1 prize'],
   [/^今天玩 (\d+) 次$/, '$1 games today'], [/^输赢 ([+-]?[\d.]+) 积分$/, '$1 pts'],
   [/^第 (\d+) 轮$/, 'Round $1'], [/^奖品（(\d+)）$/, 'Prizes ($1)'], [/^每一轮从 (\d+) 个奖品里转出 1 个。$/, 'Each round spins 1 of $1 prizes.'], [/^赢的人拿走 ([\d.]+) 积分$/, 'The winner takes $1 pts'],
