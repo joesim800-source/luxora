@@ -285,3 +285,5 @@ nav.bar{padding-top:8px}nav.bar button{color:#9a9fa3;font-size:13px;font-weight:
 .dyL div{align-content:center}
 [data-theme=night] .wn img,[data-theme=night] #allGot img,[data-theme=night] #allGot i{background:#0b0910}
 .rnM{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-bottom:10px}.rnM b{color:var(--redt)}.rnM .ok{color:var(--good)}
+/* prize tiles follow the mode: white by day, black at night */
+.bxG .pw{background:#fff}[data-theme=night] .bxG .pw{background:#0b0910}[data-theme=night] .fi img,[data-theme=night] .dyL div,[data-theme=night] .qP,[data-theme=night] .bi{background:#0b0910}

@@ -877,3 +877,33 @@ setInterval(refresh, 30000); document.addEventListener('visibilitychange', refre
   });
   new MutationObserver(add).observe($('modal'), { childList: true }); add();
 })();
+
+// ---------- prize pictures: a plain white backdrop inside the photo is cleared, so the tile's own colour (white by day, black at night) shows
+// only backdrop joined to the edge goes; pictures that fill their frame, like cards, and covers stay as they are
+const CUT = new Map(), cutId = i => { const m = /\/img\/([^/?#]+)$/.exec(i.getAttribute('src') || ''); return m && !i.closest('.art,.pki') ? m[1] : ''; };
+function clearBack(img) {
+  const k = Math.min(1, 640 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k); if (w < 8 || h < 8) return null;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
+  const im = g.getImageData(0, 0, w, h), d = im.data, n = w * h, seen = new Uint8Array(n), st = [];
+  let bg = null; const white = p => { const q = p * 4; if (d[q + 3] < 10) return true; if (!bg) return light(p); return Math.abs(d[q] - bg[0]) < 8 && Math.abs(d[q + 1] - bg[1]) < 8 && Math.abs(d[q + 2] - bg[2]) < 8; };
+  const light = p => { const a = d[p * 4], b = d[p * 4 + 1], e = d[p * 4 + 2], lo = Math.min(a, b, e); return d[p * 4 + 3] < 10 || lo > 232 && Math.max(a, b, e) - lo < 14; };
+  const edge = []; for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x); for (let y = 1; y < h - 1; y++) edge.push(y * w, y * w + w - 1);
+  let ok = edge.filter(white); if (ok.length < edge.length * 0.25) return null;
+  bg = [0, 1, 2].map(k => { const v = ok.map(p => d[p * 4 + k]).sort((a, b) => a - b); return v[v.length >> 1]; }); ok = ok.filter(white); // the backdrop's own shade, so a pale package is not eaten
+  for (const p of ok) if (!seen[p]) { seen[p] = 1; st.push(p); }
+  while (st.length) { const p = st.pop(), x = p % w; for (const q of [x ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) if (q >= 0 && q < n && !seen[q] && white(q)) { seen[q] = 1; st.push(q); } }
+  let left = 0; for (let p = 0; p < n; p++) if (!seen[p]) left++; if (left < n * 0.04) return null; // nearly all white: leave it
+  for (let r = 0; r < 2; r++) { // soften the light rim that the photo leaves around the thing
+    const rim = []; for (let p = 0; p < n; p++) if (!seen[p]) { const x = p % w; if (x && seen[p - 1] || x < w - 1 && seen[p + 1] || p >= w && seen[p - w] || p < n - w && seen[p + w]) rim.push(p); }
+    for (const p of rim) { const lo = Math.min(d[p * 4], d[p * 4 + 1], d[p * 4 + 2]); if (lo > 150) { d[p * 4 + 3] = Math.min(d[p * 4 + 3], Math.round((255 - lo) / 105 * 255)); seen[p] = 1; } }
+  }
+  for (let p = 0; p < n; p++) if (seen[p] && white(p)) d[p * 4 + 3] = 0;
+  g.putImageData(im, 0, 0); return c;
+}
+document.addEventListener('load', e => {
+  const i = e.target; if (!i || i.tagName !== 'IMG') return; const id = cutId(i); if (!id || CUT.has(id)) return; CUT.set(id, '');
+  let c = null; try { c = clearBack(i); } catch (x) {} if (!c) return;
+  c.toBlob(b => { if (!b) return; CUT.set(id, URL.createObjectURL(b)); document.querySelectorAll('img').forEach(swapPic); });
+}, true);
+const swapPic = i => { const u = CUT.get(cutId(i)); if (u) i.src = u; };
+new MutationObserver(l => { for (const m of l) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === 'IMG') swapPic(n); else n.querySelectorAll('img').forEach(swapPic); } }).observe(document.body, { childList: true, subtree: true });
