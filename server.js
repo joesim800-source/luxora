@@ -46,6 +46,7 @@ function pickFrom(list) {
 // All counts of a box are one shared pool: every player's draws add up, and one win resets the count for everyone.
 if (!db.pool) db.pool = {};
 db.boxes.forEach(b => { if (b.hi === undefined) { b.lo = 100; b.hi = 300; } delete b.gap; });
+db.boxes.forEach(b => { if (b.ahi === undefined) { b.alo = 50; b.ahi = 100; } }); // A prizes keep 50 to 100 draws apart
 if (!db.pace2) { db.pace2 = 1; db.boxes.forEach(b => { if (b.lo === 200 && b.hi === 500) { b.lo = 100; b.hi = 300; } }); } // the owner asked for 100 to 300
 const poolOf = id => db.pool[id] || (db.pool[id] = { sp: 0, a: 0, total: 0, e: {} });
 // a counted prize (ev > 1) cannot come out in the first `ev` draws of the pool. After that it comes out `tm` times at random
@@ -59,66 +60,68 @@ function due(x, c) {
   return n < x.ev ? 0 : Math.min(1, h / Math.max(1, x.ev + span(x) - n));
 }
 const mean = x => x.tm / (x.ev + (span(x) + 1) * x.tm / (x.tm + 1)) * 100, isSP = x => x.t === 'SP';
-// SP pacing: after an SP the next one comes at a random draw between lo and hi of the shared pool (hi 0 = off, SP then follow
+// SP and A pacing (each on its own): after an SP the next one comes at a random draw between lo and hi of the shared pool (hi 0 = off, SP then follow
 // their own settings). Which SP it is goes by their own rates; one with a count can only come after its count is passed.
 // plan() works out once per setting how often each prize really comes, so the chances shown stay true.
 const plans = new Map(), rate = x => counted(x) ? mean(x) : x.w;
-function pace(box) {
-  if (!box.hi || !box.pool.some(x => isSP(x) && rate(x) > 0) || !box.pool.some(x => !isSP(x) && rate(x) > 0)) return null;
-  const hi = box.pitySp ? Math.min(box.hi, box.pitySp) : box.hi; return { lo: Math.min(box.lo, hi - 1), hi };
+function pace(box, t) {
+  const sp = t === 'SP', top = sp ? box.hi : box.ahi, bot = sp ? box.lo : box.alo, pity = sp ? box.pitySp : box.pityA;
+  if (!top || !box.pool.some(x => x.t === t && rate(x) > 0) || !box.pool.some(x => !isSP(x) && (sp || x.t !== 'A') && rate(x) > 0)) return null;
+  const hi = pity ? Math.min(top, pity) : top; return { lo: Math.min(bot, hi - 1), hi };
 }
+const isPaced = (P, x) => isSP(x) ? !!P.pace : x.t === 'A' && !!P.paceA;
 function plan(box) {
-  const key = JSON.stringify([box.lo, box.hi, box.pitySp, box.pool.map(x => [x.id, x.t, x.w, x.ev, x.tm])]), old = plans.get(box.id); if (old && old.key === key) return old;
-  const P = { key, pace: pace(box), avg: Object.fromEntries(box.pool.filter(counted).map(x => [x.id, mean(x)])) };
-  if (P.pace) {
+  const key = JSON.stringify([box.lo, box.hi, box.pitySp, box.alo, box.ahi, box.pityA, box.pool.map(x => [x.id, x.t, x.w, x.ev, x.tm])]), old = plans.get(box.id); if (old && old.key === key) return old;
+  const P = { key, pace: pace(box, 'SP'), paceA: pace(box, 'A'), avg: Object.fromEntries(box.pool.filter(counted).map(x => [x.id, mean(x)])) };
+  for (const [T, pc] of [['SP', P.pace], ['A', P.paceA]]) if (pc) {
     let z = 1234567; const rnd = () => { z = (z + 0x6D2B79F5) | 0; let t = Math.imul(z ^ (z >>> 15), 1 | z); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    const S = box.pool.filter(x => isSP(x) && rate(x) > 0), n = S.length, c = S.map(() => 0), h = S.map(x => x.tm), won = S.map(() => 0); let q = 0;
+    const S = box.pool.filter(x => x.t === T && rate(x) > 0), n = S.length, c = S.map(() => 0), h = S.map(x => x.tm), won = S.map(() => 0); let q = 0;
     for (let k = 0; k < 60000; k++) {
-      let d = P.pace.lo + 1 + Math.floor(rnd() * (P.pace.hi - P.pace.lo)), can;
+      let d = pc.lo + 1 + Math.floor(rnd() * (pc.hi - pc.lo)), can;
       for (;;) { can = S.map((x, i) => !counted(x) || c[i] + d - 1 >= x.ev ? rate(x) : 0); if (can.some(v => v > 0)) break; d++; }
       let v = rnd() * can.reduce((a, b) => a + b, 0), hit = can.findIndex(w => w > 0 && (v -= w) < 0); if (hit < 0) hit = can.findIndex(w => w > 0);
       q += d; for (let i = 0; i < n; i++) c[i] += d; won[hit]++; if (--h[hit] <= 0) { h[hit] = S[hit].tm; c[hit] = 0; }
     }
-    box.pool.filter(isSP).forEach(x => { P.avg[x.id] = 0; }); S.forEach((x, i) => { P.avg[x.id] = +(won[i] / q * 100).toPrecision(2); });
+    box.pool.filter(x => x.t === T).forEach(x => { P.avg[x.id] = 0; }); S.forEach((x, i) => { P.avg[x.id] = +(won[i] / q * 100).toPrecision(2); });
   }
   plans.set(box.id, P); return P;
 }
 function split(box, c) {
-  const off = !!plan(box).pace, Q = box.pool.filter(counted).map(x => ({ x, p: off && isSP(x) ? 0 : due(x, c) })), rest = Math.max(0, 100 - Q.reduce((s, o) => s + o.p, 0) * 100);
-  let F = box.pool.filter(x => !counted(x) && x.w > 0 && !(off && isSP(x))).map(x => ({ x, w: x.w }));
-  if (!F.length) F = [{ x: box.pool.filter(x => !(off && isSP(x))).sort((a, b) => a.ev - b.ev)[0], w: 1 }]; // only counted prizes: the most common one fills in
+  const P = plan(box), Q = box.pool.filter(counted).map(x => ({ x, p: isPaced(P, x) ? 0 : due(x, c) })), rest = Math.max(0, 100 - Q.reduce((s, o) => s + o.p, 0) * 100);
+  let F = box.pool.filter(x => !counted(x) && x.w > 0 && !isPaced(P, x)).map(x => ({ x, w: x.w }));
+  if (!F.length) F = [{ x: box.pool.filter(x => !isPaced(P, x)).sort((a, b) => a.ev - b.ev)[0], w: 1 }]; // only counted prizes: the most common one fills in
   const t = F.reduce((s, o) => s + o.w, 0), big = F.reduce((a, o) => o.w > a.w ? o : a); if (big.w + rest - t > 0) big.w += rest - t;
   return { Q, F };
 }
-// the SP that comes out on this draw, if its time has come
-function spNow(box, c) {
-  const p = plan(box).pace; if (!p) return null;
-  if (!c.next || c.next > p.hi || c.next <= p.lo) c.next = crypto.randomInt(p.lo + 1, p.hi + 1);
-  if (c.sp + 1 < c.next) return null;
-  const can = box.pool.filter(x => isSP(x) && rate(x) > 0 && (!counted(x) || ((c.e[x.id] || {}).c || 0) >= x.ev));
+// the SP (or the A) that comes out on this draw, if its time has come
+function dueNow(box, c, t) {
+  const sp = t === 'SP', p = plan(box)[sp ? 'pace' : 'paceA'], k = sp ? 'next' : 'nextA'; if (!p) return null;
+  if (!c[k] || c[k] > p.hi || c[k] <= p.lo) c[k] = crypto.randomInt(p.lo + 1, p.hi + 1);
+  if (c[sp ? 'sp' : 'a'] + 1 < c[k]) return null;
+  const can = box.pool.filter(x => x.t === t && rate(x) > 0 && (!counted(x) || ((c.e[x.id] || {}).c || 0) >= x.ev));
   return can.length ? pickFrom(can.map(x => ({ x, w: rate(x) }))).x : null;
 }
 // the chances shown to players: true averages over the whole pool for paced SPs and counted prizes (marked `av`), their own percentage for the others
 function chances(box) {
   const P = plan(box), avg = P.avg, rest = Math.max(0, 100 - Object.values(avg).reduce((s, v) => s + v, 0)), r = Object.fromEntries(box.pool.map(x => [x.id, avg[x.id] || 0]));
-  let F = box.pool.filter(x => !counted(x) && x.w > 0 && !(x.id in avg)).map(x => ({ x, w: x.w })); if (!F.length) F = [{ x: box.pool.filter(x => !(P.pace && isSP(x))).sort((a, b) => a.ev - b.ev)[0], w: 1 }];
+  let F = box.pool.filter(x => !counted(x) && x.w > 0 && !(x.id in avg)).map(x => ({ x, w: x.w })); if (!F.length) F = [{ x: box.pool.filter(x => !isPaced(P, x)).sort((a, b) => a.ev - b.ev)[0], w: 1 }];
   const t = F.reduce((s, o) => s + o.w, 0), big = F.reduce((a, o) => o.w > a.w ? o : a); if (big.w + rest - t > 0) big.w += rest - t;
   const n = F.reduce((s, o) => s + o.w, 0); F.forEach(o => { r[o.x.id] += o.w / n * rest; }); return r;
 }
 function roll(box, u) {
   const c = poolOf(box.id), own = u.pity[box.id] || (u.pity[box.id] = { total: 0 }), { Q, F } = split(box, c), st = c.e || (c.e = {});
-  const paced = !!plan(box).pace, sp = spNow(box, c); let r = rnd(), hit = sp ? { x: sp } : Q.find(o => o.p >= 1) || Q.find(o => (r -= o.p) < 0);
+  const P = plan(box), sp = dueNow(box, c, 'SP') || dueNow(box, c, 'A'); let r = rnd(), hit = sp ? { x: sp } : Q.find(o => o.p >= 1) || Q.find(o => (r -= o.p) < 0);
   let item = hit ? hit.x : pickFrom(F).x;
   Q.forEach(({ x }) => { if (!st[x.id] || st[x.id].c === undefined) st[x.id] = { c: 0, h: x.tm }; st[x.id].c++; });
   if (hit && counted(item) && --st[item.id].h <= 0) st[item.id] = { c: 0, h: item.tm };
   c.sp++; c.a++; c.total++; own.total++;
   const of = t => box.pool.filter(x => x.t === t && !counted(x) && x.w > 0);
-  if (!hit && !paced && box.pitySp && item.t !== 'SP' && c.sp >= box.pitySp && of('SP').length) item = pickFrom(of('SP'));
-  else if (!hit && item.t !== 'SP' && item.t !== 'A' && box.pityA && c.a >= box.pityA && of('A').length) item = pickFrom(of('A'));
+  if (!hit && !P.pace && box.pitySp && item.t !== 'SP' && c.sp >= box.pitySp && of('SP').length) item = pickFrom(of('SP'));
+  else if (!hit && !P.paceA && item.t !== 'SP' && item.t !== 'A' && box.pityA && c.a >= box.pityA && of('A').length) item = pickFrom(of('A'));
   // how many draws it took and who got it, newest first; then the count starts again from 0
   const log = (k, n) => { c[k] = [{ who: mask(u.name), n }, ...(c[k] || [])].slice(0, 20); };
   if (item.t === 'SP') { log('hs', c.sp); c.sp = 0; c.next = 0; }
-  if (item.t === 'A') { log('ha', c.a); c.a = 0; }
+  if (item.t === 'A') { log('ha', c.a); c.a = 0; c.nextA = 0; }
   return item;
 }
 
@@ -141,7 +144,7 @@ function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main',
 const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { total: c.total }]));
 // the daily box opens again 24 hours after the last time; someone who opened it before this rule waits until midnight, as promised then
 const dayNext = u => u.dayAt ? u.dayAt + 864e5 : u.daily === today() ? slotAt(dayAt(1), 0) : 0;
-const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, daily: dayNext(u) > Date.now(), dayNext: dayNext(u), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
+const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, pkd: pkToday(u), inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, daily: dayNext(u) > Date.now(), dayNext: dayNext(u), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
 // weights and counts go to main only; everyone else gets the real chance
 // the latest SP wins of real players, names half hidden
 if (!db.wins) db.wins = [];
@@ -150,7 +153,7 @@ if (!db.feed) db.feed = db.wins.map(({ who, at, ...x }) => ({ id: crypto.randomB
 const spFeed = () => db.feed.filter(f => f.items.some(x => x.t === 'SP'));
 const feed = (u, src, items) => { if (!u || u.role !== 'user' || !items.some(x => x.t === 'SP')) return; db.feed.unshift({ id: crypto.randomBytes(5).toString('hex'), who: mask(u.name), at: Date.now(), n: src.name || src.n, en: src.en, pk: src.pk, items: items.map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t, v: x.v })) }); db.feed = db.feed.slice(0, 200); };
 const mask = n => { const c = [...String(n || '')]; return c.length < 2 ? (c[0] || '') + '*' : c.slice(0, Math.min(2, Math.ceil(c.length / 2))).join('') + '**'; };
-const shop = u => ({ pk: pkView(u), fest: festNow(), wins: db.wins.slice(0, 10), last: spFeed().slice(0, 3).map(f => { const x = f.items.filter(x => x.t === 'SP').sort((p, q) => q.v - p.v)[0]; return { e: x.e, img: x.img }; }), boxes: db.boxes.map(b => { const c = poolOf(b.id), o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, lo: undefined, hi: undefined, ...(u && u.role === 'main' ? { lo: b.lo, hi: b.hi } : {}), cool: !!plan(b).pace, st: { sp: c.sp, a: c.a, total: c.total, hs: c.hs || [], ha: c.ha || [] }, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(ev > 1 || (x.t === 'SP' && plan(b).pace) ? { av: true } : {}), ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
+const shop = u => ({ pk: pkView(u), fest: festNow(), wins: db.wins.slice(0, 10), last: spFeed().slice(0, 3).map(f => { const x = f.items.filter(x => x.t === 'SP').sort((p, q) => q.v - p.v)[0]; return { e: x.e, img: x.img }; }), boxes: db.boxes.map(b => { const c = poolOf(b.id), o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, lo: undefined, hi: undefined, alo: undefined, ahi: undefined, ...(u && u.role === 'main' ? { lo: b.lo, hi: b.hi, alo: b.alo, ahi: b.ahi } : {}), cool: !!plan(b).pace, coolA: !!plan(b).paceA, st: { sp: c.sp, a: c.a, total: c.total, hs: c.hs || [], ha: c.ha || [] }, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(ev > 1 || isPaced(plan(b), x) ? { av: true } : {}), ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
 // chances of PK prizes in %: as typed; under 100 the rest goes to the biggest, over 100 it is taken from it; nothing typed = all equal
 function spinOdds(l) {
   if (!l.some(x => x.w > 0)) return l.map(() => 100 / l.length);
@@ -197,20 +200,23 @@ function dealRoom(r) {
   r.st = 'done'; r.end = Date.now();
   r.in.forEach((p, i) => {
     p.g = g[i]; { const l = r.prizes.map((x, q) => q).filter(q => (r.prizes[q].t || TIERS[q]) === TIERS[p.g]); p.z = l.length ? l[crypto.randomInt(l.length)] : p.g; } const x = fresh(r)[p.z], u = db.users[p.id]; if (!p.g) r.win = p.id; if (!u) return;
-    u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.v }); rec(p.id, u, { p: 1, s: r.cost, w: x.v }); feed(u, { n: r.name, en: r.en, pk: 1 }, [x]);
+    u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.v }); rec(p.id, u, { p: 1, s: r.cost, w: x.v }); pkDay(u, 1, x.v - r.cost); feed(u, { n: r.name, en: r.en, pk: 1 }, [x]);
   });
 }
 // rounds of each duel: how many were played, and the last 30 with who sat where and who won (names masked for others)
 if (!db.pkl) db.pkl = {};
 const roundOf = id => ((db.pkl[id] || {}).n || 0) + 1, brief = x => ({ n: x.n, en: x.en, e: x.e, img: x.img, v: x.v, t: x.t });
+// a player's PK of today: games, and what came back minus what was paid (prizes count at their points)
+const pkToday = u => u.pkd && u.pkd.d === today() ? u.pkd : { d: today(), n: 0, g: 0 };
+const pkDay = (u, n, g) => { const t = pkToday(u); u.pkd = { d: t.d, n: t.n + n, g: r2(t.g + g) }; };
 function logGame(r) {
   if (!r.row) return; const g = db.pkl[r.row] || (db.pkl[r.row] = { n: 0, l: [] }), z = r.kind === 'rank' ? fresh(r) : null; r.no = ++g.n;
-  g.l.unshift({ k: r.no, id: r.id, at: Date.now(), pot: !z && !(r.prizes && r.prizes.length) ? r2(r.cost * r.in.length) : 0, s: r.in.map(p => ({ u: p.id, name: p.name, s: p.s, win: p.id === r.win, z: z ? brief(z[dealt(p)]) : undefined })) }); g.l = g.l.slice(0, 30);
+  g.l.unshift({ k: r.no, id: r.id, c: r.cost, at: Date.now(), pot: !z && !(r.prizes && r.prizes.length) ? r2(r.cost * r.in.length) : 0, s: r.in.map(p => ({ u: p.id, name: p.name, s: p.s, win: p.id === r.win, z: z ? brief(z[dealt(p)]) : undefined })) }); g.l = g.l.slice(0, 30);
 }
 function playRoom(r) {
   if (r.kind === 'rank') { dealRoom(r); logGame(r); return; }
   r.out = seatHit(r); const top = r.in.find(p => p.s === r.out), pot = r.prizes && r.prizes.length ? 0 : r2(r.cost * r.in.length); r.win = top.id; r.st = 'done'; r.end = Date.now();
-  r.in.forEach(p => { const u = db.users[p.id]; if (!u) return; const won = p === top ? pot : 0; u.pts = r2(u.pts + won); rec(p.id, u, { p: 1, s: r.cost, w: won }); }); logGame(r);
+  r.in.forEach(p => { const u = db.users[p.id]; if (!u) return; const won = p === top ? pot : 0; u.pts = r2(u.pts + won); rec(p.id, u, { p: 1, s: r.cost, w: won }); pkDay(u, 1, won - r.cost); }); logGame(r);
   const done = db.rooms.filter(x => x.st === 'done' && !toPick(x)); if (done.length > 100) { const old = new Set(done.slice(0, -100)); db.rooms = db.rooms.filter(x => !old.has(x)); }
 }
 // nobody came for a day: close the table and give the points back
@@ -286,6 +292,11 @@ const perks = w => {
     slots: p.rain.map(x => ({ ...x, from: slotAt(today(), x.at), to: slotAt(today(), Math.min(1440, x.at + x.len)), day: see(today(), x), old: see(dayAt(-1), x) })) };
 };
 
+function keepDuel(r, look = {}) {
+  const x = { id: crypto.randomBytes(4).toString('hex'), n: r.name, en: '', e: look.e || '⚔️', img: look.img || '', bg: look.bg || '#ffd23f', kind: r.kind === 'rank' ? 'rank' : 'spin', cost: r.cost, size: r.size, so: r.so || undefined, prizes: copy(r.prizes) };
+  db.pk.rows.push(x); return x;
+}
+if (!db.pk.keep) { db.pk.keep = 1; db.rooms.forEach(r => { if (r.st === 'wait' && !r.row && db.pk.rows.length < 40) r.row = keepDuel(r).id; }); } // rooms made before this rule stay as well
 // a waiting table of a duel that was deleted, or whose odds per number were changed, closes and the points go back
 const closeStale = () => { const n = db.rooms.length; db.rooms = db.rooms.filter(r => { if (r.st !== 'wait' || !r.row) return true; const x = db.pk.rows.find(x => x.id === r.row); if (x && String(x.so || '') === String(r.so || '')) return true; r.in.forEach(p => refund(r, p)); return false; }); return n - db.rooms.length; };
 if (closeStale()) save();
@@ -380,13 +391,14 @@ const API = {
   } },
   feed: { any: 1, fn: () => ({ feed: spFeed() }) },
   rooms: { fn: w => roomsFor(w) },
+  pkMine: { fn: w => ({ l: db.pk.rows.flatMap(x => ((db.pkl[x.id] || {}).l || []).filter(g => g.s.some(p => p.u === w.id)).map(({ id, ...g }) => ({ ...g, row: x.id, n: x.n, en: x.en, c: g.c || x.cost, s: g.s.map(({ u, name, ...p }) => ({ ...p, me: u === w.id || undefined, name: u === w.id ? name : mask(name) })) }))).sort((a, b) => b.at - a.at).slice(0, 50) }) },
   pkLog: { fn: (w, b) => ({ row: String(b.row || ''), l: ((db.pkl[Object.hasOwn(db.pkl, String(b.row)) ? b.row : ''] || {}).l || []).map(({ id, ...g }) => ({ ...g, s: g.s.map(({ u, name, ...p }) => ({ ...p, me: u === w.id || undefined, name: u === w.id ? name : mask(name) })) })) }) },
   joinRoom: { fn: (w, b) => {
     let r; const n = Math.floor(num(b.n));
     if (b.id) r = findRoom(b.id);
     else {
       const x = db.pk.rows.find(x => x.id === b.row); if (!x) throw new Bad('这个房间已经关了');
-      const all = db.rooms.filter(q => q.st === 'wait' && q.row === x.id); r = all.find(q => q.in.some(p => p.id === w.id)) || all.find(q => !q.in.some(p => p.s === n));
+      const all = db.rooms.filter(q => q.st === 'wait' && q.row === x.id); r = all.find(q => q.in.some(p => p.id === w.id)) || all.find(q => q.inv.includes(w.id) && !q.in.some(p => p.s === n)) || all.find(q => openSeats(q) > 0 && !q.in.some(p => p.s === n));
       if (!r) r = { id: crypto.randomBytes(5).toString('hex'), row: x.id, kind: x.kind, name: x.n, en: x.en, cost: x.cost, size: x.size, so: x.so || undefined, prizes: copy(x.prizes), inv: [], in: [], st: 'wait', at: Date.now() };
     }
     if (r.in.some(p => p.id === w.id)) return { ...roomsFor(w), id: r.id };
@@ -399,7 +411,7 @@ const API = {
   } },
   spinPrize: { fn: (w, b) => {
     const r = db.rooms.find(x => x.id === b.id); if (!r || r.win !== w.id || !toPick(r)) throw new Bad('这里没有奖品可以转');
-    { let q = rnd() * 100; const o = spinOdds(r.prizes); r.got = o.findIndex(v => (q -= v) < 0) + 1 || o.indexOf(Math.max(...o)) + 1; } const x = fresh(r)[r.got - 1], g = ((db.pkl[r.row] || {}).l || []).find(q => q.id === r.id); if (g) g.z = brief(x); w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.v }); rec(w.id, w.u, { w: x.v }); feed(w.u, { n: r.name, en: r.en, pk: 1 }, [x]);
+    { let q = rnd() * 100; const o = spinOdds(r.prizes); r.got = o.findIndex(v => (q -= v) < 0) + 1 || o.indexOf(Math.max(...o)) + 1; } const x = fresh(r)[r.got - 1], g = ((db.pkl[r.row] || {}).l || []).find(q => q.id === r.id); if (g) g.z = brief(x); w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.v }); rec(w.id, w.u, { w: x.v }); pkDay(w.u, 0, x.v); feed(w.u, { n: r.name, en: r.en, pk: 1 }, [x]);
     save(); return roomsFor(w);
   } },
   // ---- main and master
@@ -443,16 +455,16 @@ const API = {
   saveBox: { role: ['main'], fn: (w, b) => {
     const x = b.box || {}, old = db.boxes.find(o => o.id === x.id);
     const pool = (Array.isArray(x.pool) ? x.pool : []).slice(0, 60).map(p => { const per = Math.floor(num(p.per, 1e5)); return { id: /^[a-f0-9]{8}$/.test(p.id) ? p.id : pid(), n: txt(p.n) || '奖品', en: txt(p.en), e: txt(p.e, 8) || '🎁', t: ['SP', 'A', 'B', 'C'].includes(p.t) ? p.t : 'C', w: num(p.w), sell: r2(num(p.sell)), bonus: r2(num(p.bonus)), ev: Math.floor(num(p.ev, 1e6)), tm: Math.max(1, Math.floor(num(p.tm, 1e6))), per, times: Math.max(1, Math.floor(num(p.times, 1e5))), img: imgId(p.img) }; });
-    if (num(x.hi) && num(x.lo) >= num(x.hi)) throw new Bad('SP 隔几抽：后面的数字要比前面大');
+    if (num(x.hi) && num(x.lo) >= num(x.hi)) throw new Bad('SP 隔几抽：后面的数字要比前面大'); if (num(x.ahi) && num(x.alo) >= num(x.ahi)) throw new Bad('A 隔几抽：后面的数字要比前面大');
     if (!pool.length) throw new Bad('最少要有一个奖品');
     if (pool.some(p => p.ev > 1 && p.tm > p.ev)) throw new Bad('“出几次”不能比“每几次”大');
     pool.forEach(p => { if (p.ev === 1) p.tm = 1; });
     if (!pool.some(p => p.w > 0 || p.ev > 0)) throw new Bad('最少要有一个奖品填机率%');
     if (new Set(pool.map(p => p.id)).size < pool.length) pool.forEach(p => { p.id = pid(); });
     const cost = r2(num(x.cost, 1e5)); if (!cost) throw new Bad('请填每抽要多少积分');
-    const box = { id: old ? old.id : 'b' + crypto.randomBytes(5).toString('hex'), name: txt(x.name) || '新盲盒', desc: txt(x.desc, 80), nameEn: txt(x.nameEn), descEn: txt(x.descEn, 120), cat: ['高爆赏', '卡牌', '零食', '潮玩'].includes(x.cat) ? x.cat : '高爆赏', cost, lo: Math.floor(num(x.lo, 1e6)), hi: Math.floor(num(x.hi, 1e6)), pitySp: Math.floor(num(x.pitySp, 1e5)), pityA: Math.floor(num(x.pityA, 1e5)), img: imgId(x.img), bg: old ? old.bg : '#ffd23f', e: old ? old.e : '🎁', pool };
+    const box = { id: old ? old.id : 'b' + crypto.randomBytes(5).toString('hex'), name: txt(x.name) || '新盲盒', desc: txt(x.desc, 80), nameEn: txt(x.nameEn), descEn: txt(x.descEn, 120), cat: ['高爆赏', '卡牌', '零食', '潮玩'].includes(x.cat) ? x.cat : '高爆赏', cost, lo: Math.floor(num(x.lo, 1e6)), hi: Math.floor(num(x.hi, 1e6)), alo: Math.floor(num(x.alo === undefined ? old ? old.alo : 50 : x.alo, 1e6)), ahi: Math.floor(num(x.ahi === undefined ? old ? old.ahi : 100 : x.ahi, 1e6)), pitySp: Math.floor(num(x.pitySp, 1e5)), pityA: Math.floor(num(x.pityA, 1e5)), img: imgId(x.img), bg: old ? old.bg : '#ffd23f', e: old ? old.e : '🎁', pool };
     // "every 1 draw, gives 1": the everyday prize, it takes all the chance that the others leave
-    const daily = pool.filter(p => p.ev === 1 && !(isSP(p) && box.hi)), rest = r4(100 - pool.filter(p => p.ev < 1 && !(isSP(p) && box.hi)).reduce((s, p) => s + p.w, 0));
+    const apart = p => isSP(p) ? box.hi : p.t === 'A' && box.ahi, daily = pool.filter(p => p.ev === 1 && !apart(p)), rest = r4(100 - pool.filter(p => p.ev < 1 && !apart(p)).reduce((s, p) => s + p.w, 0));
     if (daily.length && rest <= 0) throw new Bad('其他奖品的机率已经 100%，“每抽 1 次出 1 次”的没有位子，请把别的改小');
     pool.forEach(p => { if (p.ev === 1 && !daily.includes(p) && !p.w) p.w = 1; }); daily.forEach(p => { p.w = r4(rest / daily.length); });
     if (old) db.boxes[db.boxes.indexOf(old)] = box; else db.boxes.push(box);
@@ -462,7 +474,11 @@ const API = {
     const from = db.pk.rows.find(x => x.id === b.prizes) || {}, cost = r2(num(b.cost, 1e5)), size = from.kind === 'rank' ? from.size : Math.floor(num(b.size)), inv = [...new Set((Array.isArray(b.inv) ? b.inv : []).map(String))].filter(i => Object.hasOwn(db.users, i));
     if (!cost) throw new Bad('请填每人要多少积分'); if (size < 2 || size > 4) throw new Bad('一个房间要 2 到 4 个人'); if (inv.length > size) throw new Bad('选的玩家比位子多');
     if (db.rooms.filter(r => r.st === 'wait').length >= 50) throw new Bad('等待中的房间太多了，先关掉一些');
-    db.rooms.push({ id: crypto.randomBytes(5).toString('hex'), name: txt(b.name, 24) || 'PK 房间', kind: from.kind, cost, size, so: from.size === size && from.so || undefined, prizes: copy(from.prizes), inv, in: [], st: 'wait', at: Date.now() }); save(); return roomsFor(w);
+    // a room made by Main is a duel of its own in PK settings: it stays, and a new table opens after every game
+    if (db.pk.rows.length >= 40) throw new Bad('PK 对战最多 40 个，先到 PK 设置删掉一些');
+    const x = keepDuel({ name: txt(b.name, 24) || 'PK 房间', kind: from.kind, cost, size, so: from.size === size && from.so || undefined, prizes: copy(from.prizes) }, from);
+    if (inv.length) db.rooms.push({ id: crypto.randomBytes(5).toString('hex'), row: x.id, name: x.n, kind: x.kind, cost, size, so: x.so, prizes: copy(x.prizes), inv, in: [], st: 'wait', at: Date.now() });
+    save(); return roomsFor(w);
   } },
   delRoom: { role: ['main'], fn: (w, b) => {
     const r = db.rooms.find(x => x.id === b.id); if (!r) return roomsFor(w);
@@ -490,10 +506,10 @@ const API = {
   } },
   savePk: { role: ['main'], fn: (w, b) => {
     const k = b.pk || {};
-    const rows = (Array.isArray(k.rows) ? k.rows : []).slice(0, 10); if (rows.some(x => !num(x.cost))) throw new Bad('请填每人要多少积分');
+    const rows = (Array.isArray(k.rows) ? k.rows : []).slice(0, 40); if (rows.some(x => !num(x.cost))) throw new Bad('请填每人要多少积分');
     const prizes = l => (Array.isArray(l) ? l : []).slice(0, 20).map(x => ({ n: txt(x.n) || '奖品', en: txt(x.en), e: txt(x.e, 8) || '🎁', img: imgId(x.img), v: r2(num(x.v, 1e5)), w: num(x.w, 100), ...(TIERS.includes(x.t) ? { t: x.t } : {}) }));
     if (rows.some(x => x.kind === 'rank' && !tierOk(ranked(prizes(x.prizes), seats(x.size))))) throw new Bad('SP 的积分要最大，然后 A、B、C');
-    db.pk = { seeded: 1, rank1: 1, cost: r2(num(rows[0] && rows[0].cost, 1e5)) || db.pk.cost, prizes: [], n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', en1: txt(k.en1, 20), en2: txt(k.en2, 20), img1: imgId(k.img1), img2: imgId(k.img2), rows: rows.map(r => ({ cost: r2(num(r.cost, 1e5)), kind: r.kind === 'rank' ? 'rank' : 'spin', prizes: r.kind === 'rank' ? ranked(prizes(r.prizes), seats(r.size)) : prizes(r.prizes).map(({ t, ...x }) => x), id: /^[a-f0-9]{8}$/.test(r.id) ? r.id : crypto.randomBytes(4).toString('hex'), size: seats(r.size), so: seatOdds(r.so, seats(r.size)) || undefined, n: txt(r.n) || '对战', en: txt(r.en), e: txt(r.e, 8) || '🎲', img: imgId(r.img), ct: txt(r.ct, 24), cte: txt(r.cte, 40), d: note(r.d, 120), de: note(r.de, 200), cp: ['t', 'm'].includes(r.cp) ? r.cp : 'b', bg: /^#[0-9a-f]{6}$/i.test(r.bg) ? r.bg : '#ffd23f' })) };
+    db.pk = { seeded: 1, rank1: 1, keep: 1, cost: r2(num(rows[0] && rows[0].cost, 1e5)) || db.pk.cost, prizes: [], n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', en1: txt(k.en1, 20), en2: txt(k.en2, 20), img1: imgId(k.img1), img2: imgId(k.img2), rows: rows.map(r => ({ cost: r2(num(r.cost, 1e5)), kind: r.kind === 'rank' ? 'rank' : 'spin', prizes: r.kind === 'rank' ? ranked(prizes(r.prizes), seats(r.size)) : prizes(r.prizes).map(({ t, ...x }) => x), id: /^[a-f0-9]{8}$/.test(r.id) ? r.id : crypto.randomBytes(4).toString('hex'), size: seats(r.size), so: seatOdds(r.so, seats(r.size)) || undefined, n: txt(r.n) || '对战', en: txt(r.en), e: txt(r.e, 8) || '🎲', img: imgId(r.img), ct: txt(r.ct, 24), cte: txt(r.cte, 40), d: note(r.d, 120), de: note(r.de, 200), cp: ['t', 'm'].includes(r.cp) ? r.cp : 'b', bg: /^#[0-9a-f]{6}$/i.test(r.bg) ? r.bg : '#ffd23f' })) };
     closeStale();
     save(); return { shop: shop(w.u) };
   } },

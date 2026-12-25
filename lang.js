@@ -16,8 +16,11 @@ document.addEventListener('click', e => {
 const DICT = {
   '已经 20 个奖品，最多就 20 个': '20 prizes, the most allowed',
   '每人随机拿一个，人人有奖。同一种有几个，每轮随机出 1 个。': 'Everyone gets one at random. Where a tier has several prizes, one of them is drawn each round.',
+  '今天玩几次': 'Games today', '今天输赢积分': 'Points today',
   '准备好': 'Ready', '‹ 上一轮': '‹ Last', '下一轮 ›': 'Next ›', '对战记录': 'History', '加入对战': 'Join', '已参加，等人齐': 'Joined, waiting for players', '满人了': 'Full', '回到现在这一轮': 'Back to this round', '还没有对战记录': 'No games yet', '拿到 SP：': 'got SP: ', '第': 'Round', '轮': '', '每人随机拿一个，人人有奖。': 'Everyone gets one at random.',
   '其他奖品已经 100%，请改小一点': 'The other prizes already add up to 100%. Please lower them', '其他奖品的机率已经 100%，“每抽 1 次出 1 次”的没有位子，请把别的改小': 'The other prizes already add up to 100%, so there is no room for the everyday prize. Please lower them',
+  '创建的房间会一直在，玩完自动开新的一场，也会放进 PK 设置。': 'A room you create stays: a new game opens after each one, and it is added to PK settings.', '创建房间': 'Create room', '房间创建好了。会一直在 PK 那边，要改就去 PK 设置。': 'Room created. It stays in PK; change it in PK settings.', '现在的场次': 'Games now', '这里删的只是这一场。要整个房间拿掉，去 PK 设置删。': 'This only removes the current game. To remove the room itself, delete it in PK settings.', 'PK 对战最多 40 个，先到 PK 设置删掉一些': 'At most 40 PK rooms. Delete some in PK settings first',
+  '中了 A 以后，隔几抽才出下一个 A（全部玩家一起算）': 'Draws between one A and the next (all players together)', '跟 SP 一样，在这两个数字之间随机出一个 A。两个都填 0 = 不隔。': 'Like SP: one A comes at a random draw between these two numbers. Both 0 = no gap.', 'A 隔几抽：后面的数字要比前面大': 'A gap: the second number must be larger', '出了 SP 或 A，要隔一段才会再出。机率是平均算的。': 'After an SP or an A there is a gap before the next one. Chances are averages.', '出了 A，要隔一段才会再出。机率是平均算的。': 'After an A there is a gap before the next one. Chances are averages.',
   '积分随机': 'Random points', '有些人会没有': 'some players get none', '这次没抢到': 'Nothing this time', '没抢到': 'Nothing', '一人最多（0=不限）': 'Most per player (0 = no limit)', '多少 % 的人拿不到': '% of players who get none',
   '还没到时间，要等 24 小时': 'Not yet. Please wait 24 hours',
   '创建红包：几点开、多少积分、几个人': 'Create packets: time, points, players', '添加奖品、图片、机率': 'Add prizes, pictures, chances', 'WhatsApp 和 Telegram 群组链接': 'WhatsApp and Telegram group links', '已保存，玩家马上看到': 'Saved. Players see it now', '每个红包每天同一个时间开。人满了，积分随机分给大家。': 'Each packet opens at the same time every day. Once full, the points are shared out at random.', '＋ 创建红包': '+ Create packet', '几点开': 'Opens at', '开几分钟': 'Minutes open', '总共多少积分': 'Total points', '还没有红包，按下面创建。': 'No packets yet. Create one below.', '名字（可以不填）': 'Name (optional)', '英文名（可以不填）': 'English name (optional)',
@@ -78,6 +81,7 @@ const DICT = {
 };
 const PAT = [
   [/^\+ 加 (SP|A|B|C) 奖品$/, '+ Add $1 prize'],
+  [/^今天玩 (\d+) 次$/, '$1 games today'], [/^输赢 ([+-]?[\d.]+) 积分$/, '$1 pts'],
   [/^第 (\d+) 轮$/, 'Round $1'], [/^奖品（(\d+)）$/, 'Prizes ($1)'], [/^每一轮从 (\d+) 个奖品里转出 1 个。$/, 'Each round spins 1 of $1 prizes.'], [/^赢的人拿走 ([\d.]+) 积分$/, 'The winner takes $1 pts'],
   [/^其他合计 ([\d.]+)%，剩下的 ([\d.]+)% 给每抽都出的那个$/, 'Others add up to $1%; the everyday prize takes the other $2%'],
   [/^每人最多 ([\d.]+) 积分$/, 'Up to $1 pts each'], [/^人太少：(\d+) 个人，每人最多 ([\d.]+)，只能送 ([\d.]+) 积分$/, 'Too few players: $1 players at most $2 each can only take $3 pts'],
