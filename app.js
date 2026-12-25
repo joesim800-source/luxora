@@ -159,12 +159,12 @@ function topUp(o, v, top, low, k, base) {
   let z = 7; const rnd = () => { z = (z + 0x6D2B79F5) | 0; let t = Math.imul(z ^ (z >>> 15), 1 | z); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const N = 4000, live = o.map((w, i) => i).filter(i => o[i] > 0), T = Math.min(top + low * (k - 1), live.length); let all = 0;
   for (let n = 0; n < N; n++) {
-    const d = live.map(i => [-Math.log(1 - rnd()) / o[i], v[i]]).sort((x, y) => x[0] - y[0]).slice(0, T).map(x => x[1]); let win = 0;
+    const d = live.map(i => [-Math.log(1 - rnd()) / o[i], v[i]]).sort((x, y) => x[0] - y[0]).slice(0, T).map(x => x[1]); let win = 0, most = 0;
     for (let q = 0; ; q++) {
       if (q > 400) d.sort((x, y) => y - x); else for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
-      win = 0; const s = Array(k - 1).fill(0); d.forEach((x, i) => { if (i < top) win += x; else s[(i - top) % (k - 1)] += x; }); if (q > 400 || s.every(x => x <= win)) break;
+      win = 0; const s = Array(k - 1).fill(0); d.forEach((x, i) => { if (i < top) win += x; else s[(i - top) % (k - 1)] += x; }); most = Math.max(...s); if (q > 400 || most <= win) break;
     }
-    all += Math.max(0, base - win);
+    all += Math.max(0, base - win, most - win);
   }
   return all / N;
 }
@@ -173,7 +173,7 @@ const gives = (r, n, k) => {
   const w = v => Math.min(20, Math.floor(num(v)) || 0), T = Math.min(Math.max(n, k), Math.max(k + 1, Math.floor(n / 2)));
   if (r.kind === 'share') { const e = w(r.low); return e && e * k <= n ? [e, e] : Array(2).fill(Math.max(1, Math.floor(T / k))); }
   let t = 1; while (t < T && t <= Math.ceil((T - t) / (k - 1))) t++; const l = Math.max(1, Math.floor((T - t) / (k - 1))), a = w(r.top), b = w(r.low), top = a || Math.max(t, b + 1), low = b || Math.max(1, Math.min(l, top - 1));
-  return top > low && top + low * (k - 1) <= n ? [top, low] : [Math.max(t, l + 1), l];
+  return (a && b || top > low) && top + low * (k - 1) <= n ? [top, low] : [Math.max(t, l + 1), l];
 };
 // the tier sign: a name like S1, SP2 or A1 is the sign itself, otherwise the tier that was picked, numbered in order
 const TAG = /^(SP|S|A|B|C)\s*(\d*)$/i, tagOf = x => ((TAG.exec(x.n || '') || [])[1] || x.t || 'C').toUpperCase();
