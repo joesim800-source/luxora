@@ -146,7 +146,20 @@ async function openMine() {
   show(`${pageTop('对战记录')}<div class="hn"><div><strong>${d.n}</strong><span>今天玩几次</span></div><div><strong>${signed(d.g)}</strong><span>今天输赢积分</span></div></div><div class="rmL">${l.map(g => { const v = gain(g), t = g.s.find(s => s.win), z = g.s.find(s => s.me).z || g.z; return `<div class="rlg"><div class="rlH"><b data-raw>${esc(nm(g))}</b><b class="${v >= 0 ? 'up' : 'dn'}">${signed(v)} 积分</b></div><div class="rlH"><time>第 ${g.k} 轮</time><time>${ago(g.at)}</time></div><div class="rlS">${[...g.s].sort((a, b) => a.s - b.s).map(s => `<span class="${s.win ? 'w' : ''}"><i class="pl" style="background:${hue(s.name)}" data-raw>${first(s.name)}</i><em data-raw>${s.s}</em><b data-raw>${esc(s.name)}</b>${s.win ? ' 🏆' : ''}</span>`).join('')}</div>${z ? `<div class="rlZ">${pic2(z)}<span data-raw>${esc(nm(z))}</span><b>${fmt(z.v)} 积分</b></div>` : ''}</div>`; }).join('') || '<div class="sub">还没有对战记录</div>'}</div>`, true); $('pgX').onclick = hide;
 }
 // (same rules as the server) how many prizes the winner and each other player get: what Main typed, or worked out from how many kinds there are
-const gives = (r, n, k) => { const w = v => Math.min(20, Math.floor(num(v)) || 0); if (r.kind === 'share') { const e = w(r.low) || Math.max(1, Math.floor(n / k)); return [e, e]; } let t = 1; while (t < n && t <= Math.ceil((n - t) / (k - 1))) t++; const low = w(r.low) || Math.max(1, Math.min(Math.floor((n - t) / (k - 1)), (w(r.top) || 99) - 1)); return [Math.max(w(r.top) || t, low + 1), low]; };
+// chance that each prize comes out in a game that hands out T different prizes, one after another by their chances (Main's back office only)
+function onceOdds(o, T) {
+  const live = o.filter(v => v > 0); if (T >= live.length) return o.map(v => v > 0 ? 1 : 0);
+  const lo = Math.log(1e-4 / Math.max(...live)), hi = Math.log(40 / Math.min(...live)), N = 600, h = (hi - lo) / N, out = o.map(() => 0);
+  for (let s = 0; s <= N; s++) { const t = Math.exp(lo + s * h); o.forEach((v, i) => { if (!(v > 0)) return; const d = Array(T).fill(0); d[0] = 1; o.forEach((u, j) => { if (j === i || !(u > 0)) return; const q = Math.exp(-u * t); for (let c = T - 1; c >= 0; c--) d[c] = d[c] * q + (c ? d[c - 1] * (1 - q) : 0); }); out[i] += d.reduce((x, y) => x + y, 0) * v * Math.exp(-v * t) * t * h; }); }
+  return out.map(v => Math.min(1, v));
+}
+// how many prizes each player gets. A prize goes out once per game at most, so counts that need more prizes than there are (n) fall back to automatic: about half of the list goes out
+const gives = (r, n, k) => {
+  const w = v => Math.min(20, Math.floor(num(v)) || 0), T = Math.min(Math.max(n, k), Math.max(k + 1, Math.floor(n / 2)));
+  if (r.kind === 'share') { const e = w(r.low); return e && e * k <= n ? [e, e] : Array(2).fill(Math.max(1, Math.floor(T / k))); }
+  let t = 1; while (t < T && t <= Math.ceil((T - t) / (k - 1))) t++; const l = Math.max(1, Math.floor((T - t) / (k - 1))), a = w(r.top), b = w(r.low), top = a || Math.max(t, b + 1), low = b || Math.max(1, Math.min(l, top - 1));
+  return top > low && top + low * (k - 1) <= n ? [top, low] : [Math.max(t, l + 1), l];
+};
 // the tier sign: a name like S1, SP2 or A1 is the sign itself, otherwise the tier that was picked, numbered in order
 const TAG = /^(SP|S|A|B|C)\s*(\d*)$/i, tagOf = x => ((TAG.exec(x.n || '') || [])[1] || x.t || 'C').toUpperCase();
 const isShare = k => k === 'share' || k === 'luck';
@@ -523,7 +536,7 @@ const roomPrizes = (r, rank) => r.prizes.length ? `<div class="pz rmP"><div clas
 function paintRoom() {
   const box = $('room'); if (!box || !openRm || spinning || wording) return;
   let r = ROOMS.find(x => x.id === openRm); const k = SHOP.pk;
-  if (!r && openRm.startsWith('row:')) { const x = k.rows.find(q => 'row:' + q.id === openRm); if (x) r = rowWait(x) || { id: '', row: x.id, kind: x.kind, name: x.n, en: x.en, cost: x.cost, size: x.size, top: isShare(x.kind) ? gives(x, x.prizes.length, x.size)[0] : 0, low: isShare(x.kind) ? gives(x, x.prizes.length, x.size)[1] : 0, so: x.so, st: 'wait', can: true, prizes: x.prizes, seats: [], wait: [], open: x.size }; }
+  if (!r && openRm.startsWith('row:')) { const x = k.rows.find(q => 'row:' + q.id === openRm); if (x) r = rowWait(x) || { id: '', row: x.id, kind: x.kind, name: x.n, en: x.en, cost: x.cost, size: x.size, top: isShare(x.kind) ? x.tl[0] : 0, low: isShare(x.kind) ? x.tl[1] : 0, so: x.so, st: 'wait', can: true, prizes: x.prizes, seats: [], wait: [], open: x.size }; }
   if (!r) { // the table is gone: go on with a new one of the same duel, or back to the list when the duel itself is gone
     const again = !openRm.startsWith('row:') && k.rows.some(q => q.id === openRow); if (again) { openRm = 'row:' + openRow; paintRoom(); } else hide(); tip(again ? '刚才那一桌已经关了，这是新的一桌' : '这个对战已经拿掉了'); return;
   }
@@ -762,8 +775,8 @@ function openPkAdmin(draft, msg) {
   k.rows.forEach((r, i) => {
     const box = $('kP' + i), total = () => {
       const n = r.prizes.length; if (isShare(r.kind)) {
-        const k = +$('ks' + i).value, [top, low] = gives(r, n, k), o = spinOdds(r.prizes.map(x => num(x.w))), t = +r.prizes.reduce((a, x) => a + num(x.w), 0).toFixed(4), all = top + low * (k - 1), avg = r.prizes.reduce((a, x, p) => a + num(x.v) * o[p] / 100, 0) * all, pay = num($('kc' + i).value) * k;
-        $('kT' + i).innerHTML = !n ? '' : `<div>${r.kind === 'luck' ? `赢的拿 ${top} 个，输的每人 ${low} 个，一场一共送 ${all} 个` : `每人 ${low} 个，一场一共送 ${all} 个`}</div><div>${!t ? '<b style="color:var(--redt)">没有填机率，每个奖品机会一样，大奖也会常常出</b>' : t < 99.99 ? `机率加起来 ${t}%，剩下的 ${+(100 - t).toFixed(4)}% 归最大的那个` : t > 100.01 ? `机率加起来 ${t}%，多出来的从最大的那个扣` : '机率加起来 100%'}</div><b ${avg > pay ? 'style="color:var(--redt)"' : ''}>平均送出 ${fmt(Math.round(avg * 10) / 10)} 积分，大家一共付 ${fmt(pay)} 积分</b>${avg > pay ? '<div><b style="color:var(--redt)">送出的比收到的多，请把大奖的机率改小</b></div>' : ''}`; return; }
+        const k = +$('ks' + i).value, o = spinOdds(r.prizes.map(x => num(x.w))), m = o.filter(v => v > 0).length, [top, low] = gives(r, m, k), ask = r.kind === 'luck' ? num(r.top) + num(r.low) * (k - 1) : num(r.low) * k, t = +r.prizes.reduce((a, x) => a + num(x.w), 0).toFixed(4), all = top + low * (k - 1), come = onceOdds(o, Math.min(all, m)), avg = r.prizes.reduce((a, x, p) => a + num(x.v) * come[p], 0), pay = num($('kc' + i).value) * k, big = r.prizes.reduce((a, x, p) => o[p] > 0 && (!(o[a] > 0) || num(x.v) > num(r.prizes[a].v)) ? p : a, 0);
+        $('kT' + i).innerHTML = !n ? '' : `<div>${r.kind === 'luck' ? `赢的拿 ${top} 个，输的每人 ${low} 个，一场一共送 ${all} 个` : `每人 ${low} 个，一场一共送 ${all} 个`}</div>${ask > m ? `<div><b style="color:var(--redt)">你填的要送 ${ask} 个，奖品只有 ${m} 个，所以先用自动</b></div>` : ''}<div>每个奖品一场只出一次。送越多个，大奖越容易出</div><div>最大的奖 ${+(come[big] * 100).toFixed(1)}% 的场会出</div><div>${!t ? '<b style="color:var(--redt)">没有填机率，每个奖品机会一样，大奖也会常常出</b>' : t < 99.99 ? `机率加起来 ${t}%，剩下的 ${+(100 - t).toFixed(4)}% 归最大的那个` : t > 100.01 ? `机率加起来 ${t}%，多出来的从最大的那个扣` : '机率加起来 100%'}</div><b ${avg > pay ? 'style="color:var(--redt)"' : ''}>平均送出 ${fmt(Math.round(avg * 10) / 10)} 积分，大家一共付 ${fmt(pay)} 积分</b>${avg > pay ? '<div><b style="color:var(--redt)">送出的比收到的多，请送少几个，或者把大奖的机率改小</b></div>' : ''}`; return; }
       if (r.kind === 'rank') { $('kT' + i).innerHTML = `<b>平均送出 ${fmt(+['SP', 'A', 'B', 'C'].reduce((a, t) => { const l = r.prizes.filter(x => x.t === t); return a + (l.length ? l.reduce((b, x) => b + num(x.v), 0) / l.length : 0); }, 0).toFixed(1))} 积分，大家一共付 ${fmt(num($('kc' + i).value) * +$('ks' + i).value)} 积分</b>`; return; }
       const o = spinOdds(r.prizes.map(x => num(x.w))), t = r.prizes.reduce((a, x) => a + num(x.w), 0), T = +t.toFixed(4);
       $('kT' + i).innerHTML = n ? `<div>${!t ? '没有填机率，每个奖品机会一样' : t < 99.99 ? `机率加起来 ${T}%，剩下的 ${+(100 - t).toFixed(4)}% 归最大的那个` : t > 100.01 ? `机率加起来 ${T}%，多出来的从最大的那个扣` : '机率加起来 100%'}</div><b>平均送出 ${fmt(Math.round(r.prizes.reduce((a, x, p) => a + num(x.v) * o[p] / 100, 0) * 10) / 10)} 积分，大家一共付 ${fmt(num($('kc' + i).value) * +$('ks' + i).value)} 积分</b>` : '';
