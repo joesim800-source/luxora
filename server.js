@@ -537,13 +537,16 @@ const API = {
     const real = r2(Math.max(-u.pts, n)); u.pts = r2(u.pts + real); u.given = r2((u.given || 0) + real); rec(b.id, u, { g: real }); gave(w.id, b.id, u, real);
     u.log = [{ at: Date.now(), n: real, by: w.id }, ...(u.log || [])].slice(0, 50); save(); return { pts: u.pts };
   } },
-  // turning a Senior Master or Master off also freezes everyone under him; turning him on again only unfreezes those this froze
+  // turning a Senior Master or Master off also freezes everyone under him. Only who turned it off (or Main) can turn it on again, and turning him on unfreezes those this froze
   toggleUser: { role: ['main', 'senior', 'master'], fn: (w, b) => {
-    const u = target(w, b.id); u.ok = !u.ok;
-    const under = id => Object.entries(db.users).filter(([, x]) => x.by === id);
-    const freeze = (id, root) => { for (const [k, x] of under(id)) { if (x.ok) { x.ok = false; x.frozenBy = root; } endSessions(k); freeze(k, root); } };
-    const thaw = (id, root) => { for (const [k, x] of under(id)) { if (x.frozenBy === root) { x.ok = true; delete x.frozenBy; } thaw(k, root); } };
-    if (!u.ok) { delete u.frozenBy; endSessions(b.id); freeze(b.id, b.id); } else thaw(b.id, b.id);
+    const u = target(w, b.id), under = id => Object.entries(db.users).filter(([, x]) => x.by === id);
+    const freeze = (id, root, by) => { for (const [k, x] of under(id)) { if (x.ok) { x.ok = false; x.frozenBy = root; x.offBy = by; } endSessions(k); freeze(k, root, by); } };
+    const thaw = (id, root) => { for (const [k, x] of under(id)) { if (x.frozenBy === root) { x.ok = true; delete x.frozenBy; delete x.offBy; } thaw(k, root); } };
+    if (u.ok) { u.ok = false; u.offBy = w.id; delete u.frozenBy; endSessions(b.id); freeze(b.id, b.id, w.id); }
+    else {
+      if (u.offBy && u.offBy !== w.id && w.u.role !== 'main') throw new Bad('这个户口是上级停的，只有上级能开通', 403);
+      u.ok = true; delete u.offBy; thaw(b.id, b.id);
+    }
     save(); return {};
   } },
   resetPw: { role: ['main', 'senior', 'master'], fn: async (w, b) => { const u = target(w, b.id); u.hash = await hash(passOk(b.pw), u.salt); endSessions(b.id); save(); return {}; } },
