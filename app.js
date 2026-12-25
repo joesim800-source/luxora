@@ -329,6 +329,7 @@ const hr = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60)
 const slotSt = s => nowS() < s.from ? 'soon' : s.day.done ? 'done' : nowS() < s.to ? 'open' : 'over';
 function rainTick() {
   const c = $('rainCd'); if (!PERK) return;
+  if (ME && ME.daily && ME.dayNext <= nowS()) { ME.daily = false; paint(); if ($('dyG') && $('dyG').disabled) paintDay(); }
   const l = PERK.slots, o = PERK.on && l.find(s => slotSt(s) === 'open'), n = PERK.on && l.find(s => slotSt(s) === 'soon');
   c.textContent = o ? '抢红包' : n ? hms(n.from - nowS()) : ''; c.className = o ? 'go' : ''; c.hidden = !c.textContent;
   document.querySelectorAll('[data-cd]').forEach(e => { e.textContent = hms(+e.dataset.cd - nowS()); });
@@ -371,8 +372,8 @@ const dayName = x => x.k === 'item' || x.n ? nm(x) : `${fmt(x.v)} 积分`;
 const dayCard = (x, c = '') => `<div class="dyC ${c}">${x.k === 'item' ? `${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<i>${esc(x.e || '🎁')}</i>`}<small data-raw>${esc(nm(x))}</small>` : `<b>${fmt(x.v)}</b><small>积分</small>`}</div>`;
 function paintDay(won) {
   const p = PERK, got = ME && ME.daily;
-  show(`${pageTop('每日盲盒')}<div class="d">每天免费开一次。抽到积分马上拿，抽到奖品放进仓库。</div><div class="dyB"><div class="dyM"></div><div class="dyS" id="dyS">${won == null ? '<span class="dyQ">🎁</span>' : dayCard(won, 'win')}</div></div>
-    <button class="btn dyG" id="dyG" ${got ? 'disabled' : ''}>${got ? `<span data-cd="${p.next}">${hms(p.next - nowS())}</span> <span>后再来</span>` : '免费开'}</button>
+  show(`${pageTop('每日盲盒')}<div class="d">每 24 小时免费开一次。抽到积分马上拿，抽到奖品放进仓库。</div><div class="dyB"><div class="dyM"></div><div class="dyS" id="dyS">${won == null ? '<span class="dyQ">🎁</span>' : dayCard(won, 'win')}</div></div>
+    <button class="btn dyG" id="dyG" ${got ? 'disabled' : ''}>${got ? `<span data-cd="${ME.dayNext}">${hms(ME.dayNext - nowS())}</span> <span>后再来</span>` : '免费开'}</button>
     <h3>里面有什么</h3><div class="dyL">${[...p.box].sort((x, y) => y.v - x.v).map(x => `<div>${x.k === 'item' ? `${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<i>${esc(x.e || '🎁')}</i>`}<b data-raw>${esc(nm(x))}</b><small>${fmt(x.v)} 积分</small>` : `<b>${fmt(x.v)} 积分</b>`}<small>${+x.o.toFixed(3)}%</small></div>`).join('')}</div>
     <h3>最近开到的</h3>${p.log.map(x => `<div class="rnR"><i class="pl" style="background:${hue(x.who)}" data-raw>${first(x.who)}</i><div><b data-raw>${esc(x.who)}</b><small>${ago(x.at)}</small></div><strong ${x.n ? 'data-raw' : ''}>${esc(dayName(x))}</strong></div>`).join('') || '<div class="sub">还没有人开</div>'}`, true);
   $('pgX').onclick = hide; $('dyG').onclick = openDay;
@@ -406,7 +407,7 @@ async function openRainAdmin() {
 async function openDayAdmin() {
   let p; try { p = await loadPerks(); } catch (e) { return fail(e); } editing = true;
   const l = p.box.map(({ o, ...x }) => ({ ...x, w: +o.toFixed(3) }));
-  show(`<h2>每日盲盒</h2><div class="d">玩家每天免费开一次，机率会给玩家看到。</div><div id="qB"></div><button class="btn" id="qA" style="width:100%">＋ 添加奖品</button>
+  show(`<h2>每日盲盒</h2><div class="d">玩家每 24 小时免费开一次，机率会给玩家看到。</div><div id="qB"></div><button class="btn" id="qA" style="width:100%">＋ 添加奖品</button>
     <div class="d" id="qT" style="margin:10px 0"></div><button class="btn alt" id="qF">自动补到 100%</button>
     <div class="res" id="qM"></div><div class="row pdR"><button class="btn alt" id="qX">返回</button><button class="btn" id="qK">保存</button></div>`, true);
   const tot = () => +l.reduce((s, x) => s + num(x.w), 0).toFixed(3);

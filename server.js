@@ -138,7 +138,9 @@ function seen(id, u, force) { const t = Date.now(); if (force || t - (u.seen || 
 const MAIN = 'main', u_pk = u => u.pk || (u.pk = { w: 0, l: 0 });
 function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main', role: 'main', ok: true, pts: 1000, bag: [], pity: {}, log: [] }); }
 const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { total: c.total }]));
-const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, daily: u.daily === today(), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
+// the daily box opens again 24 hours after the last time; someone who opened it before this rule waits until midnight, as promised then
+const dayNext = u => u.dayAt ? u.dayAt + 864e5 : u.daily === today() ? slotAt(dayAt(1), 0) : 0;
+const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, daily: dayNext(u) > Date.now(), dayNext: dayNext(u), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
 // weights and counts go to main only; everyone else gets the real chance
 // the latest SP wins of real players, names half hidden
 if (!db.wins) db.wins = [];
@@ -347,10 +349,10 @@ const API = {
     save(); return { me: me(w.id, w.u) };
   } },
   daily: { fn: w => {
-    if (w.u.daily === today()) throw new Bad('今天已经领了');
+    if (dayNext(w.u) > Date.now()) throw new Bad('还没到时间，要等 24 小时');
     const l = db.perk.box; let q = rnd() * l.reduce((s, x) => s + x.w, 0); const i = Math.max(0, l.findIndex(x => (q -= x.w) < 0)), x = l[i], v = x.v, item = x.k === 'item';
     if (item && w.u.bag.length >= BAG_MAX) throw new Bad('仓库满了，请先卖掉一些东西');
-    w.u.daily = today(); if (item) w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e || '🎁', img: x.img, v }); else w.u.pts = r2(w.u.pts + v); if (w.u.role === 'user') { db.dlog.unshift({ who: mask(w.u.name), at: Date.now(), v, ...(item ? { n: x.n, en: x.en } : {}) }); db.dlog = db.dlog.slice(0, 20); }
+    w.u.daily = today(); w.u.dayAt = Date.now(); if (item) w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e || '🎁', img: x.img, v }); else w.u.pts = r2(w.u.pts + v); if (w.u.role === 'user') { db.dlog.unshift({ who: mask(w.u.name), at: Date.now(), v, ...(item ? { n: x.n, en: x.en } : {}) }); db.dlog = db.dlog.slice(0, 20); }
     save(); return { me: me(w.id, w.u), v, i };
   } },
   feed: { any: 1, fn: () => ({ feed: spFeed() }) },
