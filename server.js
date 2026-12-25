@@ -127,6 +127,16 @@ function roll(box, u) {
 
 // daily play figures per player: l logins, p plays, s points spent, w points won, g points given by an admin
 if (!db.days) db.days = {};
+// each account keeps its own daily ledger (real money, not game points), six months. Main sets the split in %: Main and Master typed, Senior Master is what is left of 100
+if (!db.ledger) db.ledger = { main: 20, master: 30, books: {} };
+if (!db.ledger.books) db.ledger.books = {};
+const ledgerCut = () => { const c = new Date(Date.now() + 8 * 3600e3); c.setUTCMonth(c.getUTCMonth() - 6); return c.toISOString().slice(0, 10); };
+const bookOf = id => db.ledger.books[id] || (db.ledger.books[id] = { days: {} });
+const ledgerPrune = () => { const c = ledgerCut(); for (const b of Object.values(db.ledger.books)) for (const k of Object.keys(b.days)) if (k < c) delete b.days[k]; };
+const ledgerShares = () => ({ main: db.ledger.main, senior: 100 - db.ledger.main - db.ledger.master, master: db.ledger.master });
+// who may read a ledger: its owner, Main, and the one who made that owner (a Senior Master sees its Masters, never the other way round)
+const canRead = (owner, w) => w.u.role === 'main' || owner === w.id || (db.users[owner] || {}).by === w.id;
+const ledgerDays = id => { ledgerPrune(); return bookOf(id).days; };
 const pid = () => crypto.randomBytes(4).toString('hex');
 db.boxes.forEach(b => b.pool.forEach(x => { if (!x.id) x.id = pid(); }));
 for (const u of Object.values(db.users)) for (const c of Object.values(u.pity)) { delete c.k; delete c.q; delete c.e; } // counts of the old rules
@@ -310,10 +320,13 @@ if (!db.bad) db.bad = [];
 const noteBad = (id, req) => { const d = deviceOf(req), x = db.bad[0]; if (x && x.id === id && x.d === d && Date.now() - x.at < 10 * 60e3) { x.n++; x.at = Date.now(); } else { db.bad.unshift({ id, d, n: 1, at: Date.now() }); db.bad = db.bad.slice(0, 30); } save(); };
 const cookie = (req, tok, age) => `sid=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}` + (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
 
+// is the account made by `by` under `w`? main sees all; a senior sees its Masters and their users
+const mineBy = (by, w) => w.u.role === 'main' || by === w.id || (db.users[by] || {}).by === w.id;
 function target(who, id) { // an account that `who` may manage
   const u = db.users[String(id)];
   if (!u || !Object.hasOwn(db.users, String(id)) || u.role === 'main') throw new Bad('找不到这个户口');
-  if (who.u.role !== 'main' && (u.role !== 'user' || u.by !== who.id)) throw new Bad('你不能管理这个户口', 403);
+  const ok = who.u.role === 'main' || (who.u.role === 'senior' ? (u.role === 'master' || u.role === 'user') && mineBy(u.by, who) : u.role === 'user' && u.by === who.id);
+  if (!ok) throw new Bad('你不能管理这个户口', 403);
   return u;
 }
 const endSessions = (id, but) => { for (const [k, s] of Object.entries(db.sessions)) if (s.id === id && k !== but) delete db.sessions[k]; };
@@ -488,10 +501,10 @@ const API = {
     save(); return roomsFor(w);
   } },
   // ---- main and master
-  users: { role: ['main', 'master'], fn: w => ({ users: Object.entries(db.users).filter(([, u]) => u.role !== 'main' && (w.u.role === 'main' || (u.role === 'user' && u.by === w.id))).map(([id, u]) => row(id, u)) }) },
-  report: { role: ['main', 'master'], fn: (w, b) => {
+  users: { role: ['main', 'senior', 'master'], fn: w => ({ users: Object.entries(db.users).filter(([, u]) => u.role !== 'main' && (w.u.role === 'main' || (w.u.role === 'senior' ? mineBy(u.by, w) : u.role === 'user' && u.by === w.id))).map(([id, u]) => row(id, u)) }) },
+  report: { role: ['main', 'senior', 'master'], fn: (w, b) => {
     const ok = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? v : today(); let from = ok(b.from), to = ok(b.to); if (from > to) [from, to] = [to, from];
-    const mine = x => w.u.role === 'main' || x.by === w.id, zero = () => ({ l: 0, p: 0, s: 0, w: 0, g: 0 }), sum = (a, x) => { for (const k of 'lpswg') a[k] = r2(a[k] + x[k]); return a; };
+    const mine = x => mineBy(x.by, w), zero = () => ({ l: 0, p: 0, s: 0, w: 0, g: 0 }), sum = (a, x) => { for (const k of 'lpswg') a[k] = r2(a[k] + x[k]); return a; };
     const rows = new Map(), days = [], total = zero();
     for (const [id, u] of Object.entries(db.users)) if (u.role === 'user' && mine(u)) rows.set(id, { id, name: u.name, pts: u.pts, ...zero() });
     for (const d of Object.keys(db.days).filter(k => k >= from && k <= to).sort().reverse()) {
@@ -504,12 +517,12 @@ const API = {
     }
     const list = [...rows.values()].sort((a, z) => z.p - a.p || z.l - a.l), gv = new Map();
     for (const d of Object.keys(db.gv).filter(k => k >= from && k <= to)) for (const [k, x] of Object.entries(db.gv[d])) { // Main sees everyone who gave points, a master only what went to his own players
-      const [by, own] = k.split('|'); if (w.u.role !== 'main' && own !== w.id) continue; const q = gv.get(by) || { id: by, name: by === MAIN ? 'Main' : (db.users[by] || {}).name || by, me: by === w.id || undefined, a: 0, t: 0 }; q.a = r2(q.a + x.a); q.t = r2(q.t + x.t); gv.set(by, q);
+      const [by, own] = k.split('|'); if (!mineBy(own, w)) continue; const q = gv.get(by) || { id: by, name: by === MAIN ? 'Main' : (db.users[by] || {}).name || by, me: by === w.id || undefined, a: 0, t: 0 }; q.a = r2(q.a + x.a); q.t = r2(q.t + x.t); gv.set(by, q);
     }
     return { today: today(), from, to, rows: list, days, gave: [...gv.values()].sort((a, z) => z.a - a.a), total: { ...total, all: list.filter(x => !x.gone).length, c: list.filter(x => x.p).length, pts: r2(list.reduce((s, x) => s + x.pts, 0)) } };
   } },
-  addUser: { role: ['main', 'master'], fn: async (w, b) => {
-    const id = txt(b.id, 20).toLowerCase(), role = w.u.role === 'main' && b.role === 'master' ? 'master' : 'user';
+  addUser: { role: ['main', 'senior', 'master'], fn: async (w, b) => {
+    const id = txt(b.id, 20).toLowerCase(), role = ({ main: ['senior', 'master'], senior: ['master'] }[w.u.role] || []).includes(b.role) ? b.role : 'user';
     if (!/^[a-z0-9_]{3,20}$/.test(id) ) throw new Bad('用户名要 3 到 20 个英文字母或数字');
     passOk(b.pw);
     const salt = crypto.randomBytes(16).toString('hex'), h = await hash(b.pw, salt);
@@ -518,15 +531,37 @@ const API = {
     db.users[id] = { name: txt(b.name, 20) || id, role, by: w.id, ok: true, salt, hash: h, pts: r2(START_PTS + n), bag: [], pity: {}, log: n ? [{ at: Date.now(), n, by: w.id }] : [] }; gave(w.id, id, db.users[id], n);
     save(); return {};
   } },
-  points: { role: ['main', 'master'], fn: (w, b) => {
+  points: { role: ['main', 'senior', 'master'], fn: (w, b) => {
     const u = b.id === MAIN && w.id === MAIN ? w.u : target(w, b.id), n = r2(num(Math.abs(Number(b.n)), 1e5)) * (Number(b.n) < 0 ? -1 : 1);
     if (!n) throw new Bad('请填 0.01 到 100000 的积分');
     const real = r2(Math.max(-u.pts, n)); u.pts = r2(u.pts + real); u.given = r2((u.given || 0) + real); rec(b.id, u, { g: real }); gave(w.id, b.id, u, real);
     u.log = [{ at: Date.now(), n: real, by: w.id }, ...(u.log || [])].slice(0, 50); save(); return { pts: u.pts };
   } },
-  toggleUser: { role: ['main', 'master'], fn: (w, b) => { const u = target(w, b.id); u.ok = !u.ok; if (!u.ok) endSessions(b.id); save(); return {}; } },
-  resetPw: { role: ['main', 'master'], fn: async (w, b) => { const u = target(w, b.id); u.hash = await hash(passOk(b.pw), u.salt); endSessions(b.id); save(); return {}; } },
-  delUser: { role: ['main', 'master'], fn: (w, b) => { target(w, b.id); delete db.users[b.id]; endSessions(b.id); db.rooms.forEach(r => { if (r.st === 'wait') { r.in = r.in.filter(p => p.id !== b.id); r.inv = r.inv.filter(i => i !== b.id); } }); save(); return {}; } },
+  toggleUser: { role: ['main', 'senior', 'master'], fn: (w, b) => { const u = target(w, b.id); u.ok = !u.ok; if (!u.ok) endSessions(b.id); save(); return {}; } },
+  resetPw: { role: ['main', 'senior', 'master'], fn: async (w, b) => { const u = target(w, b.id); u.hash = await hash(passOk(b.pw), u.salt); endSessions(b.id); save(); return {}; } },
+  delUser: { role: ['main', 'senior', 'master'], fn: (w, b) => { const u = target(w, b.id); if (u.role === 'master' && Object.values(db.users).some(x => x.by === b.id)) throw new Bad('这个 Master 还有用户，先删掉他开的用户'); delete db.users[b.id]; delete db.ledger.books[b.id]; endSessions(b.id); db.rooms.forEach(r => { if (r.st === 'wait') { r.in = r.in.filter(p => p.id !== b.id); r.inv = r.inv.filter(i => i !== b.id); } }); save(); return {}; } },
+  // ---- the daily ledger: each account keeps its own. You see your own, and the ones under you (Main sees all)
+  ledger: { role: ['main', 'senior', 'master'], fn: (w, b) => {
+    const owner = String(b.owner || w.id);
+    const role = owner === 'main' ? 'main' : (db.users[owner] || {}).role;
+    if (!role || !canRead(owner, w)) throw new Bad('你不能看这个账', 403);
+    const seen = [w.id, ...Object.entries(db.users).filter(([id, u]) => id !== w.id && (u.role === 'senior' || u.role === 'master') && canRead(id, w)).map(([id]) => id)];
+    const name = id => id === 'main' ? 'Main' : db.users[id].name;
+    const share = { main: ledgerShares().main, senior: ledgerShares().senior, master: ledgerShares().master }[role];
+    return { today: today(), owner, role, share, editable: owner === w.id, shares: w.u.role === 'main' ? ledgerShares() : undefined, owners: seen.map(id => ({ id, name: name(id), role: id === 'main' ? 'main' : db.users[id].role })), days: ledgerDays(owner) };
+  } },
+  ledgerSave: { role: ['main', 'senior', 'master'], fn: (w, b) => {
+    const d = String(b.date || ''), net = Number(b.net);
+    if (!/^\d{4}-\d\d-\d\d$/.test(d) || d < ledgerCut() || d > today()) throw new Bad('日期不对，或者超过 6 个月');
+    if (!Number.isFinite(net) || Math.abs(net) > 1e9) throw new Bad('请填盈亏金额');
+    ledgerDays(w.id)[d] = { net: r2(net), note: note(b.note, 80) }; save(); return { days: ledgerDays(w.id) };
+  } },
+  ledgerDel: { role: ['main', 'senior', 'master'], fn: (w, b) => { delete ledgerDays(w.id)[String(b.date || '')]; save(); return { days: ledgerDays(w.id) }; } },
+  ledgerShares: { role: ['main'], fn: (w, b) => {
+    const m = Number(b.main), ms = Number(b.master);
+    if (!Number.isInteger(m) || !Number.isInteger(ms) || m < 0 || ms < 0 || m + ms > 100) throw new Bad('Main 和 Master 要是 0 到 100 的整数，两个加起来不能超过 100');
+    db.ledger.main = m; db.ledger.master = ms; save(); return { shares: ledgerShares() };
+  } },
   // ---- main only: odds, prizes, PK, pictures
   saveBox: { role: ['main'], fn: (w, b) => {
     const x = b.box || {}, old = db.boxes.find(o => o.id === x.id);

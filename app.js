@@ -97,7 +97,7 @@ function apply(j) {
 }
 function paint() {
   $('adminBtn').hidden = !(ME && ME.role !== 'user');
-  $('adminBtn').textContent = ME && ME.role === 'master' ? 'Master' : '后台';
+  $('adminBtn').textContent = ME && ME.role === 'master' ? 'Master' : ME && ME.role === 'senior' ? 'Senior Master' : '后台';
   $('dayDot').hidden = !!(ME && ME.daily);
 }
 
@@ -485,7 +485,7 @@ async function openGroupAdmin() {
 }
 $('accBtn').onclick = () => {
   if (!ME) return askLogin();
-  show(`<div style="text-align:center"><div class="ava" data-raw>${first(ME.name)}</div><h2>${esc(ME.name)}</h2><div class="d">用户名：${esc(ME.id)} · ${{ main: 'Main', master: 'Master', user: '玩家' }[ME.role]}<br>只用虚拟积分，不能提现</div></div>
+  show(`<div style="text-align:center"><div class="ava" data-raw>${first(ME.name)}</div><h2>${esc(ME.name)}</h2><div class="d">用户名：${esc(ME.id)} · ${{ main: 'Main', senior: 'Senior Master', master: 'Master', user: '玩家' }[ME.role]}<br>只用虚拟积分，不能提现</div></div>
     <div class="ac" style="background:var(--yellow);color:#17141f"><div>我的积分<strong>${fmt(ME.pts)}</strong></div></div>
     <div class="ac"><div>我的仓库<strong>${ME.bag.length} 件</strong></div><button class="btn alt" id="accBag">打开仓库</button></div>
     <div class="row">${ME.role === 'main' ? '' : '<button class="btn alt" id="chpw">改密码</button>'}<button class="btn alt" id="logout">登出</button><button class="btn alt" id="aX">关闭</button></div>`, true); navAt('acc'); again = () => $('accBtn').click();
@@ -667,14 +667,15 @@ function paintRoomAdmin() {
 // ---------- back office
 $('adminBtn').onclick = openPanel;
 function openPanel() {
-  if (ME.role === 'master') return openUsers('user');
+  if (ME.role === 'master') return openMasterPanel();
+  if (ME.role === 'senior') return openSeniorPanel();
   editing = false;
   const card = (id, t, d) => `<button class="btn alt pn" id="${id}">${t}<span>${d}</span></button>`;
   show(`<h2>后台 · Main</h2><div class="d">你是最高级，全部都可以控制。</div>
     ${ME.noVolume ? '<div class="warn">还没有加 Volume：每次更新，户口、积分和设置都会清空。请在 Railway 给 luxora 加 Volume，路径填 /data。</div>' : ''}
-    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnZ', '安全', '谁登录了 Main、谁试错密码')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnF', '节日气氛', '圣诞、新年、开斋节、屠妖节等，自动换装饰')}${card('pnQ', '红包', '创建红包：几点开、多少积分、几个人')}${card('pnD', '每日盲盒', '添加奖品、图片、机率')}${card('pnW', '社群', 'WhatsApp 和 Telegram 群组链接')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
+    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnZ', '安全', '谁登录了 Main、谁试错密码')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnF', '节日气氛', '圣诞、新年、开斋节、屠妖节等，自动换装饰')}${card('pnQ', '红包', '创建红包：几点开、多少积分、几个人')}${card('pnD', '每日盲盒', '添加奖品、图片、机率')}${card('pnW', '社群', 'WhatsApp 和 Telegram 群组链接')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnN', 'Senior Master', '开 Senior Master 户口，他可以开 Master 和用户（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以开用户（只有 Main）')}${card('pnL', '每日账目', '店里每天的盈亏，按比例分给 Main、Senior Master 和 Master（只有 Main）')}
     <div class="row"><button class="btn alt" id="pnS">给自己加 100 积分</button><button class="btn alt" id="pnX">关闭</button></div>`);
-  $('pnZ').onclick = openSec; $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnF').onclick = openFest; $('pnQ').onclick = openRainAdmin; $('pnD').onclick = openDayAdmin; $('pnW').onclick = openGroupAdmin; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = () => openPkAdmin(); $('pnX').onclick = hide;
+  $('pnZ').onclick = openSec; $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnN').onclick = () => openUsers('senior'); $('pnL').onclick = () => openLedger(); $('pnB').onclick = openBoxes; $('pnF').onclick = openFest; $('pnQ').onclick = openRainAdmin; $('pnD').onclick = openDayAdmin; $('pnW').onclick = openGroupAdmin; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = () => openPkAdmin(); $('pnX').onclick = hide;
   $('pnS').onclick = async () => { try { await api('points', { id: 'main', n: 100 }); apply(await api('me')); } catch (e) { fail(e); } };
 }
 async function openSec() {
@@ -689,9 +690,9 @@ async function openSec() {
 }
 async function openUsers(role) {
   editing = true;
-  const main = ME.role === 'main', mas = role === 'master';
+  const main = ME.role === 'main', mas = role === 'master' || role === 'senior';
   let list; try { list = (await api('users')).users.filter(u => u.role === role); } catch (e) { return fail(e); }
-  show(`<h2>${mas ? 'Master 户口' : main ? '用户户口' : '后台 · Master'}</h2><div class="d">${mas ? 'Master 可以开用户、放分、扣分、停用自己开的用户。不可以改盲盒、机率和 PK。' : '积分是免费送的，只能在游戏里玩，不能买卖，也不能换钱。'}</div>
+  show(`<h2>${role === 'senior' ? 'Senior Master 户口' : mas ? 'Master 户口' : main ? '用户户口' : '后台 · ' + ({ senior: 'Senior Master' }[ME.role] || 'Master')}</h2><div class="d">${mas ? (role === 'senior' ? 'Senior Master' : 'Master') + ' 可以开用户、放分、扣分、停用自己开的用户。不可以改盲盒、机率和 PK。' : '积分是免费送的，只能在游戏里玩，不能买卖，也不能换钱。'}</div>
     <div class="pr"><label class="f">用户名（3 到 20 个英文字母或数字）<input id="uId" autocomplete="off" autocapitalize="off" autocorrect="off"></label><label class="f">名字<input id="uName" maxlength="20" autocomplete="off"></label><label class="f">密码（最少 6 个字，开好后给他）<input id="uPw" autocomplete="off" autocapitalize="off"></label>
       <label class="f">多放多少积分（新户口已送 5）<input id="uPts" inputmode="decimal" value="0"></label><div class="row"><button class="btn" id="uAdd">开户口</button></div></div>
     <h2 style="margin:16px 0 8px">全部户口 (${list.length})</h2>
@@ -710,6 +711,73 @@ async function openUsers(role) {
     q('tog').onclick = () => run(q('tog'), 'toggleUser', { id });
     twice(q('del'), '再按一次删除', b => run(b, 'delUser', { id }));
   });
+}
+// ---------- the daily ledger: each account keeps its own. You see your own, and the ones under you (Main sees all). Only the owner writes it.
+let LEDGER = null, ledgerSel = '', ledgerMonth = '';
+const rr = n => Math.round(n * 100) / 100;
+const ROLE_NAME = { main: 'Main', senior: 'Senior Master', master: 'Master', user: '玩家' };
+async function openLedger(owner) {
+  let j; try { j = await api('ledger', { owner: owner || ME.id }); } catch (e) { return fail(e); }
+  LEDGER = j; editing = true; ledgerSel = ledgerSel || j.today; ledgerMonth = ledgerMonth || ledgerSel.slice(0, 7);
+  paintLedger();
+}
+function paintLedger() {
+  const { days, owner, owners, share, editable, shares: s } = LEDGER, sel = ledgerSel, [yy, mm] = ledgerMonth.split('-').map(Number), pad = x => String(x).padStart(2, '0');
+  const lead = (new Date(Date.UTC(yy, mm - 1, 1)).getUTCDay() + 6) % 7, n = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+  let cal = ''; for (let i = 0; i < lead; i++) cal += '<div></div>';
+  for (let d = 1; d <= n; d++) {
+    const k = `${yy}-${pad(mm)}-${pad(d)}`, e = days[k];
+    cal += `<button class="btn alt ldDay${k === sel ? ' on' : ''}" data-k="${k}" style="padding:6px 2px;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px">${d}${e ? `<small class="${e.net < 0 ? 'neg' : 'pos'}" style="font-size:11px">${e.net > 0 ? '+' : ''}${fmt(e.net)}</small>` : ''}</button>`;
+  }
+  const d0 = new Date(sel + 'T00:00:00Z'), dow = (d0.getUTCDay() + 6) % 7;
+  const ws = new Date(d0 - dow * 864e5).toISOString().slice(0, 10), we = new Date(d0 - dow * 864e5 + 6 * 864e5).toISOString().slice(0, 10);
+  const agg = f => { const ks = Object.keys(days).filter(f), t = rr(ks.reduce((a, k) => a + days[k].net, 0)); return { n: ks.length, t, o: rr(t * share / 100) }; };
+  const rows = [[`本周（${ws.slice(5)} 到 ${we.slice(5)}）`, agg(k => k >= ws && k <= we)], [`本月（${yy} 年 ${mm} 月）`, agg(k => k.slice(0, 7) === ledgerMonth)], ['最近 6 个月', agg(() => true)]];
+  const sumTable = rows.map(([t, x]) => `<tr><td>${t}<div class="sub">${x.n} 天</div></td><td>${net(x.t)}</td><td>${fmt(x.o)}</td></tr>`).join('');
+  const e = days[sel], who = owners.find(o => o.id === owner) || { name: owner, role: LEDGER.role };
+  const pick = owners.length > 1 ? `<label class="f">看哪一个账<select id="lOwner">${owners.map(o => `<option value="${esc(o.id)}"${o.id === owner ? ' selected' : ''}>${esc(o.name)}（${ROLE_NAME[o.role]}）</option>`).join('')}</select></label>` : '';
+  const shareForm = ME.role === 'main' && s ? `<div class="pr"><label class="f">Main 占总数（%）<input id="lMain" inputmode="numeric" value="${s.main}"></label><label class="f">Master 占总数（%）<input id="lMaster" inputmode="numeric" value="${s.master}"></label><div class="sub">Senior Master 自动 = ${s.senior}%（= 100 − Main − Master）</div><div class="row"><button class="btn" id="lShare">保存比例</button></div></div>` : '';
+  const form = editable ? `<div class="pr"><b>${sel} 的账目</b>
+      <label class="f">当日盈亏（RM，亏损填负数）<input id="lNet" inputmode="decimal" value="${e ? e.net : ''}"></label>
+      <label class="f">备注（可不填）<input id="lNote" maxlength="80" value="${esc(e ? e.note || '' : '')}"></label>
+      <div class="row"><button class="btn" id="lSave">保存这天</button>${e ? '<button class="btn alt" id="lDel">删除这天</button>' : ''}</div></div>`
+    : `<div class="d">这是 ${esc(who.name)} 的账，你只能看，不能改。</div>`;
+  show(`<h2>每日账目</h2><div class="d">每个人记自己的账，只能看自己和下面的人。保留 6 个月。</div>
+    ${pick}${shareForm}
+    <div class="sub" style="margin:6px 0">${esc(who.name)}（${ROLE_NAME[who.role]}）拿 ${share}%</div>
+    <h2 style="margin:12px 0 8px">${yy} 年 ${mm} 月</h2>
+    <div class="row" style="margin-bottom:6px"><button class="btn alt" id="lPrev">‹ 上月</button><button class="btn alt" id="lNext">下月 ›</button></div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12px" class="sub">${['一', '二', '三', '四', '五', '六', '日'].map(x => `<div>${x}</div>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px">${cal}</div>
+    ${form}
+    <h2 style="margin:16px 0 8px">汇总</h2>
+    <table class="rt"><thead><tr><th>范围</th><th>盈亏</th><th>拿到的</th></tr></thead><tbody>${sumTable}</tbody></table>
+    <div class="row" style="margin-top:12px"><button class="btn alt" id="lX">返回</button></div>`);
+  $('lX').onclick = () => ME.role === 'main' ? openPanel() : ME.role === 'senior' ? openSeniorPanel() : openMasterPanel();
+  $('lPrev').onclick = () => { ledgerMonth = new Date(Date.UTC(yy, mm - 2, 1)).toISOString().slice(0, 7); paintLedger(); };
+  $('lNext').onclick = () => { ledgerMonth = new Date(Date.UTC(yy, mm, 1)).toISOString().slice(0, 7); paintLedger(); };
+  document.querySelectorAll('.ldDay').forEach(b => b.onclick = () => { ledgerSel = b.dataset.k; paintLedger(); });
+  if ($('lOwner')) $('lOwner').onchange = () => openLedger($('lOwner').value);
+  if ($('lSave')) $('lSave').onclick = async () => {
+    const v = $('lNet').value.trim(); if (v === '' || !Number.isFinite(Number(v))) return say('请填当日盈亏金额。');
+    try { const j = await api('ledgerSave', { date: sel, net: Number(v), note: $('lNote').value }); LEDGER.days = j.days; paintLedger(); say('已保存。'); } catch (err) { fail(err); }
+  };
+  if ($('lDel')) twice($('lDel'), '再按一次删除', async () => { try { const j = await api('ledgerDel', { date: sel }); LEDGER.days = j.days; paintLedger(); say('已删除这天。'); } catch (err) { fail(err); } });
+  if ($('lShare')) $('lShare').onclick = async () => { try { const j = await api('ledgerShares', { main: Number($('lMain').value), master: Number($('lMaster').value) }); LEDGER.shares = j.shares; openLedger(owner); say('比例已保存。'); } catch (err) { fail(err); } };
+}
+// the Master's back office
+function openMasterPanel() {
+  show(`<h2>后台 · Master</h2><div class="d">你可以开用户，放分、扣分、停用你开的用户。</div>
+    <button class="btn alt pn" id="mU">用户户口<span>开用户，放分、扣分、停用</span></button><button class="btn alt pn" id="mL">每日账目<span>你自己的分店盈亏</span></button><button class="btn alt pn" id="mR">数据报表<span>你开的用户玩了多少</span></button>
+    <div class="row"><button class="btn alt" id="mX">关闭</button></div>`);
+  $('mU').onclick = () => openUsers('user'); $('mL').onclick = () => openLedger(); $('mR').onclick = () => openReport(); $('mX').onclick = hide;
+}
+// the Senior Master's back office: its Masters, its users and the report of everyone under it
+function openSeniorPanel() {
+  show(`<h2>后台 · Senior Master</h2><div class="d">你可以开 Master 户口和用户户口。你的 Master 开的用户也归你管。</div>
+    <button class="btn alt pn" id="sM">Master 户口<span>开 Master，他可以开用户</span></button><button class="btn alt pn" id="sU">用户户口<span>开用户，放分、扣分、停用</span></button><button class="btn alt pn" id="sR">数据报表<span>你和你下面的人玩了多少，输赢多少分</span></button><button class="btn alt pn" id="sL">每日账目<span>你和你下面 Master 的分店盈亏</span></button>
+    <div class="row"><button class="btn alt" id="sX">关闭</button></div>`);
+  $('sM').onclick = () => openUsers('master'); $('sU').onclick = () => openUsers('user'); $('sR').onclick = () => openReport(); $('sL').onclick = () => openLedger(); $('sX').onclick = hide;
 }
 // win is green, loss is red
 const net = v => { v = Math.round(v * 100) / 100; return `<b class="${v < 0 ? 'neg' : v > 0 ? 'pos' : ''}">${v > 0 ? '+' : ''}${fmt(v)}</b>`; };
