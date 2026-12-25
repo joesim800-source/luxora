@@ -408,6 +408,7 @@ const API = {
   } },
   draw: { fn: (w, b) => {
     const box = db.boxes.find(x => x.id === b.box), n = [3, 5, 10].includes(b.n) ? b.n : 1; if (!box) throw new Bad('找不到这个盲盒');
+    const rid = /^[a-z0-9]{8,24}$/.test(b.rid) ? b.rid : ''; if (rid && w.u.ld && w.u.ld.r === rid) return { items: w.u.ld.i, me: me(w.id, w.u), shop: shop(w.u) }; // asked again because the answer got lost: same prizes, paid once
     const cost = r2(box.cost * n);
     if (w.u.pts < cost) throw new Bad(`积分不够：你有 ${w.u.pts} 积分，这次要 ${cost} 积分。可以去仓库卖东西，或领每日积分。`);
     if (w.u.bag.length + n > BAG_MAX) throw new Bad('仓库满了，请先卖掉一些东西');
@@ -417,7 +418,8 @@ const API = {
     rec(w.id, w.u, { p: n, s: cost, w: items.reduce((s, x) => s + (x.bonus || x.sell), 0) });
     feed(w.u, box, items.map(x => ({ ...x, v: x.bonus || x.sell })));
     if (w.u.role === 'user') items.forEach(x => { if (x.t === 'SP') db.wins.unshift({ who: mask(w.u.name), n: x.n, en: x.en, e: x.e, img: x.img, v: x.bonus || x.sell, at: Date.now() }); }); db.wins = db.wins.slice(0, 20);
-    save(); return { items: items.map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t, v: x.bonus || x.sell })), me: me(w.id, w.u), shop: shop(w.u) };
+    const out = items.map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t, v: x.bonus || x.sell })); if (rid) w.u.ld = { r: rid, i: out };
+    save(); return { items: out, me: me(w.id, w.u), shop: shop(w.u) };
   } },
   sell: { fn: (w, b) => {
     const out = w.u.bag.filter(x => !x.safe && (b.all || x.id === b.item)); if (!out.length) throw new Bad('这个东西已经不在仓库了');

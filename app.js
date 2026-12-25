@@ -10,10 +10,17 @@ let ME = null, SHOP = { boxes: [], pk: null }, CAT = '高爆赏', auto = 0, busy
 async function api(name, body) {
   let r, j = {};
   try { r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); }
-  catch (e) { throw new Error('连不上服务器，请检查网络再试'); }
+  catch (e) { throw Object.assign(new Error('连不上服务器，请检查网络再试'), { away: true }); }
   try { j = await r.json(); } catch (e) {}
-  if (!r.ok) throw Object.assign(new Error(j.error || '出错了，请再试一次'), { code: r.status });
+  if (!r.ok) throw Object.assign(new Error(j.error || '网站正在更新，请等一下再试'), { code: r.status, away: !j.error });
   return j;
+}
+// a draw goes on by itself when the site is away for a moment (it restarts at every update); the number keeps the same draw from being paid twice
+async function drawApi(box, n) {
+  const rid = Array.from(crypto.getRandomValues(new Uint8Array(8)), v => v.toString(16).padStart(2, '0')).join('');
+  for (let t = Date.now(), k = 0; ; k++) {
+    try { return await api('draw', { box, n, rid }); } catch (e) { if (!e.away || Date.now() - t > 90000) throw e; if (k === 1) tip('网站正在更新，等一下会自动继续'); await new Promise(r => setTimeout(r, 1500)); }
+  }
 }
 function say(msg) {
   const old = $('sayBox'); if (old) old.remove();
@@ -279,7 +286,7 @@ async function doDraw(id, n) {
         if (last) { note = '积分不够，自动停了'; break; }
         throw new Error(`积分不够：你有 ${fmt(ME.pts)} 积分，这次要 ${fmt(cost)} 积分。可以去仓库卖东西，或领每日积分。`);
       }
-      const j = await api('draw', { box: id, n });
+      const j = await drawApi(id, n);
       last = j.items; apply(j);
       await playSlot(b, last);
       if (auto !== n) break;
