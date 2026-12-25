@@ -284,3 +284,4 @@ nav.bar{padding-top:8px}nav.bar button{color:#9a9fa3;font-size:13px;font-weight:
 .rnN{display:block;color:#fff;font-size:17px;margin-bottom:2px}.dyC img{height:52px;max-width:76px;object-fit:contain;margin:0 auto}.dyC i{font:40px/52px sans-serif}.dyC small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}.dyL img{height:58px;max-width:100%;object-fit:contain;display:block;margin:0 auto 4px}.dyL i{display:block;font:40px/58px sans-serif}.dyL b{overflow-wrap:anywhere;font-size:14px}
 .dyL div{align-content:center}
 [data-theme=night] .wn img,[data-theme=night] #allGot img,[data-theme=night] #allGot i{background:#0b0910}
+.rnM{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-bottom:10px}.rnM b{color:var(--redt)}.rnM .ok{color:var(--good)}

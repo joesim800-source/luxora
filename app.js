@@ -342,11 +342,12 @@ function paintRain() {
   const box = $('rainP'); if (!box || !PERK) return; const l = PERK.slots, top = $('rnT') && $('rnT').scrollLeft; box.dataset.st = l.map(slotSt).join();
   if (!PERK.on || !l.length) { box.innerHTML = '<div class="res">红包雨还没有开，请等通知。</div>'; return; }
   if (!l.some(s => s.id === rainId)) rainId = (l.find(s => slotSt(s) === 'open') || l.find(s => slotSt(s) === 'soon') || l[l.length - 1]).id;
-  const s = l.find(x => x.id === rainId), st = slotSt(s), d = s.day, list = rainOld ? s.old : d, mine = d.in.find(x => x.me);
+  const s = l.find(x => x.id === rainId), st = slotSt(s), d = s.day, list = rainOld ? s.old : d, mine = d.in.find(x => x.me), low = !!ME && PERK.spent < PERK.min;
   box.innerHTML = `<div class="rnT" id="rnT">${l.map(x => { const t = slotSt(x); return `<button data-h="${x.id}" class="${x.id === rainId ? 'on' : ''}"><b>${hr(x.at)}</b><small>${{ soon: '未开始', open: '进行中', done: '已开奖', over: '已结束' }[t]}</small></button>`; }).join('')}</div>
     <div class="rnB"><svg viewBox="0 0 48 48"><rect x="9" y="4" width="30" height="40" rx="5" fill="#c4242f"/><path d="M9 9a5 5 0 0 1 5-5h20a5 5 0 0 1 5 5v5c-9 9-21 9-30 0z" fill="#e8434d"/><circle cx="24" cy="21" r="7" fill="#f7cf62"/><path d="M24 17.500l3.500 3.500-3.500 3.500-3.500-3.500z" fill="#a06a12"/></svg>${s.n || s.en ? `<b class="rnN" data-raw>${esc(nm(s))}</b>` : ''}<strong>${fmt(d.pot)} 积分</strong></div>
     <div class="rnC"><div class="li"><b>满 ${d.need} 人开奖</b><b>${d.n}/${d.need}</b></div><div class="rnG"><i style="width:${Math.min(100, d.n / d.need * 100)}%"></i></div>
-      <button class="btn" id="rnGo" ${st === 'open' && !d.mine ? '' : 'disabled'}>${st === 'soon' ? `<span data-cd="${s.from}">${hms(s.from - nowS())}</span> <span>后开始</span>` : st === 'open' ? d.mine ? '已参加，等人满' : '免费参加' : st === 'done' ? mine ? `你抢到 ${fmt(mine.v)} 积分` : '已经抢完了' : d.n ? '人不够，没有开' : '已结束'}</button></div>
+      ${PERK.min ? `<div class="rnM"><span>今天要先消费 ${fmt(PERK.min)} 积分</span><b class="${low ? '' : 'ok'}">${low ? `${fmt(PERK.spent)}/${fmt(PERK.min)}` : '已达到'}</b></div>` : ''}
+      <button class="btn" id="rnGo" ${st === 'open' && !d.mine && !low ? '' : 'disabled'}>${st === 'soon' ? `<span data-cd="${s.from}">${hms(s.from - nowS())}</span> <span>后开始</span>` : st === 'open' ? d.mine ? '已参加，等人满' : low ? `还差 ${fmt(+(PERK.min - PERK.spent).toFixed(2))} 积分` : '参加' : st === 'done' ? mine ? `你抢到 ${fmt(mine.v)} 积分` : '已经抢完了' : d.n ? '人不够，没有开' : '已结束'}</button></div>
     <div class="li" style="margin:14px 0 8px"><b>参加的人（${list.n}）</b><div class="hs"><button data-o="" class="${rainOld ? '' : 'on'}">今天</button><button data-o="1" class="${rainOld ? 'on' : ''}">昨天</button></div></div>
     ${list.in.map((x, i) => `<div class="rnR ${x.me ? 'me' : ''}"><em>${i + 1}</em><i class="pl" style="background:${hue(x.who)}" data-raw>${first(x.who)}</i><div><b data-raw>${esc(x.who)}</b><small data-raw>${clk(x.at)}</small></div><strong>${x.v ? `${fmt(x.v)} 积分` : '等开奖'}</strong></div>`).join('') || '<div class="sub">还没有人参加</div>'}`;
   $('rnT').scrollLeft = top ?? 0; if (top == null) { const o = $('rnT').querySelector('.on'); $('rnT').scrollLeft = o.offsetLeft - 90; }
@@ -354,7 +355,7 @@ function paintRain() {
   $('rnGo').onclick = async () => { if (!ME) return askLogin(); $('rnGo').disabled = true; try { const r = await api('rainJoin', { id: rainId }); ME = r.me; setPerk(r.perks); paint(); paintRain(); } catch (e) { fail(e); loadPerks().then(paintRain).catch(() => {}); } };
 }
 const pageTop = t => `<div class="bxH"><button class="btn alt" id="pgX" aria-label="返回">‹</button><h2>${t}</h2></div>`;
-$('pkRain').onclick = async () => { rainId = ''; rainOld = false; show(`${pageTop('红包雨')}<div class="d">时间到就免费参加。人满了，积分随机分给大家。</div><div id="rainP"></div>`, true); $('pgX').onclick = hide; paintRain(); try { await loadPerks(); paintRain(); } catch (e) { fail(e); } };
+$('pkRain').onclick = async () => { rainId = ''; rainOld = false; show(`${pageTop('红包雨')}<div class="d">时间到就可以参加。人满了，积分随机分给大家。</div><div id="rainP"></div>`, true); $('pgX').onclick = hide; paintRain(); try { await loadPerks(); paintRain(); } catch (e) { fail(e); } };
 $('pkGrp').onclick = async () => {
   try { await loadPerks(); } catch (e) { return fail(e); }
   const a = (u, n, c) => u ? `<a class="gp" style="background:${c}" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><b data-raw>${n}</b><span>加入 ›</span></a>` : '';
@@ -390,7 +391,7 @@ const pkSave = async (b, msg) => { try { setPerk(await api('savePerk', b)); rain
 async function openRainAdmin() {
   let p; try { p = await loadPerks(); } catch (e) { return fail(e); } editing = true;
   const l = p.slots.map(s => ({ id: s.id, n: s.n, en: s.en, t: hr(s.at), len: s.len, pot: s.pot, need: s.need }));
-  show(`<h2>红包雨</h2><label class="fh"><input type="checkbox" id="qOn" ${p.on ? 'checked' : ''}><b>打开红包雨</b></label><div class="d">每个红包每天同一个时间开。人满了，积分随机分给大家。</div>
+  show(`<h2>红包雨</h2><label class="fh"><input type="checkbox" id="qOn" ${p.on ? 'checked' : ''}><b>打开红包雨</b></label><div class="d">每个红包每天同一个时间开。人满了，积分随机分给大家。</div><label class="f">当天要消费多少积分才能参加（0 = 不用）<input id="qL" inputmode="decimal" value="${p.min}"></label>
     <div id="qB"></div><button class="btn" id="qA" style="width:100%">＋ 创建红包</button><div class="d" id="qS" style="margin-top:10px"></div>
     <div class="res" id="qM"></div><div class="row pdR"><button class="btn alt" id="qX">返回</button><button class="btn" id="qK">保存</button></div>`, true);
   const sum = () => { $('qS').textContent = `每天最多送出 ${fmt(+l.reduce((s, x) => s + num(x.pot), 0).toFixed(2))} 积分`; };
@@ -399,7 +400,7 @@ async function openRainAdmin() {
     $('qB').querySelectorAll('[data-i]').forEach(r => { const x = l[+r.dataset.i]; r.querySelectorAll('[data-k]').forEach(e => e.oninput = () => { x[e.dataset.k] = e.value; sum(); }); r.querySelector('[data-x]').onclick = () => { l.splice(+r.dataset.i, 1); rows(); }; }); sum();
   }; rows();
   $('qA').onclick = () => { if (l.length >= 48) return; const z = l[l.length - 1]; l.push({ t: '', len: z ? z.len : 60, pot: z ? z.pot : 10, need: z ? z.need : 5 }); rows(); $('qB').lastElementChild.scrollIntoView({ block: 'center' }); };
-  $('qX').onclick = openPanel; $('qK').onclick = async () => { if (await pkSave({ on: $('qOn').checked, rain: l }, $('qM'))) { l.splice(0, l.length, ...PERK.slots.map(s => ({ id: s.id, n: s.n, en: s.en, t: hr(s.at), len: s.len, pot: s.pot, need: s.need }))); rows(); } };
+  $('qX').onclick = openPanel; $('qK').onclick = async () => { if (await pkSave({ on: $('qOn').checked, min: $('qL').value, rain: l }, $('qM'))) { l.splice(0, l.length, ...PERK.slots.map(s => ({ id: s.id, n: s.n, en: s.en, t: hr(s.at), len: s.len, pot: s.pot, need: s.need }))); rows(); } };
 }
 // back office: prizes of the daily box, points or things that go to storage
 async function openDayAdmin() {

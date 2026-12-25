@@ -127,6 +127,7 @@ const pid = () => crypto.randomBytes(4).toString('hex');
 db.boxes.forEach(b => b.pool.forEach(x => { if (!x.id) x.id = pid(); }));
 for (const u of Object.values(db.users)) for (const c of Object.values(u.pity)) { delete c.k; delete c.q; delete c.e; } // counts of the old rules
 function rec(id, u, add) {
+  if (add.s) { if (!u.day || u.day.d !== today()) u.day = { d: today(), s: ((db.days[today()] || {})[id] || {}).s || 0 }; u.day.s = r2(u.day.s + add.s); } // points spent today
   if (u.role !== 'user') return;
   const d = today(); if (!db.days[d]) { db.days[d] = {}; Object.keys(db.days).sort().slice(0, -400).forEach(k => delete db.days[k]); }
   const x = db.days[d][id] || (db.days[d][id] = { l: 0, p: 0, s: 0, w: 0, g: 0 }); x.n = u.name; x.by = u.by;
@@ -247,6 +248,8 @@ if (!db.perk.rain) { // from "hours + one amount" to separate packets
   delete db.perk.hrs; delete db.perk.pot; delete db.perk.need;
 }
 if (!db.dlog) db.dlog = [];
+if (db.perk.min === undefined) db.perk.min = 100;
+const spentToday = (id, u) => u.day && u.day.d === today() ? u.day.s : ((db.days[today()] || {})[id] || {}).s || 0;
 const myNow = () => new Date(Date.now() + 8 * 3600e3), dayAt = k => new Date(myNow().getTime() + k * 864e5).toISOString().slice(0, 10), slotAt = (d, m) => Date.parse(`${d}T00:00:00Z`) - 8 * 3600e3 + m * 60e3;
 function splitPot(pot, n) { // everyone gets at least 0.01, the rest at random
   const c = Math.round(pot * 100) - n, g = Array.from({ length: n }, () => -Math.log(1 - rnd())), t = g.reduce((a, b) => a + b, 0) || 1, o = g.map(x => 1 + Math.floor(c * x / t));
@@ -254,7 +257,7 @@ function splitPot(pot, n) { // everyone gets at least 0.01, the rest at random
 }
 const perks = w => {
   const p = db.perk, t = p.box.reduce((q, x) => q + x.w, 0), see = (d, x) => { const s = db.rain[`${d} ${x.id}`]; return s ? { n: s.in.length, need: s.need, pot: s.pot, done: !!s.done, mine: !!(w && s.in.some(q => q.id === w.id)), in: s.in.map(q => ({ who: mask(q.n), at: q.at, v: q.v, me: w && q.id === w.id || undefined })) } : { n: 0, need: x.need, pot: x.pot, in: [] }; };
-  return { now: Date.now(), on: p.on, wa: p.wa, tg: p.tg, next: slotAt(dayAt(1), 0), box: p.box.map(({ w: q, ...x }) => ({ ...x, o: q / t * 100 })), log: db.dlog,
+  return { now: Date.now(), on: p.on, min: p.min, spent: w ? spentToday(w.id, w.u) : 0, wa: p.wa, tg: p.tg, next: slotAt(dayAt(1), 0), box: p.box.map(({ w: q, ...x }) => ({ ...x, o: q / t * 100 })), log: db.dlog,
     slots: p.rain.map(x => ({ ...x, from: slotAt(today(), x.at), to: slotAt(today(), Math.min(1440, x.at + x.len)), day: see(today(), x), old: see(dayAt(-1), x) })) };
 };
 
@@ -263,6 +266,7 @@ const API = {
   rainJoin: { fn: (w, b) => {
     const p = db.perk, x = p.rain.find(x => x.id === b.id), d = today(); if (!p.on || !x) throw new Bad('红包雨还没有开');
     const now = Date.now(); if (now < slotAt(d, x.at)) throw new Bad('还没到时间'); if (now >= slotAt(d, Math.min(1440, x.at + x.len))) throw new Bad('这一场已经过了');
+    if (spentToday(w.id, w.u) < p.min) throw new Bad(`今天要先消费 ${p.min} 积分才能参加`);
     const k = `${d} ${x.id}`, s = db.rain[k] || (db.rain[k] = { pot: x.pot, need: x.need, in: [] });
     if (s.done) throw new Bad('红包已经被抢完了'); if (s.in.some(q => q.id === w.id)) throw new Bad('你已经参加了');
     s.in.push({ id: w.id, n: w.u.name, at: now });
@@ -274,7 +278,7 @@ const API = {
     const link = v => { v = String(v || '').trim().slice(0, 300); if (!v) return ''; let u; try { u = new URL(v); } catch (e) {} if (!u || u.protocol !== 'https:') throw new Bad('群组的链接要用 https:// 开头'); return u.href; };
     const p = { ...db.perk };
     if (Array.isArray(b.rain)) {
-      p.on = !!b.on; const ids = new Set();
+      p.on = !!b.on; if ('min' in b) p.min = r2(num(b.min, 1e6)); const ids = new Set();
       p.rain = b.rain.slice(0, 48).map(x => {
         x = x || {}; const m = /^(\d\d):(\d\d)$/.exec(x.t || ''), at = m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : -1, need = Math.floor(num(x.need, 500)), pot = r2(num(x.pot, 1e5)), len = Math.floor(num(x.len, 1440));
         if (at < 0) throw new Bad('每个红包都要选时间'); if (len < 1) throw new Bad('要写开几分钟'); if (need < 1) throw new Bad('要写几个人开奖'); if (Math.round(pot * 100) < need) throw new Bad('红包积分太少，不够分');
