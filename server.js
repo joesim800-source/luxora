@@ -193,7 +193,14 @@ const gives = (r, n, k) => {
   let t = 1; while (t < T && t <= Math.ceil((T - t) / (k - 1))) t++; const l = Math.max(1, Math.floor((T - t) / (k - 1))), a = w(r.top), b = w(r.low), top = a || Math.max(t, b + 1), low = b || Math.max(1, Math.min(l, top - 1));
   return (a && b || top > low) && top + low * (k - 1) <= n ? [top, low] : [Math.max(t, l + 1), l];
 };
-// 'luck': the winner's prizes are worth at least this many points (Main's number, otherwise the price of a seat); what is missing is paid in points
+// which of the prizes v (still free) to add so that their points reach `gap` with as little over it as possible; [] = nothing needed, all of them when even that is too little
+function fillUp(v, gap) {
+  if (gap <= 0) return []; let best = Infinity, pick = null; const seen = new Map([[0, null]]); // sum in cents → how it was made
+  const need = Math.round(gap * 100), list = p => { const o = []; for (; p; p = p.from) o.push(p.i); return o; };
+  v.forEach((x, i) => { const c = Math.round(x * 100); if (c <= 0) return; for (const [t, from] of [...seen]) { const n = t + c, how = { i, from }; if (n >= need) { if (n < best) { best = n; pick = how; } } else if (!seen.has(n)) seen.set(n, how); } });
+  return pick ? list(pick) : v.map((x, i) => i).filter(i => v[i] > 0);
+}
+// 'luck': the winner's prizes are worth at least this many points (Main's number, otherwise the price of a seat); when they are not, more prizes of the list are added
 const baseOf = r => r.kind === 'luck' ? num(r.base, 1e5) || r.cost : 0;
 const canCome = l => spinOdds(l).filter(o => o > 0).length;
 // the tier sign: a name like S1, SP2 or A1 is the sign itself, otherwise the tier that was picked, numbered in order
@@ -221,6 +228,10 @@ function dealShare(r) {
   // what came out stays; only who gets it is mixed again until the winner has the highest total
   if (luck) for (let n = 0; rest.some(i => sum(i) > sum(w)); n++) { if (n > 400) { idx.sort((a, b) => l[b].v - l[a].v); break; } for (let i = idx.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [idx[i], idx[j]] = [idx[j], idx[i]]; } }
   r.in.forEach(p => { p.l = []; }); idx.forEach((x, k) => r.in[who[k]].l.push(x));
+  if (luck) { // more prizes for the winner, from those nobody got in this game
+    const free = left.map((v, i) => i).filter(i => left[i] > 0); for (let i = free.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [free[i], free[j]] = [free[j], free[i]]; }
+    const tot = i => r.in[i].l.reduce((a, x) => a + l[x].v, 0); fillUp(free.map(i => l[i].v), r2(Math.max(baseOf(r), ...rest.map(tot)) - tot(w))).forEach(q => r.in[w].l.push(free[q]));
+  }
   r.st = 'done'; r.end = Date.now(); let best = -1; const first = r.kind === 'luck' && r.in.find(p => p.s === r.out).id;
   r.in.forEach(p => {
     p.l.sort((a, b) => l[b].v - l[a].v); const got = p.l.map(i => l[i]), won = r2(got.reduce((a, x) => a + x.v, 0)), add = p.id === first ? r2(Math.max(0, Math.max(baseOf(r), ...r.in.filter(q => q !== p).map(q => q.l.reduce((a, i) => a + l[i].v, 0))) - won)) : 0, sum = r2(won + add), u = db.users[p.id]; if (add) p.add = add; if (sum > best) { best = sum; r.win = first || p.id; } if (!u) return; if (add) u.pts = r2(u.pts + add);
