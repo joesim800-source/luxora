@@ -14,6 +14,7 @@ document.addEventListener('click', e => {
 });
 
 const DICT = {
+  '积分随机': 'Random points', '有些人会没有': 'some players get none', '这次没抢到': 'Nothing this time', '没抢到': 'Nothing', '一人最多（0=不限）': 'Most per player (0 = no limit)', '多少 % 的人拿不到': '% of players who get none',
   '还没到时间，要等 24 小时': 'Not yet. Please wait 24 hours',
   '创建红包：几点开、多少积分、几个人': 'Create packets: time, points, players', '添加奖品、图片、机率': 'Add prizes, pictures, chances', 'WhatsApp 和 Telegram 群组链接': 'WhatsApp and Telegram group links', '已保存，玩家马上看到': 'Saved. Players see it now', '每个红包每天同一个时间开。人满了，积分随机分给大家。': 'Each packet opens at the same time every day. Once full, the points are shared out at random.', '＋ 创建红包': '+ Create packet', '几点开': 'Opens at', '开几分钟': 'Minutes open', '总共多少积分': 'Total points', '还没有红包，按下面创建。': 'No packets yet. Create one below.', '名字（可以不填）': 'Name (optional)', '英文名（可以不填）': 'English name (optional)',
   '玩家每 24 小时免费开一次，机率会给玩家看到。': 'Players open it free every 24 hours and can see the chances.', '＋ 添加奖品': '+ Add prize', '自动补到 100%': 'Fill up to 100%', '送什么': 'What it gives', '积分，马上拿': 'Points, at once', '奖品，放进仓库': 'Prize, to storage', '奖品名字': 'Prize name', '奖品图片': 'Prize picture', '卖掉值多少积分': 'Points when sold', '多少积分': 'Points', '太多了，请先改小一点': 'Too much, please lower some first', '每个红包都要选时间': 'Every packet needs a time', '要写开几分钟': 'Enter how many minutes it is open', '先创建一个红包': 'Create a packet first', '最少放一个奖品': 'Add at least one prize', '每个奖品都要有名字': 'Every prize needs a name', '每个奖品都要写多少积分': 'Every prize needs its points',
@@ -72,6 +73,7 @@ const DICT = {
   '热浪传说': 'Heatwave Legend', '火凤凰系列': 'Phoenix series', '火凤凰': 'Phoenix', '月影卡': 'Moonshadow Card', '海浪卡': 'Ocean Card', '星光卡': 'Starlight Card', '草叶卡': 'Leaf Card', '小礼物': 'Small Gift', '食光宝盒': 'Snack Time Box', '零食主题': 'Snack theme', '零食大礼包': 'Mega Snack Pack', '巧克力礼盒': 'Chocolate Gift Box', '饼干盒': 'Cookie Box', '糖果': 'Candy', '陀螺战斗赏': 'Spinner Battle', '玩具主题': 'Toy theme', '传说陀螺': 'Legend Spinner', '金属陀螺': 'Metal Spinner', '发射器': 'Launcher', '贴纸': 'Sticker', '星海对决': 'Star Duel', '火焰竞技': 'Flame Arena', '月影神秘': 'Moon Mystery'
 };
 const PAT = [
+  [/^每人最多 ([\d.]+) 积分$/, 'Up to $1 pts each'], [/^人太少：(\d+) 个人，每人最多 ([\d.]+)，只能送 ([\d.]+) 积分$/, 'Too few players: $1 players at most $2 each can only take $3 pts'],
   [/^今天要先消费 ([\d.]+) 积分$/, 'Spend $1 pts today first'], [/^今天要先消费 ([\d.]+) 积分才能参加$/, 'Spend $1 pts today to join'], [/^还差 ([\d.]+) 积分$/, '$1 pts to go'],
   [/^红包 (\d+)$/, 'Packet $1'], [/^奖品 (\d+)$/, 'Prize $1'], [/^恭喜！抽到 (.+)，已经放进仓库。$/, 'You got $1! It is in your storage.'],
   [/^满 (\d+) 人开奖$/, 'Opens with $1 players'], [/^参加的人（(\d+)）$/, 'Players ($1)'], [/^你抢到 ([\d.]+) 积分$/, 'You got $1 pts'], [/^恭喜！抽到 ([\d.]+) 积分。$/, 'You got $1 pts!'], [/^平均每人每天拿 ([\d.]+) 积分$/, 'Average per player per day: $1 pts'], [/^每天最多送出 ([\d.]+) 积分$/, 'At most $1 pts given out per day'],

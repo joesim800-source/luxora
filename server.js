@@ -249,16 +249,26 @@ if (!db.perk.rain) { // from "hours + one amount" to separate packets
   for (const k of Object.keys(db.rain)) { const m = /^(\S+) (\d+)$/.exec(k); if (m) { db.rain[`${m[1]} h${m[2]}`] = db.rain[k]; delete db.rain[k]; } }
   delete db.perk.hrs; delete db.perk.pot; delete db.perk.need;
 }
+db.perk.rain.forEach(x => { if (x.max === undefined) { x.max = x.pot <= 5 * x.need ? 5 : 0; x.miss = 20; } });
 if (!db.dlog) db.dlog = [];
 if (db.perk.min === undefined) db.perk.min = 100;
 const spentToday = (id, u) => u.day && u.day.d === today() ? u.day.s : ((db.days[today()] || {})[id] || {}).s || 0;
 const myNow = () => new Date(Date.now() + 8 * 3600e3), dayAt = k => new Date(myNow().getTime() + k * 864e5).toISOString().slice(0, 10), slotAt = (d, m) => Date.parse(`${d}T00:00:00Z`) - 8 * 3600e3 + m * 60e3;
-function splitPot(pot, n) { // everyone gets at least 0.01, the rest at random
-  const c = Math.round(pot * 100) - n, g = Array.from({ length: n }, () => -Math.log(1 - rnd())), t = g.reduce((a, b) => a + b, 0) || 1, o = g.map(x => 1 + Math.floor(c * x / t));
-  o[crypto.randomInt(n)] += c + n - o.reduce((a, b) => a + b, 0); return o.map(x => r2(x / 100));
+// exactly the whole pot goes out: `miss` percent of the players get nothing, the others a random amount, nobody more than `max` (0 = no limit)
+function splitPot(pot, n, max, miss) {
+  const P = Math.round(pot * 100), C = max ? Math.round(max * 100) : P, win = Math.min(n, P, Math.max(1, Math.ceil(P / C), n - Math.round(n * (miss || 0) / 100)));
+  const g = Array.from({ length: win }, () => 0.15 - Math.log(1 - rnd())), o = g.map(() => 1); let rest = P - win;
+  while (rest > 0) { // hand out by weight; what does not fit under the limit goes round again
+    const free = o.map((v, i) => v < C ? i : -1).filter(i => i >= 0); if (!free.length) break; const t = free.reduce((a, i) => a + g[i], 0); let gave = 0;
+    for (const i of free) { const x = Math.min(C - o[i], Math.floor(rest * g[i] / t)); o[i] += x; gave += x; }
+    rest -= gave; if (!gave) for (const i of free) { if (!rest) break; o[i]++; rest--; }
+  }
+  while (o.length < n) o.push(0);
+  for (let i = n - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [o[i], o[j]] = [o[j], o[i]]; }
+  return o.map(x => r2(x / 100));
 }
 const perks = w => {
-  const p = db.perk, t = p.box.reduce((q, x) => q + x.w, 0), see = (d, x) => { const s = db.rain[`${d} ${x.id}`]; return s ? { n: s.in.length, need: s.need, pot: s.pot, done: !!s.done, mine: !!(w && s.in.some(q => q.id === w.id)), in: s.in.map(q => ({ who: mask(q.n), at: q.at, v: q.v, me: w && q.id === w.id || undefined })) } : { n: 0, need: x.need, pot: x.pot, in: [] }; };
+  const p = db.perk, t = p.box.reduce((q, x) => q + x.w, 0), see = (d, x) => { const s = db.rain[`${d} ${x.id}`]; return s ? { n: s.in.length, need: s.need, pot: s.pot, max: s.max || 0, miss: s.miss || 0, done: !!s.done, mine: !!(w && s.in.some(q => q.id === w.id)), in: s.in.map(q => ({ who: mask(q.n), at: q.at, v: q.v, me: w && q.id === w.id || undefined })) } : { n: 0, need: x.need, pot: x.pot, max: x.max, miss: x.miss, in: [] }; };
   return { now: Date.now(), on: p.on, min: p.min, spent: w ? spentToday(w.id, w.u) : 0, wa: p.wa, tg: p.tg, next: slotAt(dayAt(1), 0), box: p.box.map(({ w: q, ...x }) => ({ ...x, o: q / t * 100 })), log: db.dlog,
     slots: p.rain.map(x => ({ ...x, from: slotAt(today(), x.at), to: slotAt(today(), Math.min(1440, x.at + x.len)), day: see(today(), x), old: see(dayAt(-1), x) })) };
 };
@@ -273,10 +283,10 @@ const API = {
     const p = db.perk, x = p.rain.find(x => x.id === b.id), d = today(); if (!p.on || !x) throw new Bad('红包还没有开');
     const now = Date.now(); if (now < slotAt(d, x.at)) throw new Bad('还没到时间'); if (now >= slotAt(d, Math.min(1440, x.at + x.len))) throw new Bad('这一场已经过了');
     if (spentToday(w.id, w.u) < p.min) throw new Bad(`今天要先消费 ${p.min} 积分才能参加`);
-    const k = `${d} ${x.id}`, s = db.rain[k] || (db.rain[k] = { pot: x.pot, need: x.need, in: [] });
+    const k = `${d} ${x.id}`, s = db.rain[k] || (db.rain[k] = { pot: x.pot, need: x.need, max: x.max, miss: x.miss, in: [] });
     if (s.done) throw new Bad('红包已经被抢完了'); if (s.in.some(q => q.id === w.id)) throw new Bad('你已经参加了');
     s.in.push({ id: w.id, n: w.u.name, at: now });
-    if (s.in.length >= s.need) { s.done = 1; const o = splitPot(s.pot, s.in.length); s.in.forEach((q, i) => { const u = db.users[q.id]; q.v = o[i]; if (u) u.pts = r2(u.pts + o[i]); }); }
+    if (s.in.length >= s.need) { s.done = 1; const o = splitPot(s.pot, s.in.length, s.max, s.miss); s.in.forEach((q, i) => { const u = db.users[q.id]; q.v = o[i]; if (u) u.pts = r2(u.pts + o[i]); }); }
     Object.keys(db.rain).sort().filter(x => x < dayAt(-3)).forEach(x => delete db.rain[x]);
     save(); return { perks: perks(w), me: me(w.id, w.u) };
   } },
@@ -286,9 +296,9 @@ const API = {
     if (Array.isArray(b.rain)) {
       p.on = !!b.on; if ('min' in b) p.min = r2(num(b.min, 1e6)); const ids = new Set();
       p.rain = b.rain.slice(0, 48).map(x => {
-        x = x || {}; const m = /^(\d\d):(\d\d)$/.exec(x.t || ''), at = m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : -1, need = Math.floor(num(x.need, 500)), pot = r2(num(x.pot, 1e5)), len = Math.floor(num(x.len, 1440));
-        if (at < 0) throw new Bad('每个红包都要选时间'); if (len < 1) throw new Bad('要写开几分钟'); if (need < 1) throw new Bad('要写几个人开奖'); if (Math.round(pot * 100) < need) throw new Bad('红包积分太少，不够分');
-        const id = /^[a-z0-9]{2,12}$/.test(x.id || '') && !ids.has(x.id) ? x.id : crypto.randomBytes(4).toString('hex'); ids.add(id); return { id, n: txt(x.n, 20), en: txt(x.en, 30), at, len, pot, need };
+        x = x || {}; const m = /^(\d\d):(\d\d)$/.exec(x.t || ''), at = m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : -1, need = Math.floor(num(x.need, 500)), pot = r2(num(x.pot, 1e5)), len = Math.floor(num(x.len, 1440)), max = r2(num(x.max, 1e5)), miss = Math.floor(num(x.miss, 90));
+        if (at < 0) throw new Bad('每个红包都要选时间'); if (len < 1) throw new Bad('要写开几分钟'); if (need < 1) throw new Bad('要写几个人开奖'); if (Math.round(pot * 100) < need) throw new Bad('红包积分太少，不够分'); if (max && r2(max * need) < pot) throw new Bad(`人太少：${need} 个人，每人最多 ${max}，只能送 ${r2(max * need)} 积分`);
+        const id = /^[a-z0-9]{2,12}$/.test(x.id || '') && !ids.has(x.id) ? x.id : crypto.randomBytes(4).toString('hex'); ids.add(id); return { id, n: txt(x.n, 20), en: txt(x.en, 30), at, len, pot, need, max, miss };
       }).sort((x, y) => x.at - y.at);
       if (p.on && !p.rain.length) throw new Bad('先创建一个红包');
     }
