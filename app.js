@@ -30,7 +30,8 @@ let run = 0, backOn = false;
 const stopSpin = () => { if (spinning) { run++; spinning = false; __snd.stop(); } };
 // storage and account are pages of the bottom bar: the bar stays in view under them
 const navAt = k => { for (const [b, n] of [['homeBtn', ''], ['bagBtn', 'bag'], ['accBtn', 'acc']]) $(b).classList.toggle('on', n === k); $('ov').style.bottom = k ? document.querySelector('nav.bar').offsetHeight + 'px' : ''; };
-const show = (html, full) => { stopSpin(); navAt(''); if (!backOn) { backOn = true; try { history.pushState(1, ''); } catch (e) {} } $('modal').innerHTML = html; $('ov').classList.toggle('full', !!full); $('ov').classList.add('show'); $('modal').scrollTop = 0; };
+let again = null; // draws the open page once more after an update
+const show = (html, full) => { again = null; stopSpin(); navAt(''); if (!backOn) { backOn = true; try { history.pushState(1, ''); } catch (e) {} } $('modal').innerHTML = html; $('ov').classList.toggle('full', !!full); $('ov').classList.add('show'); $('modal').scrollTop = 0; };
 const hide = () => { wording = false; dayRun++; stopSpin(); navAt(''); editing = false; arm = false; openId = ''; openRm = ''; auto = 0; $('ov').classList.remove('show'); };
 // the phone's back button closes the open screen instead of leaving the game
 addEventListener('popstate', () => { backOn = false; if ($('ov').classList.contains('show')) hide(); });
@@ -143,7 +144,7 @@ const pkBar = () => { const d = ME && ME.pkd || { n: 0, g: 0 }; return `<button 
 async function openMine() {
   if (!ME) return askLogin(); let l; try { l = (await api('pkMine')).l; } catch (e) { return fail(e); } const d = ME.pkd || { n: 0, g: 0 };
   const gain = g => { const m = g.s.find(s => s.me), z = m.z || (m.win && g.z); if (m.l) return +(m.l.reduce((a, x) => a + x.v, 0) - g.c).toFixed(2); return +((z ? z.v : m.win ? g.pot || 0 : 0) - g.c).toFixed(2); };
-  show(`${pageTop('对战记录')}<div class="hn"><div><strong>${d.n}</strong><span>今天玩几次</span></div><div><strong>${signed(d.g)}</strong><span>今天输赢积分</span></div></div><div class="rmL">${l.map(g => { const v = gain(g), t = g.s.find(s => s.win), z = g.s.find(s => s.me).z || g.z; return `<div class="rlg"><div class="rlH"><b data-raw>${esc(nm(g))}</b><b class="${v >= 0 ? 'up' : 'dn'}">${signed(v)} 积分</b></div><div class="rlH"><time>第 ${g.k} 轮</time><time>${ago(g.at)}</time></div><div class="rlS">${[...g.s].sort((a, b) => a.s - b.s).map(s => `<span class="${s.win ? 'w' : ''}"><i class="pl" style="background:${hue(s.name)}" data-raw>${first(s.name)}</i><em data-raw>${s.s}</em><b data-raw>${esc(s.name)}</b>${s.win ? ' 🏆' : ''}</span>`).join('')}</div>${z ? `<div class="rlZ">${pic2(z)}<span data-raw>${esc(nm(z))}</span><b>${fmt(z.v)} 积分</b></div>` : ''}</div>`; }).join('') || '<div class="sub">还没有对战记录</div>'}</div>`, true); $('pgX').onclick = hide;
+  show(`${pageTop('对战记录')}<div class="hn"><div><strong>${d.n}</strong><span>今天玩几次</span></div><div><strong>${signed(d.g)}</strong><span>今天输赢积分</span></div></div><div class="rmL">${l.map(g => { const v = gain(g), t = g.s.find(s => s.win), z = g.s.find(s => s.me).z || g.z; return `<div class="rlg"><div class="rlH"><b data-raw>${esc(nm(g))}</b><b class="${v >= 0 ? 'up' : 'dn'}">${signed(v)} 积分</b></div><div class="rlH"><time>第 ${g.k} 轮</time><time>${ago(g.at)}</time></div><div class="rlS">${[...g.s].sort((a, b) => a.s - b.s).map(s => `<span class="${s.win ? 'w' : ''}"><i class="pl" style="background:${hue(s.name)}" data-raw>${first(s.name)}</i><em data-raw>${s.s}</em><b data-raw>${esc(s.name)}</b>${s.win ? ' 🏆' : ''}</span>`).join('')}</div>${z ? `<div class="rlZ">${pic2(z)}<span data-raw>${esc(nm(z))}</span><b>${fmt(z.v)} 积分</b></div>` : ''}</div>`; }).join('') || '<div class="sub">还没有对战记录</div>'}</div>`, true); again = openMine; $('pgX').onclick = hide;
 }
 // (same rules as the server) how many prizes the winner and each other player get: what Main typed, or worked out from how many kinds there are
 // chance that each prize comes out in a game that hands out T different prizes, one after another by their chances (Main's back office only)
@@ -334,7 +335,7 @@ function openBag(safe) {
     <div class="d">${safe ? '放在这里的东西不会被卖掉。想卖就先拿出来。' : '卖掉的东西会变成积分，卖掉就没有了。想留着的，放进保险箱。'}</div>
     ${safe && kept.length ? `<div class="sv"><span>保险箱里一共</span><b>${fmt(kept.reduce((s, b) => s + b.v, 0))} 积分</b></div>` : ''}
     ${list.map(b => `<div class="li bl"><span class="bi">${b.img ? `<img src="/img/${esc(b.img)}" alt="">` : esc(b.e)} <span class="bn"><span>${esc(nm(b))}</span>${safe ? `<b>${fmt(b.v)} 积分</b>` : ''}</span></span><span class="bb">${safe ? `<button class="btn alt" data-safe="${b.id}">拿出来</button>` : `<button class="btn alt" data-safe="${b.id}" aria-label="放进保险箱">🔐 <span>放进</span></button><button class="btn alt" data-sell="${b.id}">卖 +${fmt(b.v)}</button>`}</span></div>`).join('') || `<div class="res">${safe ? '保险箱还是空的' : '仓库还是空的'}</div>`}
-    <div class="row pdR">${!safe && rest.length ? `<button class="btn" id="sellAll">全部卖掉 +${fmt(sum)}</button>` : ''}<button class="btn alt" id="bclose">关闭</button></div>`, true); navAt('bag');
+    <div class="row pdR">${!safe && rest.length ? `<button class="btn" id="sellAll">全部卖掉 +${fmt(sum)}</button>` : ''}<button class="btn alt" id="bclose">关闭</button></div>`, true); navAt('bag'); again = () => openBag();
   const act = async (btn, name, body) => { btn.disabled = true; try { apply(await api(name, body)); const y = $('modal').scrollTop; openBag(safe); $('modal').scrollTop = y; } catch (e) { btn.disabled = false; fail(e); } };
   $('bclose').onclick = hide; $('bSw').onclick = () => openBag(!safe);
   document.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => act(b, 'sell', { item: b.dataset.sell }));
@@ -459,7 +460,7 @@ $('accBtn').onclick = () => {
   show(`<div style="text-align:center"><div class="ava" data-raw>${first(ME.name)}</div><h2>${esc(ME.name)}</h2><div class="d">用户名：${esc(ME.id)} · ${{ main: 'Main', master: 'Master', user: '玩家' }[ME.role]}<br>只用虚拟积分，不能提现</div></div>
     <div class="ac" style="background:var(--yellow);color:#17141f"><div>我的积分<strong>${fmt(ME.pts)}</strong></div></div>
     <div class="ac"><div>我的仓库<strong>${ME.bag.length} 件</strong></div><button class="btn alt" id="accBag">打开仓库</button></div>
-    <div class="row">${ME.role === 'main' ? '' : '<button class="btn alt" id="chpw">改密码</button>'}<button class="btn alt" id="logout">登出</button><button class="btn alt" id="aX">关闭</button></div>`, true); navAt('acc');
+    <div class="row">${ME.role === 'main' ? '' : '<button class="btn alt" id="chpw">改密码</button>'}<button class="btn alt" id="logout">登出</button><button class="btn alt" id="aX">关闭</button></div>`, true); navAt('acc'); again = () => $('accBtn').click();
   $('aX').onclick = hide; $('accBag').onclick = () => openBag();
   $('logout').onclick = async () => { try { await api('logout'); location.reload(); } catch (e) { fail(e); } };
   if ($('chpw')) $('chpw').onclick = () => {
@@ -829,6 +830,38 @@ $('themeBtn').onclick = () => {
 };
 paintTheme(); setInterval(paintTheme, 15000); document.addEventListener('visibilitychange', paintTheme);
 const refresh = async () => { if (busy || !ME || document.hidden) return; try { const j = await api('me'); if (!busy) apply(j); } catch (e) {} };
+
+// ---------- pull to update: down at the very top, or up at the very bottom
+let VER0 = ''; api('ver').then(j => { VER0 = j.v; }).catch(() => {});
+async function updateAll() {
+  const { v } = await api('ver'); if (VER0 && v !== VER0) { location.reload(); return new Promise(() => {}); } VER0 = v; // a new version is online: load it
+  const j = await api('me'); if (busy || spinning) return; apply(j); await Promise.all([ME && loadRooms(), loadPerks()]); rainTick();
+  if (!$('ov').classList.contains('show') || busy || spinning) return; const m = $('modal'), y = m.scrollTop;
+  if ([...m.querySelectorAll('input:not([readonly]),textarea')].some(e => e.value)) return; // someone is typing here
+  if ($('rainP')) paintRain(); else if ($('feedL')) { feedKey = ''; await loadFeed(); } else if ($('dyS') && !$('dyS').querySelector('.dyT')) paintDay(); else if (again) await again();
+  m.scrollTop = y;
+}
+{
+  const P = document.createElement('div'); P.id = 'ptr'; P.innerHTML = '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800"/><path d="M20.500 2.500v5h-5"/></svg>'; document.body.appendChild(P);
+  let from = null, side = 0, far = 0, run2 = false; const NEED = 62;
+  const put = d => { P.style.transform = `translate(-50%,${side > 0 ? d : -d}px) rotate(${d * 4}deg)`; P.style.opacity = Math.min(1, d / 40); P.className = `${side < 0 ? 'low' : ''} ${d >= NEED ? 'rdy' : ''}`; };
+  const off = () => { from = null; side = 0; far = 0; if (!run2) { P.style.opacity = 0; P.className = ''; } };
+  addEventListener('touchstart', e => {
+    from = null; const o = $('ov').classList.contains('show'), t = e.target; if (run2 || e.touches.length !== 1 || busy || spinning || editing || wording || e.target.closest('#sayBox') || (o && !$('ov').classList.contains('full') && !t.closest('nav')) || t.closest('#hist,input,textarea,select')) return;
+    const q = o && !t.closest('nav') ? $('modal') : document.scrollingElement; from = { x: e.touches[0].clientX, y: e.touches[0].clientY, up: q.scrollTop <= 1, down: q.scrollTop + q.clientHeight >= q.scrollHeight - 2 }; if (!from.up && !from.down) from = null;
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (!from) return; const dx = e.touches[0].clientX - from.x, dy = e.touches[0].clientY - from.y;
+    if (!side) { if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) { from = null; return; } if (Math.abs(dy) < 12) return; if (dy > 0 ? !from.up : !from.down) { from = null; return; } side = Math.sign(dy); }
+    far = Math.max(0, Math.min(90, (dy * side - 12) * .5)); put(far);
+  }, { passive: true });
+  addEventListener('touchcancel', off);
+  addEventListener('touchend', async () => {
+    if (!from || !side) return off(); if (far < NEED) return off();
+    run2 = true; from = null; P.style.transform = `translate(-50%,${side > 0 ? 62 : -62}px)`; P.classList.add('spin'); const t = Date.now();
+    try { await updateAll(); await wait(Math.max(0, 600 - (Date.now() - t))); tip('已经更新'); } catch (e) { tip('更新不到，请看看网络'); } run2 = false; off();
+  });
+}
 setInterval(refresh, 30000); document.addEventListener('visibilitychange', refresh);
 (async () => {
   renderTabs();

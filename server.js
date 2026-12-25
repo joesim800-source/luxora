@@ -333,7 +333,10 @@ if (!db.pk.keep) { db.pk.keep = 1; db.rooms.forEach(r => { if (r.st === 'wait' &
 const closeStale = () => { const n = db.rooms.length; db.rooms = db.rooms.filter(r => { if (r.st !== 'wait' || !r.row) return true; const x = db.pk.rows.find(x => x.id === r.row); if (x && String(x.so || '') === String(r.so || '')) return true; r.in.forEach(p => refund(r, p)); return false; }); return n - db.rooms.length; };
 if (closeStale()) save();
 
+// changes whenever a new version of the pages is put online, so an open app can tell that it is old
+const VER = crypto.createHash('sha1').update(['index.html', 'app.js', 'lang.js', 'music.js', 'style.css'].map(f => fs.readFileSync(path.join(__dirname, f))).join('\n')).digest('hex').slice(0, 12);
 const API = {
+  ver: { any: 1, fn: () => ({ v: VER }) },
   perks: { any: 1, fn: w => perks(w) },
   rainJoin: { fn: (w, b) => {
     const p = db.perk, x = p.rain.find(x => x.id === b.id), d = today(); if (!p.on || !x) throw new Bad('红包还没有开');
