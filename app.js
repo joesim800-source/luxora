@@ -160,11 +160,6 @@ function renderGrid() {
   $('grid').querySelectorAll('[data-pk]').forEach(c => c.onclick = () => openRoom('row:' + c.dataset.pk));
 }
 const statOf = b => b.st;
-function pityText(b) {
-  const c = statOf(b);
-  return [['SP', b.pitySp, c.sp, b.gSp], ['A', b.pityA, c.a, b.gA]].filter(t => t[1] && t[3])
-    .map(t => `再抽 ${Math.max(1, t[1] - t[2])} 次内必中 ${t[0]}`).join(' · ');
-}
 // the chance of each prize, worked out by the server
 const pct = v => v > 0 && v < .0001 ? '<0.0001%' : String(Math.round(v * 1e4) / 1e4) + '%';
 const oddsOf = () => x => pct(x.o);
@@ -177,11 +172,10 @@ function openBox(id) {
   const odds = oddsOf(b);
   show(`<div class="bxH"><button id="close" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><h2>${esc(bn(b))}</h2><button class="btn alt" data-arm></button></div>
     <div class="bxP"><div class="bxT">一共 <b id="tot">${b.st.total}</b> 抽</div><div class="bxR"><div class="bxO">${['SP', 'A', 'B', 'C'].map(t => `<div><b>${t} 赏</b><span data-tier="${t}">${tierPct(b, t)}</span></div>`).join('')}</div><button class="btn" id="dataBtn">抽奖记录</button></div></div>
-    <div class="d">${esc(bd(b))} · 每抽 ${fmt(b.cost)} 积分</div><div class="d" id="pity" style="font-weight:700"></div><div class="sub">按下面来抽，抽到的在仓库，可以卖掉换积分。</div>
+    <div class="d">${esc(bd(b))} · 每抽 ${fmt(b.cost)} 积分</div><div class="sub">按下面来抽，抽到的在仓库，可以卖掉换积分。</div>
     <div class="bxG">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t] || (q.bonus || q.sell) - (p.bonus || p.sell)).map(x => `<div class="tile"><div class="tp t${x.t}">${x.t}</div><div class="pw">${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span class="te">${esc(x.e || '🎁')}</span>`}<span class="od" data-od="${esc(x.id)}">${esc(odds(x))}</span></div><div class="tn">${esc(nm(x))}</div><div class="tv">${fmt(x.bonus || x.sell)} 积分</div></div>`).join('')}</div>
     <div class="bxB">${[1, 3, 5, 10].map(n => `<button class="btn" id="draw${n > 1 ? n : ''}" data-draw="${n}"><b>抽 ${n} 次</b><small>${fmt(b.cost * n)} 积分</small></button>`).join('')}</div>
     <div id="hist" hidden></div>`, true);
-  $('pity').textContent = pityText(b);
   $('close').onclick = hide;
   const armed = document.querySelector('[data-arm]'), paintArm = () => { armed.textContent = arm ? '自动：开' : '自动：关'; armed.classList.toggle('alt', !arm); }; paintArm();
   armed.onclick = () => { arm = !arm; paintArm(); if (arm) say('自动开了。按下面抽几次，就会一直抽，直到你按停或积分不够。'); };
@@ -191,8 +185,8 @@ function openBox(id) {
 }
 // refresh the numbers of the open box; other players' draws change them too
 function paintBox() {
-  const b = boxOf(openId); if (!b || !$('pity')) return;
-  $('pity').textContent = pityText(b); const odds = oddsOf(b); if ($('tot')) $('tot').textContent = b.st.total; document.querySelectorAll('[data-tier]').forEach(e => { e.textContent = tierPct(b, e.dataset.tier); });
+  const b = boxOf(openId); if (!b || !$('dataBtn')) return;
+  const odds = oddsOf(b); if ($('tot')) $('tot').textContent = b.st.total; document.querySelectorAll('[data-tier]').forEach(e => { e.textContent = tierPct(b, e.dataset.tier); });
   b.pool.forEach(x => { const el = document.querySelector(`[data-od="${x.id}"]`); if (el) el.textContent = odds(x); });
   if ($('hist') && !$('hist').hidden) openHist(b);
 }
