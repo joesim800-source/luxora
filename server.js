@@ -237,7 +237,42 @@ const endSessions = id => { for (const [k, s] of Object.entries(db.sessions)) if
 const passOk = p => { if (typeof p !== 'string' || p.length < 6 || p.length > 100) throw new Bad('密码最少 6 个字'); return p; };
 const row = (id, u) => ({ id, name: u.name, role: u.role, ok: u.ok, pts: u.pts, by: u.by, log: (u.log || []).slice(0, 5) });
 
+// ---------- red packets, daily box, group links (virtual points only)
+// a red packet opens on the hour (Malaysia time) for one hour; as soon as enough players joined, its points are split at random
+if (!db.perk) db.perk = { on: false, pot: 10, need: 5, hrs: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21], wa: '', tg: '', box: [{ v: 50, w: 1 }, { v: 20, w: 4 }, { v: 10, w: 15 }, { v: 5, w: 20 }, { v: 2, w: 60 }] };
+if (!db.rain) db.rain = {};
+if (!db.dlog) db.dlog = [];
+const myNow = () => new Date(Date.now() + 8 * 3600e3), dayAt = k => new Date(myNow().getTime() + k * 864e5).toISOString().slice(0, 10), slotAt = (d, h) => Date.parse(`${d}T00:00:00Z`) - 8 * 3600e3 + h * 3600e3;
+function splitPot(pot, n) { // everyone gets at least 0.01, the rest at random
+  const c = Math.round(pot * 100) - n, g = Array.from({ length: n }, () => -Math.log(1 - rnd())), t = g.reduce((a, b) => a + b, 0) || 1, o = g.map(x => 1 + Math.floor(c * x / t));
+  o[crypto.randomInt(n)] += c + n - o.reduce((a, b) => a + b, 0); return o.map(x => r2(x / 100));
+}
+const perks = w => {
+  const p = db.perk, t = p.box.reduce((s, x) => s + x.w, 0), see = (d, h) => { const s = db.rain[`${d} ${h}`]; return s ? { n: s.in.length, need: s.need, pot: s.pot, done: !!s.done, mine: !!(w && s.in.some(q => q.id === w.id)), in: s.in.map(q => ({ who: mask(q.n), at: q.at, v: q.v, me: w && q.id === w.id || undefined })) } : { n: 0, need: p.need, pot: p.pot, in: [] }; };
+  return { now: Date.now(), on: p.on, pot: p.pot, need: p.need, wa: p.wa, tg: p.tg, next: slotAt(dayAt(1), 0), box: p.box.map(x => ({ v: x.v, o: x.w / t * 100 })), log: db.dlog,
+    slots: p.hrs.map(h => ({ h, from: slotAt(today(), h), to: slotAt(today(), h + 1), day: see(today(), h), old: see(dayAt(-1), h) })) };
+};
+
 const API = {
+  perks: { any: 1, fn: w => perks(w) },
+  rainJoin: { fn: (w, b) => {
+    const p = db.perk, h = Math.floor(num(b.h, 23)), d = today(); if (!p.on || !p.hrs.includes(h)) throw new Bad('红包雨还没有开');
+    const now = Date.now(); if (now < slotAt(d, h)) throw new Bad('还没到时间'); if (now >= slotAt(d, h + 1)) throw new Bad('这一场已经过了');
+    const k = `${d} ${h}`, s = db.rain[k] || (db.rain[k] = { pot: p.pot, need: p.need, in: [] });
+    if (s.done) throw new Bad('红包已经被抢完了'); if (s.in.some(q => q.id === w.id)) throw new Bad('你已经参加了');
+    s.in.push({ id: w.id, n: w.u.name, at: now });
+    if (s.in.length >= s.need) { s.done = 1; const o = splitPot(s.pot, s.in.length); s.in.forEach((q, i) => { const u = db.users[q.id]; q.v = o[i]; if (u) u.pts = r2(u.pts + o[i]); }); }
+    Object.keys(db.rain).sort().filter(x => x < dayAt(-3)).forEach(x => delete db.rain[x]);
+    save(); return { perks: perks(w), me: me(w.id, w.u) };
+  } },
+  savePerk: { role: ['main'], fn: (w, b) => {
+    const link = v => { v = String(v || '').trim().slice(0, 300); if (!v) return ''; let u; try { u = new URL(v); } catch (e) {} if (!u || u.protocol !== 'https:') throw new Bad('群组的链接要用 https:// 开头'); return u.href; };
+    const need = Math.floor(num(b.need, 500)), pot = r2(num(b.pot, 1e5)), hrs = [...new Set((Array.isArray(b.hrs) ? b.hrs : []).map(Number).filter(h => Number.isInteger(h) && h >= 0 && h < 24))].sort((x, y) => x - y);
+    if (need < 1) throw new Bad('要写几个人开奖'); if (pot * 100 < need) throw new Bad('红包积分太少，不够分'); if (b.on && !hrs.length) throw new Bad('最少选一个时间');
+    const box = (Array.isArray(b.box) ? b.box : []).slice(0, 12).map(x => ({ v: r2(num(x && x.v, 1e5)), w: num(x && x.w, 100) })).filter(x => x.v > 0 && x.w > 0);
+    if (!box.length || Math.abs(box.reduce((s, x) => s + x.w, 0) - 100) > 0.011) throw new Bad('每日盲盒的机率加起来要 100%');
+    db.perk = { on: !!b.on, pot, need, hrs, wa: link(b.wa), tg: link(b.tg), box }; save(); return perks(w);
+  } },
   // ---- players
   me: { any: 1, fn: w => (w && seen(w.id, w.u), { me: w ? me(w.id, w.u) : null, shop: shop(w && w.u), setup: !MAIN_PASS }) },
   login: { any: 1, fn: async (w, b, req, res) => {
@@ -286,7 +321,12 @@ const API = {
     if (b.on) x.safe = true; else delete x.safe;
     save(); return { me: me(w.id, w.u) };
   } },
-  daily: { fn: w => { if (w.u.daily === today()) throw new Bad('今天已经领了'); w.u.daily = today(); w.u.pts = r2(w.u.pts + DAILY); save(); return { me: me(w.id, w.u) }; } },
+  daily: { fn: w => {
+    if (w.u.daily === today()) throw new Bad('今天已经领了');
+    const l = db.perk.box; let q = rnd() * l.reduce((s, x) => s + x.w, 0); const i = Math.max(0, l.findIndex(x => (q -= x.w) < 0)), v = l[i].v;
+    w.u.daily = today(); w.u.pts = r2(w.u.pts + v); if (w.u.role === 'user') { db.dlog.unshift({ who: mask(w.u.name), at: Date.now(), v }); db.dlog = db.dlog.slice(0, 20); }
+    save(); return { me: me(w.id, w.u), v, i };
+  } },
   feed: { any: 1, fn: () => ({ feed: spFeed() }) },
   rooms: { fn: w => roomsFor(w) },
   joinRoom: { fn: (w, b) => {

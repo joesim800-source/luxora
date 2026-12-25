@@ -31,7 +31,7 @@ const stopSpin = () => { if (spinning) { run++; spinning = false; __snd.stop(); 
 // storage and account are pages of the bottom bar: the bar stays in view under them
 const navAt = k => { for (const [b, n] of [['homeBtn', ''], ['bagBtn', 'bag'], ['accBtn', 'acc']]) $(b).classList.toggle('on', n === k); $('ov').style.bottom = k ? document.querySelector('nav.bar').offsetHeight + 'px' : ''; };
 const show = (html, full) => { stopSpin(); navAt(''); if (!backOn) { backOn = true; try { history.pushState(1, ''); } catch (e) {} } $('modal').innerHTML = html; $('ov').classList.toggle('full', !!full); $('ov').classList.add('show'); $('modal').scrollTop = 0; };
-const hide = () => { wording = false; stopSpin(); navAt(''); editing = false; arm = false; openId = ''; openRm = ''; auto = 0; $('ov').classList.remove('show'); };
+const hide = () => { wording = false; dayRun++; stopSpin(); navAt(''); editing = false; arm = false; openId = ''; openRm = ''; auto = 0; $('ov').classList.remove('show'); };
 // the phone's back button closes the open screen instead of leaving the game
 addEventListener('popstate', () => { backOn = false; if ($('ov').classList.contains('show')) hide(); });
 $('ov').onclick = e => { if (e.target.id === 'ov' && !editing) hide(); };
@@ -53,7 +53,7 @@ const FX = {
 let festOn = '';
 function paintFest(test) {
   const f = test || SHOP.fest, key = f ? JSON.stringify(f) : ''; if (key === festOn) return; festOn = key; window.__fest = f ? f.k : '';
-  const x = f && FX[f.k], bar = $('fbar'), hero = document.querySelector('.hero'); bar.hidden = !x; hero.style.background = x ? `radial-gradient(circle at 15% 0,${x.bg})` : ''; $('fall').innerHTML = '';
+  const x = f && FX[f.k], bar = $('fbar'); bar.hidden = !x; $('fall').innerHTML = '';
   if (!x) return;
   bar.style.background = `linear-gradient(90deg,${x.bg.replace(/ \d+%/g, '')})`; bar.innerHTML = `<i>${x.i[0]}</i><b data-raw>${esc(LANG === 'en' ? f.en : f.zh)}</b><i>${x.i[1]}</i>`;
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('fall').innerHTML = Array.from({ length: 8 }, (_, q) => `<i style="left:${(q * 12.5 + Math.random() * 6).toFixed(1)}%;font-size:${16 + Math.round(Math.random() * 12)}px;animation-duration:${(9 + Math.random() * 8).toFixed(1)}s;animation-delay:-${(Math.random() * 16).toFixed(1)}s">${x.i[q % x.i.length]}</i>`).join('');
@@ -88,11 +88,9 @@ function apply(j) {
   paint(); renderTabs();
 }
 function paint() {
-  $('pts').textContent = ME ? fmt(ME.pts) : '0';
   $('adminBtn').hidden = !(ME && ME.role !== 'user');
   $('adminBtn').textContent = ME && ME.role === 'master' ? 'Master' : '后台';
-  $('daily').disabled = !!(ME && ME.daily);
-  $('daily').textContent = ME && ME.daily ? '今天已领取' : '每日免费领 5 积分';
+  $('dayDot').hidden = !!(ME && ME.daily);
 }
 
 // ---------- login
@@ -321,7 +319,84 @@ function openBag(safe) {
 function twice(btn, text, fn) { const t = btn.textContent; let on = false; btn.onclick = () => { if (on) return fn(btn); on = true; btn.textContent = text; setTimeout(() => { on = false; btn.textContent = t; }, 3000); }; }
 $('bagBtn').onclick = () => openBag();
 $('homeBtn').onclick = () => { hide(); CAT = '高爆赏'; renderTabs(); renderGrid(); scrollTo({ top: 0, behavior: 'smooth' }); };
-$('daily').onclick = async () => { if (!ME) return askLogin(); try { apply(await api('daily')); say('领到 5 积分。'); } catch (e) { fail(e); } };
+
+// ---------- red packets, group, daily box, invite
+let PERK = null, skew = 0, rainH = -1, rainOld = false, dayRun = 0;
+const nowS = () => Date.now() + skew, setPerk = p => { PERK = p; skew = p.now - Date.now(); return p; };
+const loadPerks = async () => setPerk(await api('perks'));
+const hms = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return [s / 3600, s / 60 % 60, s % 60].map(v => String(Math.floor(v)).padStart(2, '0')).join(':'); };
+const hr = h => `${String(h).padStart(2, '0')}:00`, clk = t => new Date(t + 8 * 3600e3).toISOString().slice(11, 16);
+const slotSt = s => nowS() < s.from ? 'soon' : s.day.done ? 'done' : nowS() < s.to ? 'open' : 'over';
+function rainTick() {
+  const c = $('rainCd'); if (!PERK) return;
+  const l = PERK.slots, o = PERK.on && l.find(s => slotSt(s) === 'open'), n = PERK.on && l.find(s => slotSt(s) === 'soon');
+  c.textContent = o ? '抢红包' : n ? hms(n.from - nowS()) : ''; c.className = o ? 'go' : ''; c.hidden = !c.textContent;
+  document.querySelectorAll('[data-cd]').forEach(e => { e.textContent = hms(+e.dataset.cd - nowS()); });
+  if ($('rainP') && $('rainP').dataset.st !== l.map(slotSt).join()) paintRain();
+}
+setInterval(rainTick, 1000);
+setInterval(() => { if (!document.hidden && $('rainP') && $('ov').classList.contains('show')) loadPerks().then(paintRain).catch(() => {}); }, 4000);
+setInterval(() => { if (!document.hidden) loadPerks().then(rainTick).catch(() => {}); }, 60000);
+loadPerks().then(rainTick).catch(() => {});
+function paintRain() {
+  const box = $('rainP'); if (!box || !PERK) return; const l = PERK.slots, top = $('rnT') && $('rnT').scrollLeft; box.dataset.st = l.map(slotSt).join();
+  if (!PERK.on || !l.length) { box.innerHTML = '<div class="res">红包雨还没有开，请等通知。</div>'; return; }
+  if (!l.some(s => s.h === rainH)) rainH = (l.find(s => slotSt(s) === 'open') || l.find(s => slotSt(s) === 'soon') || l[l.length - 1]).h;
+  const s = l.find(x => x.h === rainH), st = slotSt(s), d = s.day, list = rainOld ? s.old : d, mine = d.in.find(x => x.me);
+  box.innerHTML = `<div class="rnT" id="rnT">${l.map(x => { const t = slotSt(x); return `<button data-h="${x.h}" class="${x.h === rainH ? 'on' : ''}"><b>${hr(x.h)}</b><small>${{ soon: '未开始', open: '进行中', done: '已开奖', over: '已结束' }[t]}</small></button>`; }).join('')}</div>
+    <div class="rnB"><svg viewBox="0 0 48 48"><rect x="9" y="4" width="30" height="40" rx="5" fill="#c4242f"/><path d="M9 9a5 5 0 0 1 5-5h20a5 5 0 0 1 5 5v5c-9 9-21 9-30 0z" fill="#e8434d"/><circle cx="24" cy="21" r="7" fill="#f7cf62"/><path d="M24 17.500l3.500 3.500-3.500 3.500-3.500-3.500z" fill="#a06a12"/></svg><strong>${fmt(d.pot)} 积分</strong></div>
+    <div class="rnC"><div class="li"><b>满 ${d.need} 人开奖</b><b>${d.n}/${d.need}</b></div><div class="rnG"><i style="width:${Math.min(100, d.n / d.need * 100)}%"></i></div>
+      <button class="btn" id="rnGo" ${st === 'open' && !d.mine ? '' : 'disabled'}>${st === 'soon' ? `<span data-cd="${s.from}">${hms(s.from - nowS())}</span> <span>后开始</span>` : st === 'open' ? d.mine ? '已参加，等人满' : '免费参加' : st === 'done' ? mine ? `你抢到 ${fmt(mine.v)} 积分` : '已经抢完了' : d.n ? '人不够，没有开' : '已结束'}</button></div>
+    <div class="li" style="margin:14px 0 8px"><b>参加的人（${list.n}）</b><div class="hs"><button data-o="" class="${rainOld ? '' : 'on'}">今天</button><button data-o="1" class="${rainOld ? 'on' : ''}">昨天</button></div></div>
+    ${list.in.map((x, i) => `<div class="rnR ${x.me ? 'me' : ''}"><em>${i + 1}</em><i class="pl" style="background:${hue(x.who)}" data-raw>${first(x.who)}</i><div><b data-raw>${esc(x.who)}</b><small data-raw>${clk(x.at)}</small></div><strong>${x.v ? `${fmt(x.v)} 积分` : '等开奖'}</strong></div>`).join('') || '<div class="sub">还没有人参加</div>'}`;
+  $('rnT').scrollLeft = top ?? 0; if (top == null) { const o = $('rnT').querySelector('.on'); $('rnT').scrollLeft = o.offsetLeft - 90; }
+  box.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { rainH = +b.dataset.h; paintRain(); }); box.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { rainOld = !!b.dataset.o; paintRain(); });
+  $('rnGo').onclick = async () => { if (!ME) return askLogin(); $('rnGo').disabled = true; try { const r = await api('rainJoin', { h: rainH }); ME = r.me; setPerk(r.perks); paint(); paintRain(); } catch (e) { fail(e); loadPerks().then(paintRain).catch(() => {}); } };
+}
+const pageTop = t => `<div class="bxH"><button class="btn alt" id="pgX" aria-label="返回">‹</button><h2>${t}</h2></div>`;
+$('pkRain').onclick = async () => { rainH = -1; rainOld = false; show(`${pageTop('红包雨')}<div class="d">时间到就免费参加。人满了，积分随机分给大家。</div><div id="rainP"></div>`, true); $('pgX').onclick = hide; paintRain(); try { await loadPerks(); paintRain(); } catch (e) { fail(e); } };
+$('pkGrp').onclick = async () => {
+  try { await loadPerks(); } catch (e) { return fail(e); }
+  const a = (u, n, c) => u ? `<a class="gp" style="background:${c}" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><b data-raw>${n}</b><span>加入 ›</span></a>` : '';
+  show(`<h2>加入社群</h2><div class="d">最新消息和活动，都在群组里讲。</div>${a(PERK.wa, 'WhatsApp', '#157a3f')}${a(PERK.tg, 'Telegram', '#1b6d9e')}${PERK.wa || PERK.tg ? '' : '<div class="res">群组还没有开放，请等通知。</div>'}<div class="row"><button class="btn alt" id="pgX">关闭</button></div>`); $('pgX').onclick = hide;
+};
+$('pkInv').onclick = () => {
+  const url = location.origin + '/';
+  show(`<h2>邀请好友</h2><div class="d">把链接发给朋友。朋友的户口，请找管理员开。</div><input class="lk" id="ivU" readonly data-raw value="${esc(url)}"><div class="row"><button class="btn alt" id="pgX">关闭</button><button class="btn alt" id="ivC">复制链接</button>${navigator.share ? '<button class="btn" id="ivS">发给朋友</button>' : ''}</div>`); $('pgX').onclick = hide;
+  $('ivC').onclick = async () => { try { await navigator.clipboard.writeText(url); } catch (e) { $('ivU').select(); document.execCommand('copy'); } $('ivC').textContent = '已复制'; };
+  if ($('ivS')) $('ivS').onclick = () => navigator.share({ title: 'Luxora', url }).catch(() => {});
+};
+function paintDay(won) {
+  const p = PERK, got = ME && ME.daily;
+  show(`${pageTop('每日盲盒')}<div class="d">每天免费开一次，抽到多少积分就拿多少。</div><div class="dyB"><div class="dyM"></div><div class="dyS" id="dyS">${won == null ? '<span class="dyQ">🎁</span>' : `<div class="dyC win"><b>${fmt(won)}</b><small>积分</small></div>`}</div></div>
+    <button class="btn dyG" id="dyG" ${got ? 'disabled' : ''}>${got ? `<span data-cd="${p.next}">${hms(p.next - nowS())}</span> <span>后再来</span>` : '免费开'}</button>
+    <h3>里面有什么</h3><div class="dyL">${p.box.map(x => `<div><b>${fmt(x.v)} 积分</b><small>${+x.o.toFixed(2)}%</small></div>`).join('')}</div>
+    <h3>最近开到的</h3>${p.log.map(x => `<div class="rnR"><i class="pl" style="background:${hue(x.who)}" data-raw>${first(x.who)}</i><div><b data-raw>${esc(x.who)}</b><small>${ago(x.at)}</small></div><strong>${fmt(x.v)} 积分</strong></div>`).join('') || '<div class="sub">还没有人开</div>'}`, true);
+  $('pgX').onclick = hide; $('dyG').onclick = openDay;
+}
+async function openDay() {
+  if (!ME) return askLogin(); const b = $('dyG'); b.disabled = true; let r; try { r = await api('daily'); } catch (e) { fail(e); return; }
+  const my = ++dayRun, l = PERK.box, end = () => { if (my !== dayRun) return; dayRun++; ME = r.me; paint(); if (!$('dyS')) return; loadPerks().catch(() => {}).then(() => { if ($('dyS')) { paintDay(r.v); say(`恭喜！抽到 ${fmt(r.v)} 积分。`); } }); };
+  if (!$('dyS')) { ME = r.me; paint(); return; }
+  const n = 30, seq = Array.from({ length: n + 4 }, (_, i) => i === n ? r.v : l[Math.floor(Math.random() * l.length)].v);
+  $('dyS').innerHTML = `<div class="dyT">${seq.map(v => `<div class="dyC"><b>${fmt(v)}</b><small>积分</small></div>`).join('')}</div>`; b.disabled = false; b.textContent = '跳过'; b.onclick = end;
+  const t = $('dyS').firstChild; t.style.transform = 'translateX(-44px)'; t.offsetWidth; t.style.transition = 'transform 3.2s cubic-bezier(.12,.7,.15,1)'; t.style.transform = `translateX(${-44 - n * 96}px)`; setTimeout(end, 3500);
+}
+$('pkDay').onclick = async () => { if (!ME) return askLogin(); try { if (!PERK) await loadPerks(); paintDay(); await loadPerks(); if ($('dyS') && !$('dyS').querySelector('.dyT')) paintDay(); } catch (e) { fail(e); } };
+async function openPerkAdmin() {
+  let p; try { p = await loadPerks(); } catch (e) { return fail(e); } editing = true; const hrs = new Set(p.slots.map(s => s.h)), bx = p.box.map(x => ({ v: x.v, w: +x.o.toFixed(2) }));
+  show(`<h2>红包、盲盒、社群</h2><h3>红包雨</h3><label class="fh"><input type="checkbox" id="qOn" ${p.on ? 'checked' : ''}><b>打开红包雨</b></label><label class="f">每一场总共多少积分<input id="qP" inputmode="decimal" value="${p.pot}"></label><label class="f">满几个人开奖<input id="qN" inputmode="numeric" value="${p.need}"></label>
+    <div class="f">几点有红包（每场开一个小时）</div><div class="qH">${Array.from({ length: 24 }, (_, h) => `<button data-q="${h}" class="${hrs.has(h) ? 'on' : ''}" data-raw>${hr(h)}</button>`).join('')}</div><div class="d" id="qS"></div>
+    <h3>每日盲盒</h3><div id="qB"></div><button class="btn alt" id="qA">＋ 加一个</button><div class="d" id="qT" style="margin-top:8px"></div>
+    <h3>社群</h3><label class="f">WhatsApp 群组链接<input id="qW" inputmode="url" placeholder="https://" value="${esc(p.wa)}"></label><label class="f">Telegram 群组链接<input id="qG" inputmode="url" placeholder="https://" value="${esc(p.tg)}"></label>
+    <div class="res" id="qM"></div><div class="row pdR"><button class="btn alt" id="qX">返回</button><button class="btn" id="qK">保存</button></div>`, true);
+  const sum = () => { const t = +bx.reduce((s, x) => s + num(x.w), 0).toFixed(2), a = bx.reduce((s, x) => s + num(x.v) * num(x.w), 0) / 100; $('qT').innerHTML = t === 100 ? `平均每人每天拿 ${+a.toFixed(2)} 积分` : `<b style="color:var(--redt)">现在加起来 ${t}%，要刚好 100%</b>`; $('qS').textContent = `每天最多送出 ${fmt(+(num($('qP').value) * hrs.size).toFixed(2))} 积分`; };
+  const rows = () => { $('qB').innerHTML = bx.map((x, i) => `<div class="qR"><label>积分<input inputmode="decimal" data-v="${i}" value="${x.v}"></label><label>机率 %<input inputmode="decimal" data-w="${i}" value="${x.w}"></label><button class="btn alt" data-x="${i}">删除</button></div>`).join('');
+    $('qB').querySelectorAll('[data-v]').forEach(e => e.oninput = () => { bx[e.dataset.v].v = e.value; sum(); }); $('qB').querySelectorAll('[data-w]').forEach(e => e.oninput = () => { bx[e.dataset.w].w = e.value; sum(); }); $('qB').querySelectorAll('[data-x]').forEach(e => e.onclick = () => { bx.splice(+e.dataset.x, 1); rows(); }); sum(); }; rows();
+  $('qP').oninput = sum; $('qA').onclick = () => { if (bx.length < 12) bx.push({ v: '', w: '' }); rows(); }; $('qX').onclick = openPanel;
+  document.querySelectorAll('[data-q]').forEach(e => e.onclick = () => { const h = +e.dataset.q; hrs.has(h) ? hrs.delete(h) : hrs.add(h); e.classList.toggle('on'); sum(); });
+  $('qK').onclick = async () => { try { setPerk(await api('savePerk', { on: $('qOn').checked, pot: $('qP').value, need: $('qN').value, hrs: [...hrs], box: bx, wa: $('qW').value, tg: $('qG').value })); rainTick(); $('qM').textContent = '已保存'; } catch (e) { $('qM').textContent = e.message; } };
+}
 $('accBtn').onclick = () => {
   if (!ME) return askLogin();
   show(`<div style="text-align:center"><div class="ava" data-raw>${first(ME.name)}</div><h2>${esc(ME.name)}</h2><div class="d">用户名：${esc(ME.id)} · ${{ main: 'Main', master: 'Master', user: '玩家' }[ME.role]}<br>只用虚拟积分，不能提现</div></div>
@@ -477,9 +552,9 @@ function openPanel() {
   const card = (id, t, d) => `<button class="btn alt pn" id="${id}">${t}<span>${d}</span></button>`;
   show(`<h2>后台 · Main</h2><div class="d">你是最高级，全部都可以控制。</div>
     ${ME.noVolume ? '<div class="warn">还没有加 Volume：每次更新，户口、积分和设置都会清空。请在 Railway 给 luxora 加 Volume，路径填 /data。</div>' : ''}
-    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnF', '节日气氛', '圣诞、新年、开斋节、屠妖节等，自动换装饰')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
+    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnF', '节日气氛', '圣诞、新年、开斋节、屠妖节等，自动换装饰')}${card('pnQ', '红包、盲盒、社群', '红包雨、每日盲盒、群组链接')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
     <div class="row"><button class="btn alt" id="pnS">给自己加 100 积分</button><button class="btn alt" id="pnX">关闭</button></div>`);
-  $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnF').onclick = openFest; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = () => openPkAdmin(); $('pnX').onclick = hide;
+  $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnF').onclick = openFest; $('pnQ').onclick = openPerkAdmin; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = () => openPkAdmin(); $('pnX').onclick = hide;
   $('pnS').onclick = async () => { try { await api('points', { id: 'main', n: 100 }); apply(await api('me')); } catch (e) { fail(e); } };
 }
 async function openUsers(role) {
