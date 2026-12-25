@@ -318,3 +318,4 @@ nav.bar{padding-top:8px}nav.bar button{color:#9a9fa3;font-size:13px;font-weight:
 .wnr{position:relative;z-index:2;margin:-6px 0 -10px;padding:3px 12px;border-radius:5px;background:var(--gold);color:#5a0f12;font:italic 900 15px/1.1 sans-serif;transform:rotate(-7deg);box-shadow:0 2px 5px rgba(0,0,0,.3)}
 .lkR{display:flex;gap:10px;align-items:flex-start;margin-top:10px}.lkR .pl{flex:none;width:36px;height:36px;font-size:15px;font-style:normal}.lkR>div{flex:1;min-width:0}.lkR .rlH span b{color:var(--redt)}.chL{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.rlS[hidden]{display:none}
 .shG>div{position:relative}.shG .chp{position:absolute;left:0;top:0;z-index:1}.rmG .chp{left:4px;top:4px}
+.kkB{border:2px solid var(--gold);border-radius:12px;padding:10px 12px 2px;margin:4px 0 14px;background:var(--soft)}.kkB h3{margin:0 0 4px}.kkB .f{margin-bottom:8px}
