@@ -36,7 +36,21 @@ const pic = (x, h) => x.img ? `<img src="/img/${esc(x.img)}" alt="" style="width
 let run = 0, backOn = false;
 const stopSpin = () => { if (spinning) { run++; spinning = false; __snd.stop(); } };
 // storage and account are pages of the bottom bar: the bar stays in view under them
-const navAt = k => { for (const [b, n] of [['homeBtn', ''], ['bagBtn', 'bag'], ['accBtn', 'acc']]) $(b).classList.toggle('on', n === k); $('ov').style.bottom = k ? document.querySelector('nav.bar').offsetHeight + 'px' : ''; };
+const navAt = k => { for (const [b, n] of [['homeBtn', ''], ['bagBtn', 'bag'], ['accBtn', 'acc']]) $(b).classList.toggle('on', n === k); $('ov').style.bottom = k ? `calc(${document.querySelector('nav.bar').offsetHeight}px + var(--cut,0px))` : ''; };
+// iPhone home-screen app: at times the page is made taller than what can be seen (the status bar is not taken off), and everything that sticks to the bottom hangs below the edge. --cut is how much is hidden
+function fitScreen() {
+  let cut = 0; const t = document.activeElement, typing = t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
+  if (navigator.standalone && !typing && innerHeight > innerWidth) {
+    const p = document.createElement('div'); p.style.cssText = 'position:fixed;top:0;bottom:0;left:0;width:0;visibility:hidden;padding-top:env(safe-area-inset-top)'; document.body.appendChild(p);
+    const full = p.offsetHeight, top = parseFloat(getComputedStyle(p).paddingTop) || 0; p.remove();
+    const tall = Math.max(screen.height, screen.width), seen = visualViewport ? visualViewport.height : innerHeight;
+    let was = 0; try { const [w, h] = (sessionStorage.getItem('luxora-h') || '').split('|'); if (+w === innerWidth) was = +h; } catch (e) {} // the right height from just before an update loaded the page again
+    if (full - seen > 8) cut = full - seen; else if (was && full - was > 8 && full - was <= 110) cut = full - was; else if (!top && full > tall - 15) cut = full - tall + (tall > 850 ? 62 : tall > 780 ? 50 : 20);
+  } else if (typing) return;
+  document.documentElement.style.setProperty('--cut', Math.min(110, Math.round(cut)) + 'px');
+}
+fitScreen(); for (const e of ['resize', 'pageshow', 'orientationchange']) addEventListener(e, () => { fitScreen(); setTimeout(fitScreen, 400); });
+document.addEventListener('visibilitychange', () => setTimeout(fitScreen, 300)); document.addEventListener('focusout', () => setTimeout(fitScreen, 400)); document.addEventListener('click', () => setTimeout(fitScreen, 50));
 let again = null; // draws the open page once more after an update
 const show = (html, full) => { again = null; stopSpin(); navAt(''); if (!backOn) { backOn = true; try { history.pushState(1, ''); } catch (e) {} } $('modal').innerHTML = html; $('ov').classList.toggle('full', !!full); $('ov').classList.add('show'); $('modal').scrollTop = 0; };
 const hide = () => { wording = false; dayRun++; stopSpin(); navAt(''); editing = false; arm = false; openId = ''; openRm = ''; auto = 0; $('ov').classList.remove('show'); };
@@ -874,12 +888,12 @@ const refresh = async () => { if (busy || !ME || document.hidden) return; try { 
 // ---------- pull to update: down at the very top, or up at the very bottom
 let VER0 = ''; api('ver').then(j => { VER0 = j.v; }).catch(() => {});
 async function updateAll() {
-  const { v } = await api('ver'); if (VER0 && v !== VER0) { location.reload(); return new Promise(() => {}); } VER0 = v; // a new version is online: load it
+  const { v } = await api('ver'); if (VER0 && v !== VER0) { try { sessionStorage.setItem('luxora-h', innerWidth + '|' + (innerHeight - (parseInt(document.documentElement.style.getPropertyValue('--cut')) || 0))); } catch (e) {} location.reload(); return new Promise(() => {}); } VER0 = v; // a new version is online: load it
   const j = await api('me'); if (busy || spinning) return; apply(j); await Promise.all([ME && loadRooms(), loadPerks()]); rainTick();
   if (!$('ov').classList.contains('show') || busy || spinning) return; const m = $('modal'), y = m.scrollTop;
   if ([...m.querySelectorAll('input:not([readonly]),textarea')].some(e => e.value)) return; // someone is typing here
   if ($('rainP')) paintRain(); else if ($('feedL')) { feedKey = ''; await loadFeed(); } else if ($('dyS') && !$('dyS').querySelector('.dyT')) paintDay(); else if (again) await again();
-  m.scrollTop = y;
+  m.scrollTop = y; fitScreen();
 }
 {
   const P = document.createElement('div'); P.id = 'ptr'; P.innerHTML = '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800"/><path d="M20.500 2.500v5h-5"/></svg>'; document.body.appendChild(P);
@@ -894,7 +908,8 @@ async function updateAll() {
     if (!from) return; const dx = e.touches[0].clientX - from.x, dy = e.touches[0].clientY - from.y;
     if (!side) { if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) { from = null; return; } if (Math.abs(dy) < 12) return; if (dy > 0 ? !from.up : !from.down) { from = null; return; } side = Math.sign(dy); }
     far = Math.max(0, Math.min(90, (dy * side - 12) * .5)); put(far);
-  }, { passive: true });
+    if (side && e.cancelable) e.preventDefault(); // the phone must not drag the whole page along
+  }, { passive: false });
   addEventListener('touchcancel', off);
   addEventListener('touchend', async () => {
     if (!from || !side) return off(); if (far < NEED) return off();
