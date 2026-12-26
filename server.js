@@ -184,7 +184,6 @@ const copy = l => (l || []).map(x => ({ ...x }));
 const TIERS = ['SP', 'A', 'B', 'C'];
 // "everyone wins": each tier has one prize or several; when it has several, one of them is drawn for the round, each with the same chance
 const ranked = (l, size) => TIERS.slice(0, size).flatMap((t, i) => { const own = (l || []).filter((x, q) => x && (x.t || TIERS[q]) === t); return (own.length ? own : [{}]).map(x => ({ n: t + ' 奖', en: t + ' prize', e: ['👑', '🥇', '🥈', '🥉'][i], img: '', v: 0, ...x, t })); });
-const tierOk = l => TIERS.every((t, i) => { const a = l.filter(x => x.t === t), b = l.filter(x => x.t === TIERS[i + 1]); return !a.length || !b.length || Math.min(...a.map(x => x.v)) >= Math.max(...b.map(x => x.v)); });
 const dealt = p => p.z === undefined ? p.g : p.z;
 if (!db.pk.rank1) { db.pk.rank1 = 1; if (db.pk.rows.length < 10) db.pk.rows.push({ n: '四人大分奖', en: 'Everyone Wins', e: '👑', img: '', bg: '#b78bff', kind: 'rank', cost: 10, size: 4, prizes: ranked([{ v: 20 }, { v: 10 }, { v: 6 }, { v: 4 }], 4) }); }
 db.pk.rows.forEach(x => { if (!x.cost) x.cost = db.pk.cost; if (!x.prizes) x.prizes = copy(db.pk.prizes); if (!x.id) x.id = crypto.randomBytes(4).toString('hex'); x.size = seats(x.size); });
@@ -226,9 +225,15 @@ const seatOdds = (so, size) => { const o = (Array.isArray(so) ? so : []).slice(0
 const seatHit = r => { if (!r.so) return crypto.randomInt(1, r.size + 1); let q = rnd() * r.so.reduce((a, b) => a + b, 0); return r.so.findIndex(v => (q -= v) < 0) + 1 || r.so.indexOf(Math.max(...r.so)) + 1; };
 // kinds 'share' and 'luck': no draw to watch, prizes are handed out the moment the table is full. Every prize handed out comes from the list by
 // its own chance (set by Main) and is then gone for that game: no prize comes twice. 'share': the same number for everyone. 'luck': one number wins and gets more, with the highest total
-const isShare = k => k === 'share' || k === 'luck', kindOf = v => v === 'rank' || isShare(v) ? v : 'spin';
-function dealShare(r) {
-  const l = fresh(r), k = r.in.length, luck = r.kind === 'luck', [top, low] = gives(r, canCome(r.prizes), k), o = spinOdds(r.prizes); let left = [...o];
+// 'lot': one prize of each tier comes out per game. SP goes to the winner, A, B and C each to a player drawn at random, so some get several and some nothing
+const isShare = k => k === 'share' || k === 'luck' || k === 'lot', kindOf = v => v === 'rank' || isShare(v) ? v : 'spin';
+const drawn = l => { const o = spinOdds(l); let q = rnd() * o.reduce((a, b) => a + b, 0), i = o.findIndex(v => v > 0 && (q -= v) < 0); return i < 0 ? o.indexOf(Math.max(...o)) : i; }; // one of these by the chances Main typed (none typed: all the same)
+function dealLot(r) {
+  r.out = seatHit(r); r.in.forEach(p => { p.l = []; });
+  for (const t of TIERS) { const own = r.prizes.map((x, i) => i).filter(i => (r.prizes[i].t || TIERS[i]) === t); if (own.length) (t === 'SP' ? r.in.find(p => p.s === r.out) : r.in[crypto.randomInt(r.in.length)]).l.push(own[drawn(own.map(i => r.prizes[i]))]); }
+}
+function dealOut(r, l) {
+  const k = r.in.length, luck = r.kind === 'luck', [top, low] = gives(r, canCome(r.prizes), k), o = spinOdds(r.prizes); let left = [...o];
   const one = () => { let t = left.reduce((a, b) => a + b, 0); if (t <= 0) { left = [...o]; t = 100; } /* old duels with fewer prizes than players */ let q = rnd() * t, i = left.findIndex(v => v > 0 && (q -= v) < 0); if (i < 0) i = left.indexOf(Math.max(...left)); left[i] = 0; return i; };
   if (luck) r.out = seatHit(r); const w = luck ? r.in.findIndex(p => p.s === r.out) : 0, rest = r.in.map((p, i) => i).filter(i => i !== w), idx = Array.from({ length: top + low * (k - 1) }, one);
   const who = idx.map((x, q) => q < top ? w : rest[(q - top) % rest.length]), sum = i => idx.reduce((a, x, q) => who[q] === i ? a + l[x].v : a, 0);
@@ -239,9 +244,12 @@ function dealShare(r) {
     const free = left.map((v, i) => i).filter(i => left[i] > 0); for (let i = free.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [free[i], free[j]] = [free[j], free[i]]; }
     const tot = i => r.in[i].l.reduce((a, x) => a + l[x].v, 0); fillUp(free.map(i => l[i].v), r2(Math.max(baseOf(r), ...rest.map(tot)) - tot(w))).forEach(q => r.in[w].l.push(free[q]));
   }
-  r.st = 'done'; r.end = Date.now(); let best = -1; const first = r.kind === 'luck' && r.in.find(p => p.s === r.out).id;
+}
+function dealShare(r) {
+  const l = fresh(r); if (r.kind === 'lot') dealLot(r); else dealOut(r, l);
+  r.st = 'done'; r.end = Date.now(); let best = -1; const first = r.kind !== 'share' && r.in.find(p => p.s === r.out).id;
   r.in.forEach(p => {
-    p.l.sort((a, b) => l[b].v - l[a].v); const got = p.l.map(i => l[i]), won = r2(got.reduce((a, x) => a + x.v, 0)), add = p.id === first ? r2(Math.max(0, Math.max(baseOf(r), ...r.in.filter(q => q !== p).map(q => q.l.reduce((a, i) => a + l[i].v, 0))) - won)) : 0, sum = r2(won + add), u = db.users[p.id]; if (add) p.add = add; if (sum > best) { best = sum; r.win = first || p.id; } if (!u) return; if (add) u.pts = r2(u.pts + add);
+    p.l.sort((a, b) => l[b].v - l[a].v); const got = p.l.map(i => l[i]), won = r2(got.reduce((a, x) => a + x.v, 0)), add = r.kind === 'luck' && p.id === first ? r2(Math.max(0, Math.max(baseOf(r), ...r.in.filter(q => q !== p).map(q => q.l.reduce((a, i) => a + l[i].v, 0))) - won)) : 0, sum = r2(won + add), u = db.users[p.id]; if (add) p.add = add; if (sum > best) { best = sum; r.win = first || p.id; } if (!u) return; if (add) u.pts = r2(u.pts + add);
     got.forEach(x => u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e, img: x.img, v: x.v })); rec(p.id, u, { p: 1, s: r.cost, w: sum }); pkDay(u, 1, sum - r.cost); if (got.some(x => tagOf(x) === 'SP')) feed(u, { n: r.name, en: r.en, pk: 1 }, got.map(x => ({ ...x, t: tagOf(x) })));
   });
 }
@@ -584,10 +592,9 @@ const API = {
     const k = b.pk || {};
     const rows = (Array.isArray(k.rows) ? k.rows : []).slice(0, 40); if (rows.some(x => !num(x.cost))) throw new Bad('请填每人要多少积分');
     const prizes = l => (Array.isArray(l) ? l : []).slice(0, 20).map(x => ({ n: txt(x.n) || '奖品', en: txt(x.en), e: txt(x.e, 8) || '🎁', img: imgId(x.img), v: r2(num(x.v, 1e5)), w: num(x.w, 100), ...(['S', ...TIERS].includes(x.t) ? { t: x.t } : {}) }));
-    if (rows.some(x => x.kind === 'rank' && !tierOk(ranked(prizes(x.prizes), seats(x.size))))) throw new Bad('SP 的积分要最大，然后 A、B、C');
     if (rows.some(x => isShare(x.kind) && !prizes(x.prizes).length)) throw new Bad('平分的对战，最少放一个奖品');
-    if (rows.some(x => isShare(x.kind) && canCome(prizes(x.prizes)) < seats(x.size) + (x.kind === 'luck' ? 1 : 0))) throw new Bad('每个奖品一场只出一次，奖品不够分，请多加几个');
-    db.pk = { seeded: 1, rank1: 1, keep: 1, cost: r2(num(rows[0] && rows[0].cost, 1e5)) || db.pk.cost, prizes: [], n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', en1: txt(k.en1, 20), en2: txt(k.en2, 20), img1: imgId(k.img1), img2: imgId(k.img2), rows: rows.map(r => ({ cost: r2(num(r.cost, 1e5)), kind: kindOf(r.kind), prizes: r.kind === 'rank' ? ranked(prizes(r.prizes), seats(r.size)) : prizes(r.prizes).map(({ t, ...x }) => isShare(r.kind) ? { ...x, t: tagOf({ ...x, t }) } : x), id: /^[a-f0-9]{8}$/.test(r.id) ? r.id : crypto.randomBytes(4).toString('hex'), size: seats(r.size), top: isShare(r.kind) && num(r.top, 20) || undefined, low: isShare(r.kind) && num(r.low, 20) || undefined, base: r.kind === 'luck' && r2(num(r.base, 1e5)) || undefined, so: r.kind === 'share' ? undefined : seatOdds(r.so, seats(r.size)) || undefined, n: txt(r.n) || '对战', en: txt(r.en), e: txt(r.e, 8) || '🎲', img: imgId(r.img), ct: txt(r.ct, 24), cte: txt(r.cte, 40), d: note(r.d, 120), de: note(r.de, 200), cp: ['t', 'm'].includes(r.cp) ? r.cp : 'b', bg: /^#[0-9a-f]{6}$/i.test(r.bg) ? r.bg : '#ffd23f' })) };
+    if (rows.some(x => isShare(x.kind) && x.kind !== 'lot' && canCome(prizes(x.prizes)) < seats(x.size) + (x.kind === 'luck' ? 1 : 0))) throw new Bad('每个奖品一场只出一次，奖品不够分，请多加几个');
+    db.pk = { seeded: 1, rank1: 1, keep: 1, cost: r2(num(rows[0] && rows[0].cost, 1e5)) || db.pk.cost, prizes: [], n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', en1: txt(k.en1, 20), en2: txt(k.en2, 20), img1: imgId(k.img1), img2: imgId(k.img2), rows: rows.map(r => ({ cost: r2(num(r.cost, 1e5)), kind: kindOf(r.kind), prizes: r.kind === 'rank' || r.kind === 'lot' ? ranked(prizes(r.prizes), r.kind === 'lot' ? 4 : seats(r.size)) : prizes(r.prizes).map(({ t, ...x }) => isShare(r.kind) ? { ...x, t: tagOf({ ...x, t }) } : x), id: /^[a-f0-9]{8}$/.test(r.id) ? r.id : crypto.randomBytes(4).toString('hex'), size: seats(r.size), top: isShare(r.kind) && num(r.top, 20) || undefined, low: isShare(r.kind) && num(r.low, 20) || undefined, base: r.kind === 'luck' && r2(num(r.base, 1e5)) || undefined, so: r.kind === 'share' ? undefined : seatOdds(r.so, seats(r.size)) || undefined, n: txt(r.n) || '对战', en: txt(r.en), e: txt(r.e, 8) || '🎲', img: imgId(r.img), ct: txt(r.ct, 24), cte: txt(r.cte, 40), d: note(r.d, 120), de: note(r.de, 200), cp: ['t', 'm'].includes(r.cp) ? r.cp : 'b', bg: /^#[0-9a-f]{6}$/i.test(r.bg) ? r.bg : '#ffd23f' })) };
     closeStale();
     save(); return { shop: shop(w.u) };
   } },

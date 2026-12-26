@@ -326,3 +326,4 @@ nav.bar{padding-top:8px}nav.bar button{color:#9a9fa3;font-size:13px;font-weight:
 /* what an iPhone hides below the edge (see fitScreen) */
 .overlay{bottom:var(--cut,0px)}nav.bar{bottom:var(--cut,0px)}#hist{bottom:var(--cut,0px)}#slot,#win,#sayBox{bottom:var(--cut,0px)}#toast{bottom:calc(86px + env(safe-area-inset-bottom) + var(--cut,0px))}#ptr.low{bottom:calc(env(safe-area-inset-bottom) + 20px + var(--cut,0px))}body{padding-bottom:calc(76px + env(safe-area-inset-bottom) + var(--cut,0px))}
 .modal,#hist{overscroll-behavior:contain}
+.bub.chs:empty{visibility:hidden}
