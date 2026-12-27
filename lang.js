@@ -14,7 +14,7 @@ document.addEventListener('click', e => {
 });
 
 const DICT = {
-  '不要转，直接看抽到什么': 'No spinning, show what I got',
+  '停止画面': 'Stop animation',
   '交易': 'Trade', '＋ 拿奖品出来换': '+ Put up a prize', '奖品换奖品，不用积分。你点头了才会换。': 'Prize for prize, no points. Nothing is swapped until you say yes.', '我拿出来的': 'Put up by me', '大家拿出来的': 'Put up by others', '还没有人拿奖品出来换': 'Nobody has put up a prize yet', '最近换成功的': 'Latest swaps', '我的': 'Mine', '等他回复': 'Waiting for a reply', '还没有人要换': 'No offers yet',
   '拿奖品出来换': 'Put up a prize', '选一个奖品，大家就会看到。保险箱里的不会出现在这里。': 'Choose a prize and everyone will see it. Things in the safe are not shown here.', '放上去': 'Put it up', '放上去了，有人要换会通知你': 'It is up. You will see it when someone wants to swap', '这个奖品已经换掉了': 'This prize is gone', '我的奖品': 'My prize', '跟他换': 'Swap', '谁想跟你换': 'Who wants to swap', '两边一样多': 'Same points on both sides', '不要': 'No', '再按一次确认换': 'Tap again to swap',
   '不换了，收回来': 'Take it back', '换成功了！东西已经放进你的仓库。': 'Swapped! It is in your storage now.', '你给他的': 'What you give', '等他回复。他点头了才会换，现在东西还在你的仓库。': 'Waiting for a reply. Nothing is swapped before a yes; your things are still in your storage.', '选你要给的奖品（最多 5 个）': 'Choose what you give (5 at most)', '问他要不要换': 'Send the offer', '最多给 5 个奖品': '5 prizes at most', '已经问他了，等他回复': 'Offer sent, waiting for a reply',
