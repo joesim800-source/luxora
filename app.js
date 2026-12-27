@@ -249,7 +249,7 @@ function openBox(id) {
     <div class="bxP"><div class="bxT">一共 <b id="tot">${b.st.total}</b> 抽</div><div class="bxR"><div class="bxO">${['SP', 'A', 'B', 'C'].map(t => `<div><b>${t} 赏</b><span data-tier="${t}">${tierPct(b, t)}</span></div>`).join('')}</div><button class="btn" id="dataBtn">抽奖记录</button></div></div>
     <div class="d">${esc(bd(b))} · 每抽 ${fmt(b.cost)} 积分</div><div class="sub">按下面来抽，抽到的在仓库，可以卖掉换积分。</div>
     <div class="bxG">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t] || (q.bonus || q.sell) - (p.bonus || p.sell)).map(x => `<div class="tile"><div class="tp t${x.t}">${x.t}</div><div class="pw">${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span class="te">${esc(x.e || '🎁')}</span>`}<span class="od" data-od="${esc(x.id)}">${esc(odds(x))}</span></div><div class="tn">${esc(nm(x))}</div><div class="tv">${fmt(x.bonus || x.sell)} 积分</div></div>`).join('')}</div>
-    <div class="bxB"><button id="fastBtn" role="switch"><i></i><span>停止画面</span></button>${[1, 3, 5, 10].map(n => `<button class="btn" id="draw${n > 1 ? n : ''}" data-draw="${n}"><b>抽 ${n} 次</b><small>${fmt(b.cost * n)} 积分</small></button>`).join('')}</div>
+    <div class="bxB"><div class="fsR"><button id="fastBtn" role="switch" aria-label="停止画面"><i></i></button><span>停止画面</span></div>${[1, 3, 5, 10].map(n => `<button class="btn" id="draw${n > 1 ? n : ''}" data-draw="${n}"><b>抽 ${n} 次</b><small>${fmt(b.cost * n)} 积分</small></button>`).join('')}</div>
     <div id="hist" hidden></div>`, true);
   $('close').onclick = hide;
   const armed = document.querySelector('[data-arm]'), paintArm = () => { armed.textContent = arm ? '自动：开' : '自动：关'; armed.classList.toggle('alt', !arm); }; paintArm();
