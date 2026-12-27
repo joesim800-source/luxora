@@ -130,7 +130,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:14p
 .eye{display:block;position:relative}.f .eye input{padding-right:50px}
 .eye button{position:absolute;right:2px;top:0;bottom:0;width:46px;border:0;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
 /* layout */
-body{max-width:900px;margin:0 auto;padding-bottom:calc(76px + env(safe-area-inset-bottom))}html{background:var(--bg)}
+body{max-width:900px;margin:0 auto;padding-bottom:calc(76px + env(safe-area-inset-bottom))}html{background:var(--bg)}:root{--sat:env(safe-area-inset-top,0px)}
 header{padding:10px 14px}.logo{font-size:20px}.logo img{width:38px;height:38px;border-radius:10px;display:block}
 .lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card);vertical-align:middle}
 .lang button{font:700 13px/1 inherit;font-family:inherit;display:flex;align-items:center;gap:5px;border:0;background:none;color:var(--ink);padding:8px 9px;cursor:pointer;opacity:.5}
@@ -195,7 +195,7 @@ button.cd{cursor:pointer;color:#ffd977;background:repeating-linear-gradient(45de
 
 /* ---------- shop look: flat cards, photos first, black and gold */
 body{-webkit-font-smoothing:antialiased}
-header{background:var(--night);border-bottom:1px solid #2d2640;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top))}
+header{background:var(--night);border-bottom:1px solid #2d2640;padding:10px 14px;padding-top:calc(10px + var(--sat))}
 .logo{color:var(--gold);font:700 21px Georgia,"Times New Roman",serif;letter-spacing:2.5px;gap:10px}.logo img{width:36px;height:36px;border-radius:9px}
 .lang{border:1px solid #4a4260;border-radius:8px;background:none}.lang button{color:#fff;padding:8px 9px;font-weight:600;opacity:.6}.lang button.on{background:#fff;color:var(--ink);opacity:1}header .lang svg{width:18px;height:12px}
 #modal .lang{border-color:var(--line)}#modal .lang button{color:var(--ink)}#modal .lang button.on{background:var(--ink);color:#fff}
@@ -322,8 +322,10 @@ nav.bar{padding-top:8px}nav.bar button{color:#9a9fa3;font-size:13px;font-weight:
 .stage button.seat{position:relative}
 [id^=kLt][hidden]{display:none}[id^=kL]>span{display:block}[id^=kLt] input{margin-bottom:10px}
 /* pull to update */
-#ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) - 46px);width:42px;height:42px;border-radius:50%;background:var(--card);box-shadow:0 3px 12px rgba(0,0,0,.35);display:grid;place-items:center;z-index:60;opacity:0;pointer-events:none;transform:translate(-50%,0)}#ptr.low{top:auto;bottom:calc(env(safe-area-inset-bottom) + 20px)}#ptr svg{width:24px;height:24px;fill:none;stroke:var(--mute);stroke-width:2.600;stroke-linecap:round}#ptr.rdy svg,#ptr.spin svg{stroke:#d99a22}#ptr.spin{opacity:1!important}#ptr.spin svg{animation:ptr .8s linear infinite}@keyframes ptr{to{transform:rotate(360deg)}}
+#ptr{position:fixed;left:50%;top:calc(var(--sat) - 46px);width:42px;height:42px;border-radius:50%;background:var(--card);box-shadow:0 3px 12px rgba(0,0,0,.35);display:grid;place-items:center;z-index:60;opacity:0;pointer-events:none;transform:translate(-50%,0)}#ptr.low{top:auto;bottom:calc(env(safe-area-inset-bottom) + 20px)}#ptr svg{width:24px;height:24px;fill:none;stroke:var(--mute);stroke-width:2.600;stroke-linecap:round}#ptr.rdy svg,#ptr.spin svg{stroke:#d99a22}#ptr.spin{opacity:1!important}#ptr.spin svg{animation:ptr .8s linear infinite}@keyframes ptr{to{transform:rotate(360deg)}}
 /* what an iPhone hides below the edge (see fitScreen) */
 .overlay{bottom:var(--cut,0px)}nav.bar{bottom:var(--cut,0px)}#hist{bottom:var(--cut,0px)}#slot,#win,#sayBox{bottom:var(--cut,0px)}#toast{bottom:calc(86px + env(safe-area-inset-bottom) + var(--cut,0px))}#ptr.low{bottom:calc(env(safe-area-inset-bottom) + 20px + var(--cut,0px))}body{padding-bottom:calc(76px + env(safe-area-inset-bottom) + var(--cut,0px))}
 .modal,#hist{overscroll-behavior:contain}
 .bub.chs:empty{visibility:hidden}
+/* the strip behind the clock, and pages that start below it */
+body:before{content:"";position:fixed;left:0;right:0;top:0;height:var(--sat);background:#14101f;z-index:190}[data-theme=night] body:before{background:#0a0810}.overlay.full .modal{padding-top:calc(18px + var(--sat))}.overlay:not(.full){padding-top:calc(16px + var(--sat))}#slot{padding-top:calc(14px + var(--sat))}
