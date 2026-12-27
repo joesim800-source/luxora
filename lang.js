@@ -14,6 +14,7 @@ document.addEventListener('click', e => {
 });
 
 const DICT = {
+  '网络有点慢，等一下会自动继续': 'Slow connection, it will go on by itself',
   '其他奖品': 'Other prizes',
   '停止画面': 'Stop animation',
   '交易': 'Trade', '＋ 拿奖品出来换': '+ Put up a prize', '奖品换奖品，不用积分。你点头了才会换。': 'Prize for prize, no points. Nothing is swapped until you say yes.', '我拿出来的': 'Put up by me', '大家拿出来的': 'Put up by others', '还没有人拿奖品出来换': 'Nobody has put up a prize yet', '最近换成功的': 'Latest swaps', '我的': 'Mine', '等他回复': 'Waiting for a reply', '还没有人要换': 'No offers yet',

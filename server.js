@@ -1,5 +1,5 @@
 // Luxora: free-points blind box game. No packages needed.
-const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
 const PORT = process.env.PORT || 3000;
 const VOL = process.env.RAILWAY_VOLUME_MOUNT_PATH;
 const DIR = process.env.DATA_DIR || VOL || path.join(__dirname, 'data');
@@ -471,7 +471,8 @@ const API = {
     feed(w.u, box, items.map(x => ({ ...x, v: x.bonus || x.sell })));
     if (w.u.role === 'user') items.forEach(x => { if (x.t === 'SP') db.wins.unshift({ who: mask(w.u.name), n: x.n, en: x.en, e: x.e, img: x.img, v: x.bonus || x.sell, at: Date.now() }); }); db.wins = db.wins.slice(0, 20);
     const out = items.map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t, v: x.bonus || x.sell })); if (rid) w.u.ld = { r: rid, i: out };
-    save(); return { items: out, me: me(w.id, w.u), shop: shop(w.u) };
+    save(); const m = me(w.id, w.u); if (!b.lite) return { items: out, me: m, shop: shop(w.u) };
+    const add = m.bag.slice(-n), cnt = m.bag.length; delete m.bag; return { items: out, me: m, add, cnt, shop: shop(w.u) }; // only what is new, not the whole storage at every draw
   } },
   sell: { fn: (w, b) => {
     const out = w.u.bag.filter(x => !x.safe && (b.all || x.id === b.item)); if (!out.length) throw new Bad('这个东西已经不在仓库了');
@@ -676,7 +677,10 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'same-origin'); res.setHeader('Content-Security-Policy', CSP); res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()'); res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   if (req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   const url = req.url.split('?')[0];
-  const json = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+  const json = (c, o) => { // longer answers go out packed, a full storage is some ten times smaller that way
+    const t = Buffer.from(JSON.stringify(o)), h = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding' }; if (t.length < 1500 || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { res.writeHead(c, h); return res.end(t); }
+    zlib.gzip(t, { level: 4 }, (e, z) => { if (res.destroyed) return; res.writeHead(c, e ? h : { ...h, 'Content-Encoding': 'gzip' }); res.end(e ? t : z); });
+  };
   try {
     if (url.startsWith('/api/')) {
       const name = url.slice(5), a = Object.hasOwn(API, name) && API[name];

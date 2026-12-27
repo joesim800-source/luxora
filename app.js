@@ -7,20 +7,25 @@ const CATS = ['高爆赏', '卡牌', '交易', '潮玩'], catName = c => c === '
 const RANK = { SP: 3, A: 2, B: 1, C: 0 };
 let ME = null, SHOP = { boxes: [], pk: null }, CAT = '高爆赏', auto = 0, busy = false, editing = false, openId = '';
 
-async function api(name, body) {
-  let r, j = {};
-  try { r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); }
-  catch (e) { throw Object.assign(new Error('连不上服务器，请检查网络再试'), { away: true }); }
-  try { j = await r.json(); } catch (e) {}
+async function api(name, body, wait) {
+  let r, j = {}; const stop = wait && window.AbortController ? new AbortController() : null, t = stop && setTimeout(() => stop.abort(), wait);
+  try { r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}), ...(stop ? { signal: stop.signal } : {}) }); j = await r.json().catch(e => { if (e.name === 'SyntaxError') return {}; throw e; }); }
+  catch (e) { throw Object.assign(new Error('连不上服务器，请检查网络再试'), { away: true, net: true }); } finally { clearTimeout(t); }
   if (!r.ok) throw Object.assign(new Error(j.error || '网站正在更新，请等一下再试'), { code: r.status, away: !j.error });
   return j;
 }
-// a draw goes on by itself when the site is away for a moment (it restarts at every update); the number keeps the same draw from being paid twice
+// a draw goes on by itself when the site is away for a moment (it restarts at every update) or an answer does not come; the number keeps the same draw from being paid twice
 async function drawApi(box, n) {
-  const rid = Array.from(crypto.getRandomValues(new Uint8Array(8)), v => v.toString(16).padStart(2, '0')).join('');
-  for (let t = Date.now(), k = 0; ; k++) {
-    try { return await api('draw', { box, n, rid }); } catch (e) { if (!e.away || Date.now() - t > 90000) throw e; if (k === 1) tip('网站正在更新，等一下会自动继续'); await new Promise(r => setTimeout(r, 1500)); }
-  }
+  const rid = Array.from(crypto.getRandomValues(new Uint8Array(8)), v => v.toString(16).padStart(2, '0')).join(''), slow = setTimeout(() => { const b = document.querySelector('.bxB'); if (b) b.classList.add('wt'); }, 300);
+  try {
+    for (let t = Date.now(), k = 0; ; k++) {
+      try {
+        const j = await api('draw', { box, n, rid, lite: 1 }, 8000);
+        if (j.add) j.me.bag = ME && ME.bag.length + j.add.length === j.cnt ? ME.bag.concat(j.add) : (await api('me', {}, 10000)).me.bag;
+        return j;
+      } catch (e) { if (!e.away || Date.now() - t > 90000) throw e; if (k === 1 || e.net && !k) tip(e.net ? '网络有点慢，等一下会自动继续' : '网站正在更新，等一下会自动继续'); await new Promise(r => setTimeout(r, k ? 1500 : 500)); }
+    }
+  } finally { clearTimeout(slow); const b = document.querySelector('.bxB'); if (b) b.classList.remove('wt'); }
 }
 function say(msg) {
   const old = $('sayBox'); if (old) old.remove();
@@ -433,7 +438,7 @@ function openTrAdd() {
   show(`${pageTop('拿奖品出来换')}<div class="d">可以选很多个，放在一起当一个交易。保险箱里的不会出现在这里。</div>${trPick(TR ? TR.l.flatMap(t => t.ids || []) : [])}<div class="row pdR"><span id="trN"></span><button class="btn" id="trOk" disabled>放上去</button></div>`, true); $('pgX').onclick = hide;
   trChoose(); $('trOk').onclick = () => trGo($('trOk'), 'tradeAdd', { items: [...trSel] }, () => { hide(); tip('放上去了，有人要换会通知你'); });
 }
-let openT = '', trSel = new Set();
+let openT = '', trSel = new Set(), trSure = '';
 function openTr(id, keep) {
   const t = TR.l.find(t => t.id === id); if (!t) { if (keep) { hide(); tip('这个奖品已经换掉了'); } return; }
   const y = keep ? $('modal').scrollTop : 0, my = t.o.find(o => o.me); openT = id; if (!keep) trSel = new Set();
@@ -449,8 +454,9 @@ function openTr(id, keep) {
   } else {
     show(`${top}<h3>选你要给的奖品</h3>${trPick()}<div class="row pdR"><span id="trN"></span><button class="btn" id="trOk">问他要不要换</button></div>`, true);
     // giving more than coming back has to be tapped twice
-    let sure = '', less = 0; trChoose(has => { less = Math.round((sumV(has) - worth) * 100) / 100; const k = [...trSel].join(); if (sure !== k) { sure = ''; $('trOk').textContent = '问他要不要换'; } });
-    $('trOk').onclick = () => { const k = [...trSel].join(); if (less > 0 && sure !== k) { sure = k; $('trOk').textContent = `你会少 ${fmt(less)} 积分，再按一次`; return; } trGo($('trOk'), 'offer', { id, items: [...trSel] }, () => { openTr(id); tip('已经问他了，等他回复'); }); };
+    let less = 0; const key = () => id + [...trSel].sort().join(), word = () => { $('trOk').textContent = less > 0 && trSure === key() ? `你会少 ${fmt(less)} 积分，再按一次` : '问他要不要换'; }; if (!keep) trSure = ''; // the first tap stays when the page is drawn anew
+    trChoose(has => { less = Math.round((sumV(has) - worth) * 100) / 100; if (trSure !== key()) trSure = ''; word(); });
+    $('trOk').onclick = () => { if (less > 0 && trSure !== key()) { trSure = key(); word(); return; } trGo($('trOk'), 'offer', { id, items: [...trSel] }, () => { openTr(id); tip('已经问他了，等他回复'); }); };
   }
   $('pgX').onclick = hide; if (keep) $('modal').scrollTop = y;
 }
@@ -984,7 +990,7 @@ async function updateAll() {
   const put = d => { P.style.transform = `translate(-50%,${side > 0 ? d : -d}px) rotate(${d * 4}deg)`; P.style.opacity = Math.min(1, d / 40); P.className = `${side < 0 ? 'low' : ''} ${d >= NEED ? 'rdy' : ''}`; };
   const off = () => { from = null; side = 0; far = 0; if (!run2) { P.style.opacity = 0; P.className = ''; } };
   addEventListener('touchstart', e => {
-    from = null; const o = $('ov').classList.contains('show'), t = e.target; if (run2 || e.touches.length !== 1 || busy || spinning || editing || wording || e.target.closest('#sayBox') || (o && !$('ov').classList.contains('full') && !t.closest('nav')) || t.closest('#hist,input,textarea,select')) return;
+    from = null; const o = $('ov').classList.contains('show'), t = e.target; if (run2 || e.touches.length !== 1 || busy || spinning || editing || wording || e.target.closest('#sayBox') || (o && !$('ov').classList.contains('full') && !t.closest('nav')) || t.closest('#hist,input,textarea,select,.bxB')) return; // quick taps on the draw buttons are never a pull
     const q = o && !t.closest('nav') ? $('modal') : document.scrollingElement; from = { x: e.touches[0].clientX, y: e.touches[0].clientY, up: q.scrollTop <= 1, down: q.scrollTop + q.clientHeight >= q.scrollHeight - 2 }; if (!from.up && !from.down) from = null;
   }, { passive: true });
   addEventListener('touchmove', e => {
