@@ -295,7 +295,7 @@ async function doDraw(id, n) {
   if (busy) return;
   const stopAuto = () => { auto = 0; syncAuto(); if (arm) { arm = false; const q = document.querySelector('[data-arm]'); if (q) { q.textContent = '自动：关'; q.classList.add('alt'); } } };
   if (!ME) { stopAuto(); askLogin(); return; }
-  busy = true; let last = null, note = '';
+  busy = true; let last = null, note = ''; $('win').classList.remove('show');
   try {
     for (;;) {
       const b = boxOf(id); if (!b) throw new Error('这个盲盒已经下架了');
@@ -318,8 +318,10 @@ async function doDraw(id, n) {
 }
 function popWin(list, note, going) {
   const many = list.length > 1;
-  $('winBox').innerHTML = `<h2 style="margin:0 0 10px">${many ? `${list.length} 连抽结果` : '恭喜抽到'}</h2><div class="tiers" style="grid-template-columns:${many ? 'repeat(3,1fr)' : '1fr'}">${[...list].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile ${x.t === 'SP' ? 'wSP' : ''}">${x.t === 'SP' ? '<em class="wT">SP</em>' : ''}${pic(x, many ? 70 : 140)}<div>${esc(nm(x))}</div></div>`).join('')}</div>
+  $('winBox').innerHTML = `<h2 style="margin:0 0 10px">${many ? `${list.length} 连抽结果` : '恭喜抽到'}</h2><div class="tiers" style="grid-template-columns:${many ? 'repeat(3,1fr)' : '1fr'}">${[...list].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile ${x.t === 'SP' || x.t === 'A' ? 'w' + x.t : ''}">${x.t === 'SP' || x.t === 'A' ? `<em class="wT">${x.t}</em>` : ''}${pic(x, many ? 70 : 140)}<div>${esc(nm(x))}</div></div>`).join('')}</div>
     <div class="d">已放进仓库</div>${note ? `<b>${note}</b>` : ''}<div class="row" style="justify-content:center">${going ? `<button class="btn" data-auto="${going}"></button>` : '<button class="btn">好</button>'}</div>`;
+  // the draw buttons stay free below the result, so one tap draws again
+  const bar = $('ov').classList.contains('show') && document.querySelector('.bxB'); $('win').style.bottom = bar ? Math.max(0, Math.round(innerHeight - bar.getBoundingClientRect().top)) + 'px' : '';
   $('win').classList.add('show'); $('win').onclick = going ? null : () => $('win').classList.remove('show'); if (going) syncAuto();
 }
 function playSlot(box, list) {
