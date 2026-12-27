@@ -382,7 +382,8 @@ window.celebrate = function (hits) {
 function openBag(safe) {
   if (!ME) return askLogin();
   safe = safe === true;
-  const kept = ME.bag.filter(b => b.safe), rest = ME.bag.filter(b => !b.safe), list = safe ? kept : rest, sum = rest.reduce((s, b) => s + b.v, 0);
+  const kept = ME.bag.filter(b => b.safe), rest = ME.bag.filter(b => !b.safe), list = (safe ? kept : rest).sort((p, q) => q.v - p.v || String(p.n).localeCompare(String(q.n))), // most points first, the same prizes side by side
+     sum = rest.reduce((s, b) => s + b.v, 0);
   show(`<div class="bh"><button class="btn ${safe ? 'alt' : 'sf'}" id="bSw">${safe ? '← 仓库' : `<span>🔐</span> <span>保险箱</span> <span>${kept.length}</span>`}</button><h2>${safe ? '🔐 <span>保险箱</span>' : '仓库'}</h2></div>
     <div class="d">${safe ? '放在这里的东西不会被卖掉。想卖就先拿出来。' : '卖掉的东西会变成积分，卖掉就没有了。想留着的，放进保险箱。'}</div>
     ${safe && kept.length ? `<div class="sv"><span>保险箱里一共</span><b>${fmt(kept.reduce((s, b) => s + b.v, 0))} 积分</b></div>` : ''}
