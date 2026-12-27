@@ -239,6 +239,8 @@ const oddsOf = () => x => pct(x.o);
 // chance of a whole tier
 const tierPct = (b, t) => { const v = b.pool.reduce((s, x) => s + (x.t === t ? x.o : 0), 0); return v ? (Math.round(v * 1000) / 1000).toFixed(3).replace(/^0\.000$/, '<0.001') + '%' : '–'; };
 let arm = false;
+// "no spinning": the result shows at once; remembered on this phone
+let fast = false; try { fast = localStorage.getItem('luxora-fast') === '1'; } catch (e) {}
 function openBox(id) {
   const b = boxOf(id); if (!b) return;
   openId = id; editing = false;
@@ -247,12 +249,14 @@ function openBox(id) {
     <div class="bxP"><div class="bxT">一共 <b id="tot">${b.st.total}</b> 抽</div><div class="bxR"><div class="bxO">${['SP', 'A', 'B', 'C'].map(t => `<div><b>${t} 赏</b><span data-tier="${t}">${tierPct(b, t)}</span></div>`).join('')}</div><button class="btn" id="dataBtn">抽奖记录</button></div></div>
     <div class="d">${esc(bd(b))} · 每抽 ${fmt(b.cost)} 积分</div><div class="sub">按下面来抽，抽到的在仓库，可以卖掉换积分。</div>
     <div class="bxG">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t] || (q.bonus || q.sell) - (p.bonus || p.sell)).map(x => `<div class="tile"><div class="tp t${x.t}">${x.t}</div><div class="pw">${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span class="te">${esc(x.e || '🎁')}</span>`}<span class="od" data-od="${esc(x.id)}">${esc(odds(x))}</span></div><div class="tn">${esc(nm(x))}</div><div class="tv">${fmt(x.bonus || x.sell)} 积分</div></div>`).join('')}</div>
-    <div class="bxB">${[1, 3, 5, 10].map(n => `<button class="btn" id="draw${n > 1 ? n : ''}" data-draw="${n}"><b>抽 ${n} 次</b><small>${fmt(b.cost * n)} 积分</small></button>`).join('')}</div>
+    <div class="bxB"><button id="fastBtn" role="switch"><i></i><span>不要转，直接看抽到什么</span></button>${[1, 3, 5, 10].map(n => `<button class="btn" id="draw${n > 1 ? n : ''}" data-draw="${n}"><b>抽 ${n} 次</b><small>${fmt(b.cost * n)} 积分</small></button>`).join('')}</div>
     <div id="hist" hidden></div>`, true);
   $('close').onclick = hide;
   const armed = document.querySelector('[data-arm]'), paintArm = () => { armed.textContent = arm ? '自动：开' : '自动：关'; armed.classList.toggle('alt', !arm); }; paintArm();
   armed.onclick = () => { arm = !arm; paintArm(); if (arm) say('自动开了。按下面抽几次，就会一直抽，直到你按停或积分不够。'); };
   document.querySelectorAll('[data-draw]').forEach(q => q.onclick = () => { if (busy) return; const n = +q.dataset.draw; if (arm) auto = n; doDraw(id, n); });
+  const paintFast = () => $('fastBtn').setAttribute('aria-checked', fast); paintFast();
+  $('fastBtn').onclick = () => { fast = !fast; try { localStorage.setItem('luxora-fast', fast ? '1' : '0'); } catch (e) {} paintFast(); };
   $('dataBtn').onclick = () => openHist(boxOf(id));
   syncAuto();
 }
@@ -302,7 +306,8 @@ async function doDraw(id, n) {
       }
       const j = await drawApi(id, n);
       last = j.items; apply(j);
-      await playSlot(b, last);
+      if (!fast) { $('win').classList.remove('show'); await playSlot(b, last); }
+      else if (auto === n) { popWin(last, '', n); for (let t = 0; t < 18 && auto === n; t++) await new Promise(r => setTimeout(r, 100)); } // long enough to see it, and to press stop
       if (auto !== n) break;
     }
   } catch (e) { fail(e); }
@@ -311,11 +316,11 @@ async function doDraw(id, n) {
   paintBox();
   if (last) popWin(last, note);
 }
-function popWin(list, note) {
+function popWin(list, note, going) {
   const many = list.length > 1;
-  $('winBox').innerHTML = `<h2 style="margin:0 0 10px">${many ? `${list.length} 连抽结果` : '恭喜抽到'}</h2><div class="tiers" style="grid-template-columns:${many ? 'repeat(3,1fr)' : '1fr'}">${[...list].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile">${pic(x, many ? 70 : 140)}<div>${esc(nm(x))}</div></div>`).join('')}</div>
-    <div class="d">已放进仓库</div>${note ? `<b>${note}</b>` : ''}<div class="row" style="justify-content:center"><button class="btn">好</button></div>`;
-  $('win').classList.add('show'); $('win').onclick = () => $('win').classList.remove('show');
+  $('winBox').innerHTML = `<h2 style="margin:0 0 10px">${many ? `${list.length} 连抽结果` : '恭喜抽到'}</h2><div class="tiers" style="grid-template-columns:${many ? 'repeat(3,1fr)' : '1fr'}">${[...list].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile ${x.t === 'SP' ? 'wSP' : ''}">${x.t === 'SP' ? '<em class="wT">SP</em>' : ''}${pic(x, many ? 70 : 140)}<div>${esc(nm(x))}</div></div>`).join('')}</div>
+    <div class="d">已放进仓库</div>${note ? `<b>${note}</b>` : ''}<div class="row" style="justify-content:center">${going ? `<button class="btn" data-auto="${going}"></button>` : '<button class="btn">好</button>'}</div>`;
+  $('win').classList.add('show'); $('win').onclick = going ? null : () => $('win').classList.remove('show'); if (going) syncAuto();
 }
 function playSlot(box, list) {
   return new Promise(resolve => {
