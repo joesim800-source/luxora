@@ -1191,3 +1191,6 @@ document.addEventListener('load', async e => {
 }, true);
 document.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.classList.remove('cutW'); }, true);
 new MutationObserver(l => { for (const m of l) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === 'IMG') swapPic(n); else n.querySelectorAll('img').forEach(swapPic); } }).observe(document.body, { childList: true, subtree: true });
+
+// no menu, no selecting, no copying by a long press (or a right click), except in boxes to type in
+for (const k of ['contextmenu', 'selectstart', 'dragstart', 'copy', 'cut']) document.addEventListener(k, e => { const t = e.target.nodeType === 1 ? e.target : e.target.parentElement; if (!(t && t.closest('input,textarea'))) e.preventDefault(); });

@@ -344,3 +344,5 @@ body:before{content:"";position:fixed;left:0;right:0;top:0;height:var(--sat);bac
 /* five draw buttons in one row; a hundred at once */
 .bxB{grid-template-columns:repeat(5,1fr);gap:6px;padding-left:10px;padding-right:10px}.bxB .btn{min-width:0;padding:10px 0}.bxB b{font-size:14px}@media(max-width:400px){.bxB b{font-size:13px}.bxB small{font-size:11px}}.wK{display:block;font-size:16px;margin-top:2px;color:var(--redt)}.wV{display:block;margin-bottom:6px}
 .wH{font-weight:800;font-size:16px;color:var(--redt);margin:-4px 0 10px}.wTop{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.wTop.one{grid-template-columns:minmax(0,200px);justify-content:center}.wTop .tile{min-width:0;padding:12px 8px;overflow-wrap:anywhere;font-size:14px;font-weight:700}.wTop .te{font-size:76px;line-height:110px}.wO{margin:0 0 6px}
+/* a long press selects and copies nothing; only boxes to type in work as usual */
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}img{-webkit-user-drag:none}
