@@ -389,11 +389,11 @@ $('bagBtn').onclick = () => openBag();
 $('homeBtn').onclick = () => { hide(); CAT = '高爆赏'; renderTabs(); renderGrid(); scrollTo({ top: 0, behavior: 'smooth' }); };
 
 // ---------- swaps: a prize for prizes, never points
-let TR = null, trBusy = false;
+let TR = null, trBusy = false; const trOpen = () => $('trPg') && $('ov').classList.contains('show');
 const sumV = l => l.reduce((s, x) => s + x.v, 0), trPics = l => `<div class="trP">${l.map(x => `<div>${pic2(x)}<b data-raw>${esc(nm(x))}</b><small>${fmt(x.v)} 积分</small></div>`).join('')}</div>`;
 async function loadTr(name, body) {
-  const j = await api(name || 'trades', body); if (!ME) return; const old = JSON.stringify(TR && TR.l); TR = j; apply({ me: j.me }); renderGrid(); if (j.got.length) { if ($('trPg')) hide(); say('换成功了！东西已经放进你的仓库。'); }
-  if (!name && openT && $('trPg') && !trBusy && JSON.stringify(TR.l) !== old) openTr(openT, true); return j;
+  const j = await api(name || 'trades', body); if (!ME) return; const old = JSON.stringify(TR && TR.l); TR = j; apply({ me: j.me }); renderGrid(); if (j.got.length) { if (trOpen()) hide(); say('换成功了！东西已经放进你的仓库。'); }
+  if (!name && openT && trOpen() && !trBusy && JSON.stringify(TR.l) !== old) openTr(openT, true); return j;
 }
 function trHome() {
   if (!TR) return '<div class="res trW">…</div>';
