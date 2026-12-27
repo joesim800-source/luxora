@@ -7,11 +7,14 @@ const CATS = ['高爆赏', '卡牌', '交易', '潮玩'], catName = c => c === '
 const RANK = { SP: 3, A: 2, B: 1, C: 0 };
 let ME = null, SHOP = { boxes: [], pk: null }, CAT = '高爆赏', auto = 0, busy = false, editing = false, openId = '';
 
-async function api(name, body, wait) {
-  let r, j = {}; const stop = wait && window.AbortController ? new AbortController() : null, t = stop && setTimeout(() => stop.abort(), wait);
-  try { r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}), ...(stop ? { signal: stop.signal } : {}) }); j = await r.json().catch(e => { if (e.name === 'SyntaxError') return {}; throw e; }); }
+// short sign of what is in my storage, the same as on the server; `next` is what the storage should be afterwards. When one of them is right, the server need not send it all again
+const BSIG = new WeakMap(), bagSign = l => { if (!BSIG.has(l)) BSIG.set(l, (() => { let h = 7; for (const b of l) { const k = b.id + (b.safe ? '+' : '-') + b.v + (b.t || ''); for (let i = 0; i < k.length; i++) h = Math.imul(h, 31) + k.charCodeAt(i) | 0; } return l.length + '.' + (h >>> 0).toString(36); })()); return BSIG.get(l); };
+async function api(name, body, wait, next) {
+  const bags = [ME && ME.bag, next].filter(Boolean); let r, j = {}; const stop = wait && window.AbortController ? new AbortController() : null, t = stop && setTimeout(() => stop.abort(), wait);
+  try { r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(bags.length ? { 'X-Bag': bags.map(bagSign).join() } : {}) }, body: JSON.stringify(body || {}), ...(stop ? { signal: stop.signal } : {}) }); j = await r.json().catch(e => { if (e.name === 'SyntaxError') return {}; throw e; }); }
   catch (e) { throw Object.assign(new Error('连不上服务器，请检查网络再试'), { away: true, net: true }); } finally { clearTimeout(t); }
   if (!r.ok) throw Object.assign(new Error(j.error || '网站正在更新，请等一下再试'), { code: r.status, away: !j.error });
+  if (j.me && !j.me.bag && j.me.bs) j.me.bag = bags.find(l => bagSign(l) === j.me.bs);
   return j;
 }
 // a draw goes on by itself when the site is away for a moment (it restarts at every update) or an answer does not come; the number keeps the same draw from being paid twice
@@ -56,7 +59,7 @@ function fitScreen() {
 fitScreen(); for (const e of ['resize', 'pageshow', 'orientationchange']) addEventListener(e, () => { fitScreen(); setTimeout(fitScreen, 400); });
 document.addEventListener('visibilitychange', () => setTimeout(fitScreen, 300)); document.addEventListener('focusout', () => setTimeout(fitScreen, 400)); document.addEventListener('click', () => setTimeout(fitScreen, 50));
 let again = null; // draws the open page once more after an update
-const show = (html, full) => { again = null; stopSpin(); navAt(''); if (!backOn) { backOn = true; try { history.pushState(1, ''); } catch (e) {} } $('modal').innerHTML = html; $('ov').classList.toggle('full', !!full); $('ov').classList.add('show'); $('modal').scrollTop = 0; };
+const show = (html, full) => { again = null; $('modal').onscroll = null; stopSpin(); navAt(''); if (!backOn) { backOn = true; try { history.pushState(1, ''); } catch (e) {} } $('modal').innerHTML = html; $('ov').classList.toggle('full', !!full); $('ov').classList.add('show'); $('modal').scrollTop = 0; };
 const hide = () => { wording = false; dayRun++; stopSpin(); navAt(''); editing = false; arm = false; openId = ''; openRm = ''; auto = 0; $('ov').classList.remove('show'); };
 // the phone's back button closes the open screen instead of leaving the game
 addEventListener('popstate', () => { backOn = false; if ($('ov').classList.contains('show')) hide(); });
@@ -384,7 +387,12 @@ window.celebrate = function (hits) {
 };
 
 // ---------- bag, daily, account, install
-function openBag(safe) {
+// long lists are drawn piece by piece while scrolling
+function pieces(box, list, row, from, step) {
+  let n = 0; const add = k => { const h = list.slice(n, n + k).map(row).join(''); n = Math.min(list.length, n + k); box.insertAdjacentHTML('beforeend', h); }; add(Math.max(from, step));
+  const m = $('modal'); m.onscroll = () => { if (!box.isConnected) return; if (n < list.length && m.scrollTop + m.clientHeight * 2.5 > m.scrollHeight) add(step); }; return () => n;
+}
+function openBag(safe, from = 0) {
   if (!ME) return askLogin();
   safe = safe === true;
   const kept = ME.bag.filter(b => b.safe), rest = ME.bag.filter(b => !b.safe), list = (safe ? kept : rest).sort((p, q) => q.v - p.v || String(p.n).localeCompare(String(q.n))), // most points first, the same prizes side by side
@@ -392,13 +400,14 @@ function openBag(safe) {
   show(`<div class="bh"><button class="btn ${safe ? 'alt' : 'sf'}" id="bSw">${safe ? '← 仓库' : `<span>🔐</span> <span>保险箱</span> <span>${kept.length}</span>`}</button><h2>${safe ? '🔐 <span>保险箱</span>' : '仓库'}</h2></div>
     <div class="d">${safe ? '放在这里的东西不会被卖掉。想卖就先拿出来。' : '卖掉的东西会变成积分，卖掉就没有了。想留着的，放进保险箱。'}</div>
     ${safe && kept.length ? `<div class="sv"><span>保险箱里一共</span><b>${fmt(kept.reduce((s, b) => s + b.v, 0))} 积分</b></div>` : ''}
-    ${list.map(b => `<div class="li bl"><span class="bi">${b.img ? `<img src="/img/${esc(b.img)}" alt="">` : esc(b.e)} <span class="bn"><span>${esc(nm(b))}</span>${safe ? `<b>${fmt(b.v)} 积分</b>` : ''}</span></span><span class="bb">${safe ? `<button class="btn alt" data-safe="${b.id}">拿出来</button>` : `<button class="btn alt" data-safe="${b.id}" aria-label="放进保险箱">🔐 <span>放进</span></button><button class="btn alt" data-sell="${b.id}">卖 +${fmt(b.v)}</button>`}</span></div>`).join('') || `<div class="res">${safe ? '保险箱还是空的' : '仓库还是空的'}</div>`}
+    <div id="bagL">${list.length ? '' : `<div class="res">${safe ? '保险箱还是空的' : '仓库还是空的'}</div>`}</div>
     <div class="row pdR">${!safe && rest.length ? `<button class="btn" id="sellAll">全部卖掉 +${fmt(sum)}</button>` : ''}<button class="btn alt" id="bclose">关闭</button></div>`, true); navAt('bag'); again = () => openBag();
-  const act = async (btn, name, body) => { btn.disabled = true; try { apply(await api(name, body)); const y = $('modal').scrollTop; openBag(safe); $('modal').scrollTop = y; } catch (e) { btn.disabled = false; fail(e); } };
+  const shown = pieces($('bagL'), list, b => `<div class="li bl"><span class="bi">${b.img ? `<img src="/img/${esc(b.img)}" alt="">` : esc(b.e)} <span class="bn"><span>${esc(nm(b))}</span>${safe ? `<b>${fmt(b.v)} 积分</b>` : ''}</span></span><span class="bb">${safe ? `<button class="btn alt" data-safe="${b.id}">拿出来</button>` : `<button class="btn alt" data-safe="${b.id}" aria-label="放进保险箱">🔐 <span>放进</span></button><button class="btn alt" data-sell="${b.id}">卖 +${fmt(b.v)}</button>`}</span></div>`, from, 80);
+  const act = async (btn, name, body, next) => { btn.disabled = true; try { apply(await api(name, body, 0, next)); const y = $('modal').scrollTop; openBag(safe, shown()); $('modal').scrollTop = y; } catch (e) { btn.disabled = false; fail(e); } };
   $('bclose').onclick = hide; $('bSw').onclick = () => openBag(!safe);
-  document.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => act(b, 'sell', { item: b.dataset.sell }));
-  document.querySelectorAll('[data-safe]').forEach(b => b.onclick = () => act(b, 'safe', { item: b.dataset.safe, on: !safe }));
-  if ($('sellAll')) twice($('sellAll'), '再按一次确认全部卖掉', b => act(b, 'sell', { all: true }));
+  $('bagL').onclick = e => { const b = e.target.closest('[data-sell],[data-safe]'); if (!b || b.disabled) return; const id = b.dataset.sell || b.dataset.safe;
+    if (b.dataset.sell) act(b, 'sell', { item: id }, ME.bag.filter(x => x.id !== id)); else act(b, 'safe', { item: id, on: !safe }, ME.bag.map(x => { if (x.id !== id) return x; const { safe: _, ...y } = x; return safe ? y : { ...y, safe: true }; })); };
+  if ($('sellAll')) twice($('sellAll'), '再按一次确认全部卖掉', b => act(b, 'sell', { all: true }, ME.bag.filter(x => x.safe)));
 }
 function twice(btn, text, fn) { const t = btn.textContent; let on = false; btn.onclick = () => { if (on) return fn(btn); on = true; btn.textContent = text; setTimeout(() => { on = false; btn.textContent = t; }, 3000); }; }
 $('bagBtn').onclick = () => openBag();
@@ -422,14 +431,16 @@ function trHome() {
     ${TR.log.length ? `<h3 class="trW">最近换成功的</h3><div class="trW">${TR.log.map(g => `<div class="trL"><b data-raw>${esc(g.a.who)}</b><span>${same(g.a.x).slice(0, 3).map(pic2).join('')}</span><i>⇄</i><span>${same(g.b.x).slice(0, 3).map(pic2).join('')}</span><b data-raw>${esc(g.b.who)}</b><time>${ago(g.at)}</time></div>`).join('')}</div>` : ''}`;
 }
 // things from my own storage to choose from; what is in the safe stays out
-const trPick = (out = []) => { const l = ME.bag.filter(b => !b.safe && !out.includes(b.id)).sort((x, y) => y.v - x.v || String(x.n).localeCompare(String(y.n))); if (!l.length) return '<div class="res">仓库还是空的</div>';
-  return `<div class="trQ">${['SP', 'A', 'B', 'C'].map(t => [t, l.filter(x => x.t === t).length]).filter(q => q[1]).map(([t, n]) => `<button class="btn alt" data-all="${t}">全部 ${t}（${n}）</button>`).join('')}<button class="btn alt" data-all="">清掉</button></div><div class="trP trS">${l.map(x => `<button data-it="${x.id}" data-t="${x.t || ''}">${pic2(x)}<b data-raw>${esc(nm(x))}</b><small>${fmt(x.v)} 积分</small></button>`).join('')}</div>`; };
+let trL = [], trNo = 0; // what can be chosen, and how many of them are drawn
+const trPick = (out = []) => { const no = new Set(out); trL = ME.bag.filter(b => !b.safe && !no.has(b.id)).sort((x, y) => y.v - x.v || String(x.n).localeCompare(String(y.n))); if (!trL.length) return '<div class="res">仓库还是空的</div>';
+  return `<div class="trQ">${['SP', 'A', 'B', 'C'].map(t => [t, trL.filter(x => x.t === t).length]).filter(q => q[1]).map(([t, n]) => `<button class="btn alt" data-all="${t}">全部 ${t}（${n}）</button>`).join('')}<button class="btn alt" data-all="">清掉</button></div><div class="trP trS" id="trS"></div>`; };
 // choosing one by one, or a whole tier with one tap; a second tap on the tier takes it out again
-function trChoose(done) {
-  const all = [...document.querySelectorAll('[data-it]')], draw = () => { const has = ME.bag.filter(b => trSel.has(b.id) && !b.safe); trSel = new Set(has.map(b => b.id)); all.forEach(b => b.classList.toggle('on', trSel.has(b.dataset.it))); document.querySelectorAll('[data-all]').forEach(q => { const l = all.filter(b => q.dataset.all && b.dataset.t === q.dataset.all); q.classList.toggle('on', l.length > 0 && l.every(b => trSel.has(b.dataset.it))); }); $('trN').textContent = has.length ? `${has.length} 个，${fmt(sumV(has))} 积分` : ''; $('trOk').disabled = !has.length; if (done) done(has); };
+function trChoose(done, keep) {
+  const of = t => t ? trL.filter(x => x.t === t) : [], draw = () => { const has = trL.filter(b => trSel.has(b.id)); trSel = new Set(has.map(b => b.id)); document.querySelectorAll('[data-it]').forEach(b => b.classList.toggle('on', trSel.has(b.dataset.it))); document.querySelectorAll('[data-all]').forEach(q => { const l = of(q.dataset.all); q.classList.toggle('on', l.length > 0 && l.every(b => trSel.has(b.id))); }); $('trN').textContent = has.length ? `${has.length} 个，${fmt(sumV(has))} 积分` : ''; $('trOk').disabled = !has.length; if (done) done(has); };
   const add = k => { if (trSel.size >= 100) { tip('一次最多放 100 个奖品'); return false; } trSel.add(k); return true; };
-  all.forEach(b => b.onclick = () => { const k = b.dataset.it; if (!trSel.delete(k)) add(k); draw(); });
-  document.querySelectorAll('[data-all]').forEach(q => q.onclick = () => { const l = all.filter(b => b.dataset.t === q.dataset.all && q.dataset.all).map(b => b.dataset.it); if (!q.dataset.all) trSel.clear(); else if (l.every(k => trSel.has(k))) l.forEach(k => trSel.delete(k)); else for (const k of l) if (!trSel.has(k) && !add(k)) break; draw(); });
+  if ($('trS')) { const n = pieces($('trS'), trL, x => `<button data-it="${x.id}" class="${trSel.has(x.id) ? 'on' : ''}">${pic2(x)}<b data-raw>${esc(nm(x))}</b><small>${fmt(x.v)} 积分</small></button>`, keep ? trNo : 0, 90), f = $('modal').onscroll; $('modal').onscroll = () => { f(); trNo = n(); }; trNo = n();
+    $('trS').onclick = e => { const b = e.target.closest('[data-it]'); if (!b) return; const k = b.dataset.it; if (!trSel.delete(k)) add(k); draw(); }; }
+  document.querySelectorAll('[data-all]').forEach(q => q.onclick = () => { const l = of(q.dataset.all).map(b => b.id); if (!q.dataset.all) trSel.clear(); else if (l.every(k => trSel.has(k)) || trSel.size >= 100 && l.some(k => trSel.has(k))) l.forEach(k => trSel.delete(k)); else for (const k of l) if (!trSel.has(k) && !add(k)) break; draw(); });
   draw();
 }
 const trGo = async (btn, name, body, then) => { if (trBusy) return; trBusy = true; btn.disabled = true; try { await loadTr(name, body); then(); } catch (e) { btn.disabled = false; fail(e); loadTr().catch(() => {}); } finally { trBusy = false; } };
@@ -455,7 +466,7 @@ function openTr(id, keep) {
     show(`${top}<h3>选你要给的奖品</h3>${trPick()}<div class="row pdR"><span id="trN"></span><button class="btn" id="trOk">问他要不要换</button></div>`, true);
     // giving more than coming back has to be tapped twice
     let less = 0; const key = () => id + [...trSel].sort().join(), word = () => { $('trOk').textContent = less > 0 && trSure === key() ? `你会少 ${fmt(less)} 积分，再按一次` : '问他要不要换'; }; if (!keep) trSure = ''; // the first tap stays when the page is drawn anew
-    trChoose(has => { less = Math.round((sumV(has) - worth) * 100) / 100; if (trSure !== key()) trSure = ''; word(); });
+    trChoose(has => { less = Math.round((sumV(has) - worth) * 100) / 100; if (trSure !== key()) trSure = ''; word(); }, keep);
     $('trOk').onclick = () => { if (less > 0 && trSure !== key()) { trSure = key(); word(); return; } trGo($('trOk'), 'offer', { id, items: [...trSel] }, () => { openTr(id); tip('已经问他了，等他回复'); }); };
   }
   $('pgX').onclick = hide; if (keep) $('modal').scrollTop = y;

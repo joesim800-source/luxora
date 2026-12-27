@@ -7,7 +7,7 @@ const MAIN_PASS = process.env.MAIN_PASSWORD || '';
 const FILE = path.join(DIR, 'data.json'), IMG = path.join(DIR, 'img');
 fs.mkdirSync(IMG, { recursive: true });
 
-const START_PTS = 5, DAILY = 5, BAG_MAX = 3000;
+const START_PTS = 5, DAILY = 5, BAG_MAX = 9999;
 const P = (n, e, t, w, sell, per = 0, times = 1) => ({ n, e, t, w, sell, per, times, img: '' });
 const SEED = {
   users: {}, sessions: {},
@@ -21,9 +21,9 @@ const SEED = {
 let db;
 try { db = JSON.parse(fs.readFileSync(FILE, 'utf8')); }
 catch (e) { if (fs.existsSync(FILE)) { console.error('data.json cannot be read, not overwriting it'); process.exit(1); } db = SEED; }
-let timer = null;
-function flush() { clearTimeout(timer); timer = null; fs.writeFileSync(FILE + '.tmp', JSON.stringify(db)); fs.renameSync(FILE + '.tmp', FILE); }
-function save() { if (!timer) timer = setTimeout(() => { try { flush(); } catch (e) { console.error('save failed', e.message); } }, 150); }
+let timer = null, took = 0; // with much data, saving comes less often, so that the game stays quick
+function flush() { clearTimeout(timer); timer = null; const t0 = Date.now(); fs.writeFileSync(FILE + '.tmp', JSON.stringify(db)); fs.renameSync(FILE + '.tmp', FILE); took = Date.now() - t0; }
+function save() { if (!timer) timer = setTimeout(() => { try { flush(); } catch (e) { console.error('save failed', e.message); } }, Math.min(2000, Math.max(150, took * 10))); }
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { try { flush(); } catch (e) {} process.exit(0); });
 
 const r2 = n => Math.round(n * 100) / 100;
@@ -152,6 +152,8 @@ const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k,
 // the daily box opens again 24 hours after the last time; someone who opened it before this rule waits until midnight, as promised then
 const dayNext = u => u.dayAt ? u.dayAt + 864e5 : u.daily === today() ? slotAt(dayAt(1), 0) : 0;
 const me = (id, u, tier = tierOf()) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, t: tier(b), ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, pkd: pkToday(u), inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, trd: trNew(id), daily: dayNext(u) > Date.now(), dayNext: dayNext(u), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
+// short sign of what is in a storage (the app works it out the same way): a storage that the phone already has is not sent again
+function bagSign(l) { let h = 7; for (const b of l) { const k = b.id + (b.safe ? '+' : '-') + b.v + (b.t || ''); for (let i = 0; i < k.length; i++) h = Math.imul(h, 31) + k.charCodeAt(i) | 0; } return l.length + '.' + (h >>> 0).toString(36); }
 // weights and counts go to main only; everyone else gets the real chance
 // the latest SP wins of real players, names half hidden
 if (!db.wins) db.wins = [];
@@ -691,7 +693,8 @@ const server = http.createServer(async (req, res) => {
       const b = await body(req);
       if (!a.any && !w) throw new Bad('请先登录', 401);
       if (a.role && !a.role.includes(w.u.role)) throw new Bad('你没有权限', 403);
-      return json(200, await a.fn(w, b, req, res));
+      const out = await a.fn(w, b, req, res), has = String(req.headers['x-bag'] || ''); if (has && out && out.me && out.me.bag) { const k = bagSign(out.me.bag); if (has.split(',').includes(k)) { delete out.me.bag; out.me.bs = k; } }
+      return json(200, out);
     }
     if (url === '/manifest.json') { res.writeHead(200, { 'Content-Type': 'application/manifest+json' }); return res.end(MANIFEST); }
     const im = /^\/img\/([a-f0-9]{24})$/.exec(url);
