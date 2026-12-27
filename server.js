@@ -151,7 +151,7 @@ function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main',
 const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { total: c.total }]));
 // the daily box opens again 24 hours after the last time; someone who opened it before this rule waits until midnight, as promised then
 const dayNext = u => u.dayAt ? u.dayAt + 864e5 : u.daily === today() ? slotAt(dayAt(1), 0) : 0;
-const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, pkd: pkToday(u), inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, daily: dayNext(u) > Date.now(), dayNext: dayNext(u), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
+const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, pkd: pkToday(u), inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, trd: trNew(id), daily: dayNext(u) > Date.now(), dayNext: dayNext(u), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
 // weights and counts go to main only; everyone else gets the real chance
 // the latest SP wins of real players, names half hidden
 if (!db.wins) db.wins = [];
@@ -338,6 +338,20 @@ if (!db.perk.rain) { // from "hours + one amount" to separate packets
   delete db.perk.hrs; delete db.perk.pot; delete db.perk.need;
 }
 db.perk.rain.forEach(x => { if (x.max === undefined) { x.max = x.pot <= 5 * x.need ? 5 : 0; x.miss = 20; } });
+// swaps between players, prize for prize, never points: `l` holds the prizes put up (by the id of the thing in its owner's storage) with the offers for them.
+// Nothing leaves a storage before the owner says yes; what was sold, put in the safe or swapped away drops out by itself.
+if (!db.trade) db.trade = { l: [], log: [] };
+const TR_LIST = 10, TR_OFFER = 10, TR_ITEMS = 5;
+const things = (id, ids) => { const u = Object.hasOwn(db.users, id) && db.users[id]; if (!u || !u.ok) return null; const x = ids.map(i => u.bag.find(b => b.id === i && !b.safe)); return x.every(Boolean) ? x : null; };
+const trades = () => { db.trade.l = db.trade.l.filter(t => things(t.u, [t.item])); db.trade.l.forEach(t => { t.o = t.o.filter(o => things(o.u, o.items)); }); return db.trade.l; };
+const tView = w => {
+  const br = ({ n, en, e, img, v }) => ({ n, en, e, img, v }), nameOf = (id, n) => id === w.id ? n : mask(n);
+  const got = db.trade.log.filter(g => g.fresh === w.id); got.forEach(g => { delete g.fresh; }); if (got.length) save();
+  return { me: me(w.id, w.u), got: got.map(g => g.a.x), l: trades().map(t => ({ id: t.id, at: t.at, who: nameOf(t.u, db.users[t.u].name), me: t.u === w.id || undefined, x: br(things(t.u, [t.item])[0]), c: t.o.length,
+    o: t.o.filter(o => t.u === w.id || o.u === w.id).map(o => ({ id: o.id, at: o.at, who: nameOf(o.u, db.users[o.u].name), me: o.u === w.id || undefined, x: things(o.u, o.items).map(br) })) })),
+    log: db.trade.log.slice(0, 10).map(g => ({ at: g.at, a: { who: nameOf(g.a.u, g.a.n), x: g.a.x }, b: { who: nameOf(g.b.u, g.b.n), x: g.b.x } })) };
+};
+const trNew = id => trades().reduce((s, t) => s + (t.u === id ? t.o.length : 0), 0) + db.trade.log.filter(g => g.fresh === id).length;
 if (!db.dlog) db.dlog = [];
 if (db.perk.min === undefined) db.perk.min = 100;
 const spentToday = (id, u) => u.day && u.day.d === today() ? u.day.s : ((db.days[today()] || {})[id] || {}).s || 0;
@@ -471,6 +485,35 @@ const API = {
     save(); return { me: me(w.id, w.u), v, i };
   } },
   feed: { any: 1, fn: () => ({ feed: spFeed() }) },
+  // ---- swaps
+  trades: { fn: w => tView(w) },
+  tradeAdd: { fn: (w, b) => {
+    const id = String(b.item || ''), l = trades(); if (!things(w.id, [id])) throw new Bad('这个东西已经不在仓库了');
+    if (l.some(t => t.item === id)) throw new Bad('这个奖品已经拿出来换了');
+    if (l.filter(t => t.u === w.id).length >= TR_LIST) throw new Bad('一个人最多同时拿 10 个出来换');
+    l.unshift({ id: crypto.randomBytes(5).toString('hex'), u: w.id, item: id, at: Date.now(), o: [] }); save(); return tView(w);
+  } },
+  tradeDel: { fn: (w, b) => { db.trade.l = trades().filter(t => !(t.id === b.id && t.u === w.id)); save(); return tView(w); } },
+  // one offer per player for each prize; a new one takes the place of the old
+  offer: { fn: (w, b) => {
+    const t = trades().find(t => t.id === b.id), ids = [...new Set((Array.isArray(b.items) ? b.items : []).map(String))]; if (!t) throw new Bad('这个奖品已经换掉了');
+    if (t.u === w.id) throw new Bad('这是你自己的奖品');
+    if (!ids.length) throw new Bad('请选你要给的奖品'); if (ids.length > TR_ITEMS) throw new Bad('最多给 5 个奖品'); if (!things(w.id, ids)) throw new Bad('这个东西已经不在仓库了');
+    if (trades().filter(q => q !== t && q.o.some(o => o.u === w.id)).length >= TR_OFFER) throw new Bad('你已经跟 10 个人说要换了，先等他们回复');
+    if (t.o.filter(o => o.u !== w.id).length >= 20) throw new Bad('太多人想换这个了，请等一下再试');
+    t.o = [{ id: crypto.randomBytes(5).toString('hex'), u: w.id, at: Date.now(), items: ids }, ...t.o.filter(o => o.u !== w.id)]; save(); return tView(w);
+  } },
+  // the owner says no, or the other player takes the offer back
+  offerDel: { fn: (w, b) => { trades().forEach(t => { t.o = t.o.filter(o => !(o.id === b.id && (t.u === w.id || o.u === w.id))); }); save(); return tView(w); } },
+  offerOk: { fn: (w, b) => {
+    const t = trades().find(t => t.u === w.id && t.o.some(o => o.id === b.id)); if (!t) throw new Bad('对方已经拿走了，换不到');
+    const o = t.o.find(o => o.id === b.id), p = db.users[o.u], mine = things(t.u, [t.item]), his = things(o.u, o.items);
+    if (w.u.bag.length - 1 + his.length > BAG_MAX) throw new Bad('仓库满了，请先卖掉一些东西');
+    w.u.bag = w.u.bag.filter(x => !mine.includes(x)).concat(his); p.bag = p.bag.filter(x => !his.includes(x)).concat(mine);
+    [...mine, ...his].forEach(x => { x.id = crypto.randomBytes(6).toString('hex'); }); // new numbers, so that no old offer still points to them
+    const br = ({ n, en, e, img, v }) => ({ n, en, e, img, v }); db.trade.log.unshift({ at: Date.now(), fresh: o.u, a: { u: w.id, n: w.u.name, x: mine.map(br) }, b: { u: o.u, n: p.name, x: his.map(br) } }); db.trade.log = db.trade.log.slice(0, 200);
+    save(); return tView(w);
+  } },
   rooms: { fn: w => roomsFor(w) },
   pkMine: { fn: w => ({ l: db.pk.rows.flatMap(x => ((db.pkl[x.id] || {}).l || []).filter(g => g.s.some(p => p.u === w.id)).map(({ id, ...g }) => ({ ...g, row: x.id, n: x.n, en: x.en, c: g.c || x.cost, s: g.s.map(({ u, name, ...p }) => ({ ...p, me: u === w.id || undefined, name: u === w.id ? name : mask(name) })) }))).sort((a, b) => b.at - a.at).slice(0, 50) }) },
   pkLog: { fn: (w, b) => ({ row: String(b.row || ''), l: ((db.pkl[Object.hasOwn(db.pkl, String(b.row)) ? b.row : ''] || {}).l || []).map(({ id, ...g }) => ({ ...g, s: g.s.map(({ u, name, ...p }) => ({ ...p, me: u === w.id || undefined, name: u === w.id ? name : mask(name) })) })) }) },

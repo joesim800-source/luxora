@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"'`]/g, c => '&#' + c.charCodeAt(0) + ';');
 const num = v => Math.max(0, Number(String(v ?? '').replace(/[,，。]/g, '.')) || 0);
 const fmt = n => String(Math.round((Number(n) || 0) * 1000) / 1000);
-const CATS = ['高爆赏', '卡牌', '零食', '潮玩'], catName = c => c === '卡牌' ? 'PK' : c;
+const CATS = ['高爆赏', '卡牌', '交易', '潮玩'], catName = c => c === '卡牌' ? 'PK' : c;
 const RANK = { SP: 3, A: 2, B: 1, C: 0 };
 let ME = null, SHOP = { boxes: [], pk: null }, CAT = '高爆赏', auto = 0, busy = false, editing = false, openId = '';
 
@@ -132,12 +132,12 @@ function askLogin(msg) {
 // ---------- shop
 const ICON = {
   '高爆赏': '<path d="M12 3c1 4 5.500 5.500 5.500 10.500a5.500 5.500 0 0 1-11 0c0-2 1-3.500 2-4.500.5 1.500 1.500 2.500 2.500 2.500 0-3-1-5.500 1-8.500z"/>', '卡牌': '<path d="M5 4l11 11M19 4L8 15M14 17l3-3M10 17l-3-3M17 17l3 3M7 17l-3 3"/>',
-  '零食': '<path d="M7 3h10l1 4-1 14H7L6 7zM6 7h12M10 12h4"/>', '潮玩': '<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/>'
+  '交易': '<path d="M4 8.500h15M15 4.500l4 4-4 4M20 15.500H5M9 11.500l-4 4 4 4"/>', '潮玩': '<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/>'
 };
 // a round picture with the first letter of a name; the colour goes by the name
 const HUE = ['#5b3b8c', '#b3402f', '#1f6f64', '#9a6a12', '#2e5aa8', '#8c2f63'], hue = n => HUE[[...String(n)].reduce((a, c) => a + c.codePointAt(0), 0) % HUE.length], first = n => esc([...String(n || '?')][0].toUpperCase());
 function renderWins() {
-  const l = SHOP.wins || [], box = $('wins'), last = SHOP.last || [], k = JSON.stringify([l[0] && l[0].at, l.length, last]); box.hidden = !(l.length || last.length) || CAT === '卡牌'; if (box.hidden) return;
+  const l = SHOP.wins || [], box = $('wins'), last = SHOP.last || [], k = JSON.stringify([l[0] && l[0].at, l.length, last]); box.hidden = !(l.length || last.length) || CAT === '卡牌' || CAT === '交易'; if (box.hidden) return;
   const h = `${l.length ? `<h3>恭喜中 SP</h3><div>${l.map(x => `<div class="wn"><i class="pl" style="font-style:normal;background:${hue(x.who)}" data-raw>${first(x.who)}</i><div><b data-raw>${esc(x.who)}</b><span><em>SP</em>${fmt(x.v)} 积分</span></div>${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span class="te">${esc(x.e || '🎁')}</span>`}</div>`).join('')}</div>` : ''}<button id="allGot"><b>全部玩家中的 SP</b><span>${last.map(x => x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<i>${esc(x.e || '🎁')}</i>`).join('')}</span><em>看全部 ›</em></button>`;
   if (box.dataset.k !== k) { box.dataset.k = k; box.innerHTML = h; $('allGot').onclick = openFeed; }
 }
@@ -210,8 +210,8 @@ const signs = l => { const n = {}; return l.map(x => { const t = tagOf(x), m = T
 const chip = c => { const m = /^([A-Z]+)(\d+)$/.exec(c || ''); return m ? `<em class="chp t${m[1]}" data-raw>${m[1]}<sub>${m[2]}</sub></em>` : ''; };
 const modeTag = r => r.kind === 'lot' ? '随机拿奖' : r.kind === 'luck' ? '人人都有' : r.kind === 'share' ? '平分奖品' : r.kind === 'rank' ? '人人有奖' : r.prizes.length ? '转奖品' : '赢全部';
 function renderTabs() {
-  $('tabs').innerHTML = CATS.map(c => `<button class="tab ${c === CAT ? 'on' : ''}" data-c="${c}"><svg viewBox="0 0 24 24">${ICON[c]}</svg>${catName(c)}${c === '卡牌' && ME && ME.inv ? `<i class="dot">${ME.inv}</i>` : ''}</button>`).join('');
-  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { CAT = b.dataset.c; renderTabs(); renderGrid(); if (CAT === '卡牌') loadRooms(); });
+  $('tabs').innerHTML = CATS.map(c => `<button class="tab ${c === CAT ? 'on' : ''}" data-c="${c}"><svg viewBox="0 0 24 24">${ICON[c]}</svg>${catName(c)}${c === '卡牌' && ME && ME.inv ? `<i class="dot">${ME.inv}</i>` : ''}${c === '交易' && ME && ME.trd ? `<i class="dot" style="top:-3px;right:-5px">${ME.trd}</i>` : ''}</button>`).join('');
+  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { CAT = b.dataset.c; renderTabs(); renderGrid(); if (CAT === '卡牌') loadRooms(); if (CAT === '交易' && ME) loadTr().catch(fail); });
 }
 let lastGrid = '';
 let ROOMS = [], openRm = '', spinning = false; const seenRm = new Set();
@@ -223,12 +223,13 @@ function renderGrid() {
   const pk = CAT === '卡牌' && k ? `<div class="pks">${pkBar()}${roomCards()}${[...k.rows].sort((p, q) => asked(q) - asked(p)).map(r => { const w = rowWait(r), n = w ? w.seats.length : 0; return `<div class="card duel" data-pk="${esc(r.id)}">${pkCover(r)}
       <div class="dm"><span class="bdg">${modeTag(r)}</span>${seatRow(r.size, w && w.seats, n > 0)}<div class="name">${esc(nm(r))}</div>
       <div class="df"><div class="price">${fmt(r.cost)} <small>积分</small></div><div class="rs2">${w && w.mine ? '<small>等人齐</small>' : w && w.invited ? '<small>邀请你</small>' : ''}<b><svg viewBox="0 0 24 24"><circle cx="12" cy="7.500" r="4.700"/><path d="M2.800 21c.4-5 4.200-7.500 9.200-7.500s8.800 2.500 9.200 7.500z"/></svg>${n}/${r.size}</b></div></div></div></div>`; }).join('')}</div>` : '';
-  const html = pk + list.map(b => `<div class="card" data-id="${esc(b.id)}"><div class="art" style="background-color:${esc(b.bg)}">${b.img ? `<img src="/img/${esc(b.img)}" alt="" style="width:100%;height:100%;object-fit:cover">` : `<span>${esc(b.e)}</span>`}${b.st && b.st.total ? `<span class="cnt">已抽 ${b.st.total}</span>` : ''}</div>
+  const html = pk + (CAT === '交易' ? trHome() : '') + list.map(b => `<div class="card" data-id="${esc(b.id)}"><div class="art" style="background-color:${esc(b.bg)}">${b.img ? `<img src="/img/${esc(b.img)}" alt="" style="width:100%;height:100%;object-fit:cover">` : `<span>${esc(b.e)}</span>`}${b.st && b.st.total ? `<span class="cnt">已抽 ${b.st.total}</span>` : ''}</div>
     <div class="body"><div class="name">${esc(bn(b))}</div><div class="desc">${esc(bd(b))}</div><div class="price">${fmt(b.cost)} <small>积分 / 抽</small></div></div></div>`).join('');
   if (html === lastGrid) return; lastGrid = html; $('grid').innerHTML = html;
   $('grid').querySelectorAll('[data-id]').forEach(c => c.onclick = () => openBox(c.dataset.id));
   $('grid').querySelectorAll('[data-room]').forEach(c => c.onclick = () => openRoom(c.dataset.room));
-  if ($('pkMe')) $('pkMe').onclick = openMine;
+  if ($('pkMe')) $('pkMe').onclick = openMine; if ($('trAdd')) $('trAdd').onclick = openTrAdd;
+  $('grid').querySelectorAll('[data-tr]').forEach(c => c.onclick = () => openTr(c.dataset.tr));
   $('grid').querySelectorAll('[data-pk]').forEach(c => c.onclick = () => openRoom('row:' + c.dataset.pk));
 }
 const statOf = b => b.st;
@@ -386,6 +387,52 @@ function openBag(safe) {
 function twice(btn, text, fn) { const t = btn.textContent; let on = false; btn.onclick = () => { if (on) return fn(btn); on = true; btn.textContent = text; setTimeout(() => { on = false; btn.textContent = t; }, 3000); }; }
 $('bagBtn').onclick = () => openBag();
 $('homeBtn').onclick = () => { hide(); CAT = '高爆赏'; renderTabs(); renderGrid(); scrollTo({ top: 0, behavior: 'smooth' }); };
+
+// ---------- swaps: a prize for prizes, never points
+let TR = null, trBusy = false;
+const sumV = l => l.reduce((s, x) => s + x.v, 0), trPics = l => `<div class="trP">${l.map(x => `<div>${pic2(x)}<b data-raw>${esc(nm(x))}</b><small>${fmt(x.v)} 积分</small></div>`).join('')}</div>`;
+async function loadTr(name, body) {
+  const j = await api(name || 'trades', body); if (!ME) return; const old = JSON.stringify(TR && TR.l); TR = j; apply({ me: j.me }); renderGrid(); if (j.got.length) { if ($('trPg')) hide(); say('换成功了！东西已经放进你的仓库。'); }
+  if (!name && openT && $('trPg') && !trBusy && JSON.stringify(TR.l) !== old) openTr(openT, true); return j;
+}
+function trHome() {
+  if (!TR) return '<div class="res trW">…</div>';
+  const card = t => `<div class="card trC" data-tr="${t.id}"><div class="pw">${pic2(t.x)}${t.me && t.c ? `<i class="dot">${t.c}</i>` : ''}</div><div class="body"><div class="name" data-raw>${esc(nm(t.x))}</div><div class="price">${fmt(t.x.v)} <small>积分</small></div><div class="desc">${t.me ? '我的' : `<span data-raw>${esc(t.who)}</span>`} · ${t.o.some(o => o.me) ? '<b>等他回复</b>' : t.c ? `<span>${t.c} 个人想换</span>` : '<span>还没有人要换</span>'}</div></div></div>`;
+  const mine = TR.l.filter(t => t.me), rest = TR.l.filter(t => !t.me);
+  return `<div class="trW"><button class="btn big" id="trAdd">＋ 拿奖品出来换</button><div class="sub">奖品换奖品，不用积分。你点头了才会换。</div></div>${mine.length ? `<h3 class="trW">我拿出来的</h3>${mine.map(card).join('')}` : ''}<h3 class="trW">大家拿出来的</h3>${rest.map(card).join('') || '<div class="sub trW">还没有人拿奖品出来换</div>'}
+    ${TR.log.length ? `<h3 class="trW">最近换成功的</h3><div class="trW">${TR.log.map(g => `<div class="trL"><b data-raw>${esc(g.a.who)}</b><span>${g.a.x.map(pic2).join('')}</span><i>⇄</i><span>${g.b.x.slice(0, 3).map(pic2).join('')}</span><b data-raw>${esc(g.b.who)}</b><time>${ago(g.at)}</time></div>`).join('')}</div>` : ''}`;
+}
+// things from my own storage to choose from; what is in the safe stays out
+const trPick = () => { const l = ME.bag.filter(b => !b.safe).sort((x, y) => y.v - x.v); return l.length ? `<div class="trP trS">${l.map(x => `<button data-it="${x.id}">${pic2(x)}<b data-raw>${esc(nm(x))}</b><small>${fmt(x.v)} 积分</small></button>`).join('')}</div>` : '<div class="res">仓库还是空的</div>'; };
+const trGo = async (btn, name, body, then) => { if (trBusy) return; trBusy = true; btn.disabled = true; try { await loadTr(name, body); then(); } catch (e) { btn.disabled = false; fail(e); loadTr().catch(() => {}); } finally { trBusy = false; } };
+function openTrAdd() {
+  if (!ME) return askLogin(); let it = '';
+  show(`${pageTop('拿奖品出来换')}<div class="d">选一个奖品，大家就会看到。保险箱里的不会出现在这里。</div>${trPick()}<div class="row pdR"><button class="btn" id="trOk" disabled>放上去</button></div>`, true); $('pgX').onclick = hide;
+  document.querySelectorAll('[data-it]').forEach(b => b.onclick = () => { it = b.dataset.it; document.querySelectorAll('[data-it]').forEach(q => q.classList.toggle('on', q === b)); $('trOk').disabled = false; });
+  $('trOk').onclick = () => trGo($('trOk'), 'tradeAdd', { item: it }, () => { hide(); tip('放上去了，有人要换会通知你'); });
+}
+let openT = '', trSel = new Set();
+function openTr(id, keep) {
+  const t = TR.l.find(t => t.id === id); if (!t) { if (keep) { hide(); tip('这个奖品已经换掉了'); } return; }
+  const y = keep ? $('modal').scrollTop : 0, my = t.o.find(o => o.me); openT = id; if (!keep) trSel = new Set();
+  const top = `<div id="trPg"></div>${pageTop(t.me ? '我的奖品' : '跟他换')}<div class="trT">${pic2(t.x)}<div><b data-raw>${esc(nm(t.x))}</b><strong>${fmt(t.x.v)} 积分</strong>${t.me ? '' : `<span data-raw>${esc(t.who)}</span>`}</div></div>`;
+  if (t.me) {
+    show(`${top}<h3>谁想跟你换</h3>${t.o.map(o => { const d = Math.round((sumV(o.x) - t.x.v) * 100) / 100; return `<div class="hc"><div class="hh"><b data-raw>${esc(o.who)}</b><small>${ago(o.at)}</small></div>${trPics(o.x)}<div class="trD ${d < 0 ? 'neg' : 'pos'}">${d < 0 ? `你会少 ${fmt(-d)} 积分` : d > 0 ? `你会多 ${fmt(d)} 积分` : '两边一样多'}</div><div class="row"><button class="btn alt" data-no="${o.id}">不要</button><button class="btn" data-ok="${o.id}">跟他换</button></div></div>`; }).join('') || '<div class="sub">还没有人要换</div>'}<div class="row pdR"><button class="btn alt" id="trBack">不换了，收回来</button></div>`, true);
+    document.querySelectorAll('[data-ok]').forEach(b => twice(b, '再按一次确认换', () => trGo(b, 'offerOk', { id: b.dataset.ok }, () => { hide(); say('换成功了！东西已经放进你的仓库。'); })));
+    document.querySelectorAll('[data-no]').forEach(b => b.onclick = () => trGo(b, 'offerDel', { id: b.dataset.no }, () => openTr(id, true)));
+    $('trBack').onclick = () => trGo($('trBack'), 'tradeDel', { id }, hide);
+  } else if (my) {
+    show(`${top}<h3>你给他的</h3>${trPics(my.x)}<div class="sub">等他回复。他点头了才会换，现在东西还在你的仓库。</div><div class="row pdR"><button class="btn alt" id="trBack">不换了，收回来</button></div>`, true);
+    $('trBack').onclick = () => trGo($('trBack'), 'offerDel', { id: my.id }, () => openTr(id, true));
+  } else {
+    show(`${top}<h3>选你要给的奖品（最多 5 个）</h3>${trPick()}<div class="row pdR"><span id="trN"></span><button class="btn" id="trOk">问他要不要换</button></div>`, true);
+    const pick = () => { const has = ME.bag.filter(b => trSel.has(b.id) && !b.safe); trSel = new Set(has.map(b => b.id)); document.querySelectorAll('[data-it]').forEach(b => b.classList.toggle('on', trSel.has(b.dataset.it))); $('trN').textContent = has.length ? `${has.length} 个，${fmt(sumV(has))} 积分` : ''; $('trOk').disabled = !has.length; }; pick();
+    document.querySelectorAll('[data-it]').forEach(b => b.onclick = () => { const k = b.dataset.it; if (!trSel.delete(k)) { if (trSel.size >= 5) return tip('最多给 5 个奖品'); trSel.add(k); } pick(); });
+    $('trOk').onclick = () => trGo($('trOk'), 'offer', { id, items: [...trSel] }, () => { openTr(id); tip('已经问他了，等他回复'); });
+  }
+  $('pgX').onclick = hide; if (keep) $('modal').scrollTop = y;
+}
+setInterval(() => { if (ME && !busy && !trBusy && !document.hidden && CAT === '交易') loadTr().catch(() => {}); }, 4000);
 
 // ---------- red packets, group, daily box, invite
 let PERK = null, skew = 0, rainId = '', rainOld = false, dayRun = 0;
@@ -789,7 +836,7 @@ function editBox(b) {
   const rows = b.pool.map(x => ({ ...x })), sum = () => rows.reduce((s, x) => s + (num(x.ev) >= 1 ? 0 : num(x.w)), 0);
   show(`<h2>编辑盲盒</h2><label class="f">名字<input id="aName" value="${esc(b.name)}"></label><label class="f">英文名字（可以不填）<input id="aNameE" value="${esc(b.nameEn)}"></label><label class="f">说明<input id="aDesc" value="${esc(b.desc)}"></label><label class="f">英文说明（可以不填）<input id="aDescE" value="${esc(b.descEn)}"></label><label class="f">每抽积分<input id="aCost" inputmode="decimal" value="${b.cost}"></label>
     <div class="f">中了 SP 以后，隔几抽才出下一个 SP（全部玩家一起算）</div><div class="ln"><input id="aLo" inputmode="numeric" value="${b.lo}" aria-label="最少几抽"><b style="align-self:center">到</b><input id="aHi" inputmode="numeric" value="${b.hi}" aria-label="最多几抽"></div><div class="sub" style="margin-bottom:12px">在这两个数字之间随机出一个 SP。两个都填 0 = 不隔，SP 照自己的次数或机率出。</div><div class="f">中了 A 以后，隔几抽才出下一个 A（全部玩家一起算）</div><div class="ln"><input id="bLo" inputmode="numeric" value="${b.alo}" aria-label="最少几抽"><b style="align-self:center">到</b><input id="bHi" inputmode="numeric" value="${b.ahi}" aria-label="最多几抽"></div><div class="sub" style="margin-bottom:12px">跟 SP 一样，在这两个数字之间随机出一个 A。两个都填 0 = 不隔。</div><label class="f">抽满几次必中 SP（0 = 不保底）<input id="aSp" inputmode="numeric" value="${b.pitySp}"></label><label class="f">抽满几次必中 A（0 = 不保底）<input id="aA" inputmode="numeric" value="${b.pityA}"></label>
-    <label class="f">分类<select id="aCat">${CATS.map(c => `<option value="${c}" ${c === b.cat ? 'selected' : ''}>${catName(c)}</option>`).join('')}</select></label><label class="f">照片（不选就保留原来的）<input id="aImg" type="file" accept="image/*"></label>
+    <label class="f">分类<select id="aCat">${['高爆赏', '卡牌', ...(b.cat === '零食' ? ['零食'] : []), '潮玩'].map(c => `<option value="${c}" ${c === b.cat ? 'selected' : ''}>${catName(c)}</option>`).join('')}</select></label><label class="f">照片（不选就保留原来的）<input id="aImg" type="file" accept="image/*"></label>
     <div class="d">“每抽 1000 次，才出 1 次”：全部玩家加起来，抽满 1000 次才会出（大概第 1001 到 1300 次之间随机出），出了从 0 重新算。填 1 和 1，就是平时每抽都出这个，别的没中就给它。填 0 就不用次数，照机率% 出。次数只有你看到，玩家看到的是平均机率。</div><div class="f" id="aTot"></div><div id="aRows"></div><button class="btn alt" id="aAdd">+ 加奖品</button>
     <div class="res" id="aMsg"></div><div class="row">${b.id ? '<button class="btn alt" id="aDel">删除盲盒</button>' : ''}<button class="btn alt" id="aX">返回</button><button class="btn" id="aOk">保存</button></div>`);
   const total = () => { const apart = x => x.t === 'SP' ? num($('aHi').value) : x.t === 'A' && num($('bHi').value), every = rows.find(x => num(x.ev) === 1 && !apart(x)); if (every) { const o = rows.reduce((s, x) => s + (num(x.ev) >= 1 || apart(x) ? 0 : num(x.w)), 0), l = +(100 - o).toFixed(3); $('aTot').textContent = l > 0 ? `其他合计 ${+o.toFixed(3)}%，剩下的 ${l}% 给每抽都出的那个` : '其他奖品已经 100%，请改小一点'; return; }
