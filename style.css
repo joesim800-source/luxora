@@ -341,3 +341,5 @@ body:before{content:"";position:fixed;left:0;right:0;top:0;height:var(--sat);bac
 /* a prize picture whose white backdrop is not cleared yet */
 [data-theme=night] img.cutW{opacity:0}
 #win>*{max-height:100%}
+/* five draw buttons in one row; a hundred at once */
+.bxB{grid-template-columns:repeat(5,1fr);gap:6px;padding-left:10px;padding-right:10px}.bxB .btn{min-width:0;padding:10px 0}.bxB b{font-size:14px}@media(max-width:400px){.bxB b{font-size:13px}.bxB small{font-size:11px}}.wK{display:block;font-size:16px;margin-top:2px;color:var(--redt)}.wV{display:block;margin-bottom:6px}

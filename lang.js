@@ -97,6 +97,7 @@ const DICT = {
 const PAT = [
   [/^从下面 (\d+) 种奖品里随机出。赢的最少拿 (\d+) 个，总积分最多，最少 ([\d.]+) 积分；其他人每人 (\d+) 个。$/, 'Drawn at random from these $1 prizes. The winner gets at least $2 and the highest total, $3 pts or more; each other player gets $4.'], [/^从下面 (\d+) 种奖品里随机出，每人 (\d+) 个。$/, 'Drawn at random from these $1 prizes, $2 each.'], [/^付 ([\d.]+) 积分选一个号码，人齐就直接分，每人拿 (\d+) 个奖品。$/, 'Pay $1 pts and pick a number. When all are in, everyone gets $2 prizes at once.'],
   [/^错 (\d+) 次$/, '$1 wrong'], [/^每天自动备份一次，留最近 7 天。现在有 (\d+) 份。$/, 'Backed up once a day, the last 7 days are kept. $1 saved now.'],
+  [/^一共值 ([\d.]+) 积分$/, 'Worth $1 pts in all'],
   [/^(\d+) 个人想换$/, '$1 offers'], [/^你会少 ([\d.]+) 积分$/, 'You get $1 pts less'], [/^你会多 ([\d.]+) 积分$/, 'You get $1 pts more'], [/^(\d+) 个，([\d.]+) 积分$/, '$1 prizes, $2 pts'],
   [/^每人 ([\d.]+) 积分，赢的拿 SP$/, '$1 pts each, the winner gets SP'], [/^付 ([\d.]+) 积分选一个号码，人齐就开。赢的人拿 SP，A、B、C 随机给，有些人会没有奖品。$/, 'Pay $1 pts and pick a number. The winner gets SP; A, B and C go out at random, so some players get nothing.'],
   [/^抽到这个 (SP|A|B|C) 的机会：([\d.]+)%$/, 'Chance of this $1: $2%'],

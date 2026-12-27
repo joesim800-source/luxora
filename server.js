@@ -158,7 +158,7 @@ if (!db.wins) db.wins = [];
 // draws that had an SP in them, with everything in that draw, newest first; names are masked and Main's own test draws stay out
 if (!db.feed) db.feed = db.wins.map(({ who, at, ...x }) => ({ id: crypto.randomBytes(5).toString('hex'), who, at, items: [{ ...x, t: 'SP' }] }));
 const spFeed = () => db.feed.filter(f => f.items.some(x => x.t === 'SP'));
-const feed = (u, src, items) => { if (!u || u.role !== 'user' || !items.some(x => x.t === 'SP')) return; db.feed.unshift({ id: crypto.randomBytes(5).toString('hex'), who: mask(u.name), at: Date.now(), n: src.name || src.n, en: src.en, pk: src.pk, items: items.map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t, v: x.v })) }); db.feed = db.feed.slice(0, 200); };
+const feed = (u, src, items) => { if (!u || u.role !== 'user' || !items.some(x => x.t === 'SP')) return; db.feed.unshift({ id: crypto.randomBytes(5).toString('hex'), who: mask(u.name), at: Date.now(), n: src.name || src.n, en: src.en, pk: src.pk, items: (items.length > 10 ? [...items].sort((p, q) => (q.t === 'SP') - (p.t === 'SP') || q.v - p.v).slice(0, 12) : items).map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t, v: x.v })) }); db.feed = db.feed.slice(0, 200); };
 const mask = n => { const c = [...String(n || '')]; return c.length < 2 ? (c[0] || '') + '*' : c.slice(0, Math.min(2, Math.ceil(c.length / 2))).join('') + '**'; };
 const shop = u => ({ pk: pkView(u), fest: festNow(), wins: db.wins.slice(0, 10), last: spFeed().slice(0, 3).map(f => { const x = f.items.filter(x => x.t === 'SP').sort((p, q) => q.v - p.v)[0]; return { e: x.e, img: x.img }; }), boxes: db.boxes.map(b => { const c = poolOf(b.id), o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, lo: undefined, hi: undefined, alo: undefined, ahi: undefined, ...(u && u.role === 'main' ? { lo: b.lo, hi: b.hi, alo: b.alo, ahi: b.ahi } : {}), cool: !!plan(b).pace, coolA: !!plan(b).paceA, st: { sp: c.sp, a: c.a, total: c.total, hs: c.hs || [], ha: c.ha || [] }, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(ev > 1 || isPaced(plan(b), x) ? { av: true } : {}), ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
 // chances of PK prizes in %: as typed; under 100 the rest goes to the biggest, over 100 it is taken from it; nothing typed = all equal
@@ -452,7 +452,7 @@ const API = {
     w.u.hash = await hash(passOk(b.pw), w.u.salt); endSessions(w.id, w.key); save(); return {}; // the other phones are signed out
   } },
   draw: { fn: (w, b) => {
-    const box = db.boxes.find(x => x.id === b.box), n = [3, 5, 10].includes(b.n) ? b.n : 1; if (!box) throw new Bad('找不到这个盲盒');
+    const box = db.boxes.find(x => x.id === b.box), n = [3, 5, 10, 100].includes(b.n) ? b.n : 1; if (!box) throw new Bad('找不到这个盲盒');
     const rid = /^[a-z0-9]{8,24}$/.test(b.rid) ? b.rid : ''; if (rid && w.u.ld && w.u.ld.r === rid) return { items: w.u.ld.i, me: me(w.id, w.u), shop: shop(w.u) }; // asked again because the answer got lost: same prizes, paid once
     const cost = r2(box.cost * n);
     if (w.u.pts < cost) throw new Bad(`积分不够：你有 ${w.u.pts} 积分，这次要 ${cost} 积分。可以去仓库卖东西，或领每日积分。`);

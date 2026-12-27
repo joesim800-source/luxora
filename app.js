@@ -249,7 +249,7 @@ function openBox(id) {
     <div class="bxP"><div class="bxT">一共 <b id="tot">${b.st.total}</b> 抽</div><div class="bxR"><div class="bxO">${['SP', 'A', 'B', 'C'].map(t => `<div><b>${t} 赏</b><span data-tier="${t}">${tierPct(b, t)}</span></div>`).join('')}</div><button class="btn" id="dataBtn">抽奖记录</button></div></div>
     <div class="d">${esc(bd(b))} · 每抽 ${fmt(b.cost)} 积分</div><div class="sub">按下面来抽，抽到的在仓库，可以卖掉换积分。</div>
     <div class="bxG">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t] || (q.bonus || q.sell) - (p.bonus || p.sell)).map(x => `<div class="tile"><div class="tp t${x.t}">${x.t}</div><div class="pw">${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span class="te">${esc(x.e || '🎁')}</span>`}<span class="od" data-od="${esc(x.id)}">${esc(odds(x))}</span></div><div class="tn">${esc(nm(x))}</div><div class="tv">${fmt(x.bonus || x.sell)} 积分</div></div>`).join('')}</div>
-    <div class="bxB"><div class="fsR"><button id="fastBtn" role="switch" aria-label="停止画面"><i></i></button><span>停止画面</span></div>${[1, 3, 5, 10].map(n => `<button class="btn" id="draw${n > 1 ? n : ''}" data-draw="${n}"><b>抽 ${n} 次</b><small>${fmt(b.cost * n)} 积分</small></button>`).join('')}</div>
+    <div class="bxB"><div class="fsR"><button id="fastBtn" role="switch" aria-label="停止画面"><i></i></button><span>停止画面</span></div>${[1, 3, 5, 10, 100].map(n => `<button class="btn" id="draw${n > 1 ? n : ''}" data-draw="${n}"><b>抽 ${n} 次</b><small>${fmt(b.cost * n)} 积分</small></button>`).join('')}</div>
     <div id="hist" hidden></div>`, true);
   $('close').onclick = hide;
   const armed = document.querySelector('[data-arm]'), paintArm = () => { armed.textContent = arm ? '自动：开' : '自动：关'; armed.classList.toggle('alt', !arm); }; paintArm();
@@ -306,7 +306,7 @@ async function doDraw(id, n) {
       }
       const j = await drawApi(id, n);
       last = j.items; apply(j);
-      if (!fast) { $('win').classList.remove('show'); await playSlot(b, last); }
+      if (!fast && n < 100) { $('win').classList.remove('show'); await playSlot(b, last); }
       else if (auto === n) { popWin(last, '', n); for (let t = 0; t < 18 && auto === n; t++) await new Promise(r => setTimeout(r, 100)); } // long enough to see it, and to press stop
       if (auto !== n) break;
     }
@@ -317,9 +317,10 @@ async function doDraw(id, n) {
   if (last) popWin(last, note);
 }
 function popWin(list, note, going) {
-  const many = list.length > 1;
-  $('winBox').innerHTML = `<h2 style="margin:0 0 10px">${many ? `${list.length} 连抽结果` : '恭喜抽到'}</h2><div class="tiers" style="grid-template-columns:${many ? 'repeat(3,1fr)' : '1fr'}">${[...list].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile ${x.t === 'SP' || x.t === 'A' ? 'w' + x.t : ''}">${x.t === 'SP' || x.t === 'A' ? `<em class="wT">${x.t}</em>` : ''}${pic(x, many ? 70 : 140)}<div>${esc(nm(x))}</div></div>`).join('')}</div>
-    <div class="d">已放进仓库</div>${note ? `<b>${note}</b>` : ''}<div class="row" style="justify-content:center">${going ? `<button class="btn" data-auto="${going}"></button>` : '<button class="btn">好</button>'}</div>`;
+  // a hundred at once: the same prize is shown once, with how many of it
+  const many = list.length > 1, big = list.length > 10, all = sumV(list); if (big) { const m = new Map(); list.forEach(x => { const k = [x.n, x.t, x.v, x.img, x.e].join('|'), o = m.get(k); if (o) o.k++; else m.set(k, { ...x, k: 1 }); }); list = [...m.values()].sort((p, q) => RANK[q.t] - RANK[p.t] || q.v - p.v); }
+  $('winBox').innerHTML = `<h2 style="margin:0 0 10px">${many ? `${big ? 100 : list.length} 连抽结果` : '恭喜抽到'}</h2><div class="tiers" style="grid-template-columns:${many ? 'repeat(3,1fr)' : '1fr'}">${[...list].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile ${x.t === 'SP' || x.t === 'A' ? 'w' + x.t : ''}">${x.t === 'SP' || x.t === 'A' ? `<em class="wT">${x.t}</em>` : ''}${pic(x, many ? 70 : 140)}<div>${esc(nm(x))}</div>${x.k ? `<b class="wK" data-raw>× ${x.k}</b>` : ''}</div>`).join('')}</div>
+    ${big ? `<b class="wV">一共值 ${fmt(all)} 积分</b>` : ''}<div class="d">已放进仓库</div>${note ? `<b>${note}</b>` : ''}<div class="row" style="justify-content:center">${going ? `<button class="btn" data-auto="${going}"></button>` : '<button class="btn">好</button>'}</div>`;
   // the draw buttons stay free below the result, so one tap draws again
   const bar = $('ov').classList.contains('show') && document.querySelector('.bxB'); $('win').style.bottom = bar ? Math.max(0, Math.round(innerHeight - bar.getBoundingClientRect().top)) + 'px' : '';
   $('win').classList.add('show'); $('win').onclick = going ? null : () => $('win').classList.remove('show'); if (going) syncAuto();
