@@ -474,6 +474,7 @@ const API = {
     items.forEach(x => w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), t: x.t, n: x.n, en: x.en, e: x.e, img: x.img, v: x.bonus || x.sell }));
     rec(w.id, w.u, { p: n, s: cost, w: items.reduce((s, x) => s + (x.bonus || x.sell), 0) });
     feed(w.u, box, items.map(x => ({ ...x, v: x.bonus || x.sell })));
+    w.u.dl = [{ at: Date.now(), n: box.name, en: box.en, k: n, s: cost, w: r2(items.reduce((t, x) => t + (x.bonus || x.sell), 0)), x: items.filter(x => x.t === 'SP' || x.t === 'A').slice(0, 8).map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t, v: x.bonus || x.sell })) }, ...(w.u.dl || [])].slice(0, 100); // my own records
     if (w.u.role === 'user') items.forEach(x => { if (x.t === 'SP') db.wins.unshift({ who: mask(w.u.name), n: x.n, en: x.en, e: x.e, img: x.img, v: x.bonus || x.sell, at: Date.now() }); }); db.wins = db.wins.slice(0, 20);
     const out = items.map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t, v: x.bonus || x.sell })); if (rid) { w.u.ld = { r: rid, i: out, k: w.u.bag.slice(-n).map(x => x.id) }; w.u.rd = [rid, ...(w.u.rd || [])].slice(0, 40); }
     save(); const m = me(w.id, w.u); if (!b.lite) return { items: out, me: m, shop: shop(w.u) };
@@ -497,6 +498,7 @@ const API = {
     w.u.daily = today(); w.u.dayAt = Date.now(); if (item) w.u.bag.push({ id: crypto.randomBytes(6).toString('hex'), n: x.n, en: x.en, e: x.e || '🎁', img: x.img, v }); else w.u.pts = r2(w.u.pts + v); if (w.u.role === 'user') { db.dlog.unshift({ who: mask(w.u.name), at: Date.now(), v, ...(item ? { n: x.n, en: x.en } : {}) }); db.dlog = db.dlog.slice(0, 20); }
     save(); return { me: me(w.id, w.u), v, i };
   } },
+  myLog: { fn: w => ({ l: w.u.dl || [] }) },
   feed: { any: 1, fn: () => ({ feed: spFeed() }) },
   // ---- swaps
   trades: { fn: w => tView(w) },

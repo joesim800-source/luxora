@@ -64,8 +64,8 @@ function fitScreen() {
 fitScreen(); for (const e of ['resize', 'pageshow', 'orientationchange']) addEventListener(e, () => { fitScreen(); setTimeout(fitScreen, 400); });
 document.addEventListener('visibilitychange', () => setTimeout(fitScreen, 300)); document.addEventListener('focusout', () => setTimeout(fitScreen, 400)); document.addEventListener('click', () => setTimeout(fitScreen, 50));
 let again = null; // draws the open page once more after an update
-const show = (html, full) => { again = null; $('modal').onscroll = null; stopSpin(); navAt(''); if (!backOn) { backOn = true; try { history.pushState(1, ''); } catch (e) {} } $('modal').innerHTML = html; $('ov').classList.toggle('full', !!full); $('ov').classList.add('show'); $('modal').scrollTop = 0; };
-const hide = () => { wording = false; dayRun++; stopSpin(); navAt(''); editing = false; arm = false; openId = ''; openRm = ''; auto = 0; $('ov').classList.remove('show'); };
+const show = (html, full) => { again = null; $('modal').onscroll = null; $('modal').classList.remove('mine'); stopSpin(); navAt(''); if (!backOn) { backOn = true; try { history.pushState(1, ''); } catch (e) {} } $('modal').innerHTML = html; $('ov').classList.toggle('full', !!full); $('ov').classList.add('show'); $('modal').scrollTop = 0; };
+const hide = () => { fromAcc = false; wording = false; dayRun++; stopSpin(); navAt(''); editing = false; arm = false; openId = ''; openRm = ''; auto = 0; $('ov').classList.remove('show'); };
 // the phone's back button closes the open screen instead of leaving the game
 addEventListener('popstate', () => { backOn = false; if ($('ov').classList.contains('show')) hide(); });
 $('ov').onclick = e => { if (e.target.id === 'ov' && !editing) hide(); };
@@ -177,7 +177,7 @@ const pkBar = () => { const d = ME && ME.pkd || { n: 0, g: 0 }; return `<button 
 async function openMine() {
   if (!ME) return askLogin(); let l; try { l = (await api('pkMine')).l; } catch (e) { return fail(e); } const d = ME.pkd || { n: 0, g: 0 };
   const gain = g => { const m = g.s.find(s => s.me), z = m.z || (m.win && g.z); if (m.l) return +(m.l.reduce((a, x) => a + x.v, m.add || 0) - g.c).toFixed(2); return +((z ? z.v : m.win ? g.pot || 0 : 0) - g.c).toFixed(2); };
-  show(`${pageTop('对战记录')}<div class="hn"><div><strong>${d.n}</strong><span>今天玩几次</span></div><div><strong>${signed(d.g)}</strong><span>今天输赢积分</span></div></div><div class="rmL">${l.map(g => { const v = gain(g), t = g.s.find(s => s.win), z = g.s.find(s => s.me).z || g.z; return `<div class="rlg"><div class="rlH"><b data-raw>${esc(nm(g))}</b><b class="${v >= 0 ? 'up' : 'dn'}">${signed(v)} 积分</b></div><div class="rlH"><time>第 ${g.k} 轮</time><time>${ago(g.at)}</time></div><div class="rlS">${[...g.s].sort((a, b) => a.s - b.s).map(s => `<span class="${s.win ? 'w' : ''}"><i class="pl" style="background:${hue(s.name)}" data-raw>${first(s.name)}</i><em data-raw>${s.s}</em><b data-raw>${esc(s.name)}</b>${s.win ? ' 🏆' : ''}</span>`).join('')}</div>${z ? `<div class="rlZ">${pic2(z)}<span data-raw>${esc(nm(z))}</span><b>${fmt(z.v)} 积分</b></div>` : ''}</div>`; }).join('') || '<div class="sub">还没有对战记录</div>'}</div>`, true); again = openMine; $('pgX').onclick = hide;
+  show(`${pageTop('对战记录')}<div class="hn"><div><strong>${d.n}</strong><span>今天玩几次</span></div><div><strong>${signed(d.g)}</strong><span>今天输赢积分</span></div></div><div class="rmL">${l.map(g => { const v = gain(g), t = g.s.find(s => s.win), z = g.s.find(s => s.me).z || g.z; return `<div class="rlg"><div class="rlH"><b data-raw>${esc(nm(g))}</b><b class="${v >= 0 ? 'up' : 'dn'}">${signed(v)} 积分</b></div><div class="rlH"><time>第 ${g.k} 轮</time><time>${ago(g.at)}</time></div><div class="rlS">${[...g.s].sort((a, b) => a.s - b.s).map(s => `<span class="${s.win ? 'w' : ''}"><i class="pl" style="background:${hue(s.name)}" data-raw>${first(s.name)}</i><em data-raw>${s.s}</em><b data-raw>${esc(s.name)}</b>${s.win ? ' 🏆' : ''}</span>`).join('')}</div>${z ? `<div class="rlZ">${pic2(z)}<span data-raw>${esc(nm(z))}</span><b>${fmt(z.v)} 积分</b></div>` : ''}</div>`; }).join('') || '<div class="sub">还没有对战记录</div>'}</div>`, true); again = openMine; $('pgX').onclick = goBack;
 }
 // (same rules as the server) how many prizes the winner and each other player get: what Main typed, or worked out from how many kinds there are
 // chance that each prize comes out in a game that hands out T different prizes, one after another by their chances (Main's back office only)
@@ -453,7 +453,7 @@ function trChoose(done, keep) {
 const trGo = async (btn, name, body, then) => { if (trBusy) return; trBusy = true; btn.disabled = true; try { await loadTr(name, body); then(); } catch (e) { btn.disabled = false; fail(e); loadTr().catch(() => {}); } finally { trBusy = false; } };
 function openTrAdd() {
   if (!ME) return askLogin(); trSel = new Set(); openT = '';
-  show(`${pageTop('拿奖品出来换')}<div class="d">可以选很多个，放在一起当一个交易。保险箱里的不会出现在这里。</div>${trPick(TR ? TR.l.flatMap(t => t.ids || []) : [])}<div class="row pdR"><span id="trN"></span><button class="btn" id="trOk" disabled>放上去</button></div>`, true); $('pgX').onclick = hide;
+  show(`${pageTop('拿奖品出来换')}<div class="d">可以选很多个，放在一起当一个交易。保险箱里的不会出现在这里。</div>${trPick(TR ? TR.l.flatMap(t => t.ids || []) : [])}<div class="row pdR"><span id="trN"></span><button class="btn" id="trOk" disabled>放上去</button></div>`, true); $('pgX').onclick = goBack;
   trChoose(); $('trOk').onclick = () => trGo($('trOk'), 'tradeAdd', { items: [...trSel] }, () => { hide(); tip('放上去了，有人要换会通知你'); });
 }
 let openT = '', trSel = new Set(), trSure = '';
@@ -476,7 +476,7 @@ function openTr(id, keep) {
     trChoose(has => { less = Math.round((sumV(has) - worth) * 100) / 100; if (trSure !== key()) trSure = ''; word(); }, keep);
     $('trOk').onclick = () => { if (less > 0 && trSure !== key()) { trSure = key(); word(); return; } trGo($('trOk'), 'offer', { id, items: [...trSel] }, () => { openTr(id); tip('已经问他了，等他回复'); }); };
   }
-  $('pgX').onclick = hide; if (keep) $('modal').scrollTop = y;
+  $('pgX').onclick = goBack; if (keep) $('modal').scrollTop = y;
 }
 setInterval(() => { if (ME && !busy && !trBusy && !document.hidden && CAT === '交易') loadTr().catch(() => {}); }, 4000);
 
@@ -515,16 +515,18 @@ function paintRain() {
   box.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { rainId = b.dataset.h; paintRain(); }); box.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { rainOld = !!b.dataset.o; paintRain(); });
   $('rnGo').onclick = async () => { if (!ME) return askLogin(); $('rnGo').disabled = true; try { const r = await api('rainJoin', { id: rainId }); ME = r.me; setPerk(r.perks); paint(); paintRain(); } catch (e) { fail(e); loadPerks().then(paintRain).catch(() => {}); } };
 }
+let fromAcc = false; // a page opened from My page goes back to it
+function goBack() { if (fromAcc) openAcc(); else hide(); }
 const pageTop = t => `<div class="bxH"><button class="btn alt" id="pgX" aria-label="返回">‹</button><h2>${t}</h2></div>`;
-$('pkRain').onclick = async () => { rainId = ''; rainOld = false; show(`${pageTop('红包')}<div class="d">时间到就可以参加。人满了，积分随机分给大家。</div><div id="rainP"></div>`, true); $('pgX').onclick = hide; paintRain(); try { await loadPerks(); paintRain(); } catch (e) { fail(e); } };
+$('pkRain').onclick = async () => { rainId = ''; rainOld = false; show(`${pageTop('红包')}<div class="d">时间到就可以参加。人满了，积分随机分给大家。</div><div id="rainP"></div>`, true); $('pgX').onclick = goBack; paintRain(); try { await loadPerks(); paintRain(); } catch (e) { fail(e); } };
 $('pkGrp').onclick = async () => {
   try { await loadPerks(); } catch (e) { return fail(e); }
   const a = (u, n, c) => u ? `<a class="gp" style="background:${c}" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><b data-raw>${n}</b><span>加入 ›</span></a>` : '';
-  show(`<h2>加入社群</h2><div class="d">最新消息和活动，都在群组里讲。</div>${a(PERK.wa, 'WhatsApp', '#157a3f')}${a(PERK.tg, 'Telegram', '#1b6d9e')}${PERK.wa || PERK.tg ? '' : '<div class="res">群组还没有开放，请等通知。</div>'}<div class="row"><button class="btn alt" id="pgX">关闭</button></div>`); $('pgX').onclick = hide;
+  show(`<h2>加入社群</h2><div class="d">最新消息和活动，都在群组里讲。</div>${a(PERK.wa, 'WhatsApp', '#157a3f')}${a(PERK.tg, 'Telegram', '#1b6d9e')}${PERK.wa || PERK.tg ? '' : '<div class="res">群组还没有开放，请等通知。</div>'}<div class="row"><button class="btn alt" id="pgX">关闭</button></div>`); $('pgX').onclick = goBack;
 };
 $('pkInv').onclick = () => {
   const url = location.origin + '/';
-  show(`<h2>邀请好友</h2><div class="d">把链接发给朋友。朋友的户口，请找管理员开。</div><input class="lk" id="ivU" readonly data-raw value="${esc(url)}"><div class="row"><button class="btn alt" id="pgX">关闭</button><button class="btn alt" id="ivC">复制链接</button>${navigator.share ? '<button class="btn" id="ivS">发给朋友</button>' : ''}</div>`); $('pgX').onclick = hide;
+  show(`<h2>邀请好友</h2><div class="d">把链接发给朋友。朋友的户口，请找管理员开。</div><input class="lk" id="ivU" readonly data-raw value="${esc(url)}"><div class="row"><button class="btn alt" id="pgX">关闭</button><button class="btn alt" id="ivC">复制链接</button>${navigator.share ? '<button class="btn" id="ivS">发给朋友</button>' : ''}</div>`); $('pgX').onclick = goBack;
   $('ivC').onclick = async () => { try { await navigator.clipboard.writeText(url); } catch (e) { $('ivU').select(); document.execCommand('copy'); } $('ivC').textContent = '已复制'; };
   if ($('ivS')) $('ivS').onclick = () => navigator.share({ title: 'Luxora', url }).catch(() => {});
 };
@@ -536,7 +538,7 @@ function paintDay(won) {
     <button class="btn dyG" id="dyG" ${got ? 'disabled' : ''}>${got ? `<span data-cd="${ME.dayNext}">${hms(ME.dayNext - nowS())}</span> <span>后再来</span>` : '免费开'}</button>
     <h3>里面有什么</h3><div class="dyL">${[...p.box].sort((x, y) => y.v - x.v).map(x => `<div>${x.k === 'item' ? `${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<i>${esc(x.e || '🎁')}</i>`}<b data-raw>${esc(nm(x))}</b><small>${fmt(x.v)} 积分</small>` : `<b>${fmt(x.v)} 积分</b>`}<small>${+x.o.toFixed(3)}%</small></div>`).join('')}</div>
     <h3>最近开到的</h3>${p.log.map(x => `<div class="rnR"><i class="pl" style="background:${hue(x.who)}" data-raw>${first(x.who)}</i><div><b data-raw>${esc(x.who)}</b><small>${ago(x.at)}</small></div><strong ${x.n ? 'data-raw' : ''}>${esc(dayName(x))}</strong></div>`).join('') || '<div class="sub">还没有人开</div>'}`, true);
-  $('pgX').onclick = hide; $('dyG').onclick = openDay;
+  $('pgX').onclick = goBack; $('dyG').onclick = openDay;
 }
 async function openDay() {
   if (!ME) return askLogin(); const b = $('dyG'); b.disabled = true; let r; try { r = await api('daily'); } catch (e) { fail(e); return; }
@@ -589,19 +591,44 @@ async function openGroupAdmin() {
   show(`<h2>社群</h2><label class="f">WhatsApp 群组链接<input id="qW" inputmode="url" placeholder="https://" value="${esc(p.wa)}"></label><label class="f">Telegram 群组链接<input id="qG" inputmode="url" placeholder="https://" value="${esc(p.tg)}"></label><div class="res" id="qM"></div><div class="row"><button class="btn alt" id="qX">返回</button><button class="btn" id="qK">保存</button></div>`);
   $('qX').onclick = openPanel; $('qK').onclick = () => pkSave({ wa: $('qW').value, tg: $('qG').value }, $('qM'));
 }
-$('accBtn').onclick = () => {
-  if (!ME) return askLogin();
-  show(`<div style="text-align:center"><div class="ava" data-raw>${first(ME.name)}</div><h2>${esc(ME.name)}</h2><div class="d">用户名：${esc(ME.id)} · ${{ main: 'Main', master: 'Master', user: '玩家' }[ME.role]}<br>只用虚拟积分，不能提现</div></div>
-    <div class="ac" style="background:var(--yellow);color:#17141f"><div>我的积分<strong>${fmt(ME.pts)}</strong></div></div>
-    <div class="ac"><div>我的仓库<strong>${ME.bag.length} 件</strong></div><button class="btn alt" id="accBag">打开仓库</button></div>
-    <div class="row">${ME.role === 'main' ? '' : '<button class="btn alt" id="chpw">改密码</button>'}<button class="btn alt" id="logout">登出</button><button class="btn alt" id="aX">关闭</button></div>`, true); navAt('acc'); again = () => $('accBtn').click();
-  $('aX').onclick = hide; $('accBag').onclick = () => openBag();
+// level: one draw is one XP; it is only for show and gives nothing
+const lvAt = l => 5 * l * (l + 1); // XP at which level l is finished
+function level() { const xp = Object.values(ME.stats).reduce((s, x) => s + (x.total || 0), 0); let l = 1; while (xp >= lvAt(l)) l++; return { xp, l, lo: lvAt(l - 1), hi: lvAt(l) }; }
+const AIC = { log: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>', top: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.500 5M17 6h3c0 3-1 5-3.500 5M12 14v4M8 20h8"/>', safe: '<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7.500a4 4 0 0 1 8 0V10M12 14v2.500"/>', tr: '<path d="M4 8.500h15M15 4.500l4 4-4 4M20 15.500H5M9 11.500l-4 4 4 4"/>', pk: '<path d="M4 4l11 11M20 4L9 15M6 13l5 5M18 13l-5 5M5 19l2.500-2.500M19 19l-2.500-2.500"/>', all: '<path d="M12 3.500l2.600 5.300 5.900.8-4.300 4.100 1 5.800-5.200-2.800-5.200 2.800 1-5.800-4.300-4.100 5.900-.8z"/>', app: '<rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M12 7v6M9.500 11l2.500 2.500 2.500-2.500M10.500 18h3"/>', set: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>' };
+const aic = k => `<svg viewBox="0 0 24 24">${AIC[k]}</svg>`;
+function openAcc() {
+  if (!ME) return askLogin(); fromAcc = false; const v = level(), kept = ME.bag.filter(b => b.safe).length;
+  const btn = (k, id, t, n) => `<button id="${id}">${aic(k)}<span>${t}</span>${n ? `<i class="dot">${n}</i>` : ''}</button>`;
+  show(`<div class="mH"><div class="mU"><div class="ava" data-raw>${first(ME.name)}</div><div><h2 data-raw>${esc(ME.name)}</h2><span class="mI">用户名：${esc(ME.id)} · ${{ main: 'Main', master: 'Master', user: '玩家' }[ME.role]}</span></div></div>
+      <div class="mL"><div class="li"><b class="mB" data-raw>Lv ${v.l}</b><span>还差 ${v.hi - v.xp} XP 升级</span></div><div class="mP"><i style="width:${(v.xp - v.lo) / (v.hi - v.lo) * 100}%"></i></div><div class="li"><b data-raw>${v.xp} XP</b><small>抽 1 次得 1 XP</small><b data-raw>${v.hi} XP</b></div></div></div>
+    <div class="mG"><span>我的积分</span><strong>${fmt(ME.pts)}</strong><div><button class="btn" id="mDay">每日盲盒</button><button class="btn alt" id="mRain">红包</button></div></div>
+    <div class="m2"><button id="mInv"><b>邀请好友 ›</b><span>一起来玩</span></button><button id="accBag"><b>我的仓库 ›</b><strong>${ME.bag.length} 件</strong></button></div>
+    <div class="mM"><div class="li"><b class="mT">更多功能</b><button class="btn alt" id="mGrp">社群</button></div><div class="m4">${btn('log', 'mLog', '抽奖记录')}${btn('top', 'mTop', '我的战利品')}${btn('safe', 'mSafe', '保险箱', kept)}${btn('tr', 'mTr', '交易', ME.trd)}${btn('pk', 'mPk', 'PK', ME.inv)}${btn('all', 'mAll', '大家中的 SP')}${btn('app', 'mApp', '下载 App')}${btn('set', 'mSet', '设置')}</div></div>
+    <div class="sub mE">只用虚拟积分，不能提现</div>`, true); $('modal').classList.add('mine'); navAt('acc'); again = openAcc;
+  const go = (id, f) => { $(id).onclick = () => { fromAcc = true; f(); }; }, tab = cat => () => { hide(); const t = document.querySelector(`[data-c="${cat}"]`); if (t) t.click(); scrollTo(0, 0); };
+  go('mDay', () => $('pkDay').onclick()); go('mRain', () => $('pkRain').onclick()); go('mInv', () => $('pkInv').onclick()); go('mGrp', () => $('pkGrp').onclick());
+  go('mLog', openMyLog); go('mTop', openTop); go('mSet', openSet); $('accBag').onclick = () => openBag(); $('mSafe').onclick = () => openBag(true); $('mAll').onclick = () => openFeed(); $('mApp').onclick = () => $('installBtn').onclick(); $('mTr').onclick = tab('交易'); $('mPk').onclick = tab('卡牌');
+}
+$('accBtn').onclick = openAcc;
+async function openMyLog() {
+  let l; try { l = (await api('myLog')).l; } catch (e) { return fail(e); }
+  show(`${pageTop('抽奖记录')}<div class="d">你最近 100 次按的抽奖。</div><div id="mlL">${l.length ? '' : '<div class="res">还没有记录</div>'}</div>`, true); $('pgX').onclick = goBack;
+  pieces($('mlL'), l, r => `<div class="hc"><div class="hh"><div><b data-raw>${esc(nm({ n: r.n, en: r.en }))}</b><small>${ago(r.at)}</small></div><b>抽 ${r.k} 次</b></div><div class="mR"><span>用了 ${fmt(r.s)} 积分</span><span>抽到 ${fmt(r.w)} 积分的奖品</span></div>${r.x.length ? `<div class="mX">${r.x.map(x => `<div class="tile w${x.t}"><em class="wT">${x.t}</em>${pic2(x)}<small data-raw>${esc(nm(x))}</small></div>`).join('')}</div>` : ''}</div>`, 0, 20);
+}
+function openTop() {
+  const l = ME.bag.filter(b => b.t === 'SP' || b.t === 'A'), part = t => { const q = l.filter(b => b.t === t); return q.length ? `<div class="li" style="margin-top:14px"><b class="tr t${t}" data-raw>${t}</b><b class="trV">${q.length} 个，${fmt(sumV(q))} 积分</b></div>${trPics(q)}` : ''; };
+  show(`${pageTop('我的战利品')}<div class="d">仓库和保险箱里的 SP 和 A 都在这里。</div>${part('SP')}${part('A')}${l.length ? '' : '<div class="res">还没有 SP 和 A</div>'}`, true); $('pgX').onclick = goBack;
+}
+function openSet() {
+  const night = themeNow() === 'night', row = (t, b) => `<div class="mS"><b>${t}</b>${b}</div>`;
+  show(`${pageTop('设置')}${row('语言', flags())}${row('夜间模式', `<button class="btn alt" id="sTh">${night ? '开' : '关'}</button>`)}${row('音乐', `<button class="btn alt" id="sMu">${$('musBtn').getAttribute('aria-pressed') === 'true' ? '开' : '关'}</button>`)}${ME.role === 'main' ? '' : row('密码', '<button class="btn alt" id="chpw">改密码</button>')}<div class="row"><button class="btn" id="logout">登出</button></div>`, true); $('pgX').onclick = goBack;
+  $('sTh').onclick = () => { $('themeBtn').click(); fromAcc = true; openSet(); }; $('sMu').onclick = () => { $('musBtn').click(); openSet(); };
   $('logout').onclick = async () => { try { await api('logout'); location.reload(); } catch (e) { fail(e); } };
   if ($('chpw')) $('chpw').onclick = () => {
     show(`<h2>改密码</h2><label class="f">旧密码<input id="op" type="password"></label><label class="f">新密码（最少 6 个字）<input id="np" type="password"></label><div class="row"><button class="btn alt" id="cX">取消</button><button class="btn" id="cOk">保存</button></div>`);
-    $('cX').onclick = hide; $('cOk').onclick = async () => { try { await api('password', { old: $('op').value, pw: $('np').value }); hide(); say('密码改好了。'); } catch (e) { fail(e); } };
+    $('cX').onclick = openSet; $('cOk').onclick = async () => { try { await api('password', { old: $('op').value, pw: $('np').value }); hide(); say('密码改好了。'); } catch (e) { fail(e); } };
   };
-};
+}
 // "download the app" strip on top: gone once installed, back if the app is removed again
 let prompt_ = null;
 const inApp = matchMedia('(display-mode: standalone)').matches || !!navigator.standalone, ls = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { return null; } };
