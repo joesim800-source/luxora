@@ -319,11 +319,13 @@ async function doDraw(id, n) {
 function popWin(list, note, going) {
   // a hundred at once: the same prize is shown once, with how many of it
   const many = list.length > 1, big = list.length > 10, all = sumV(list); if (big) { const m = new Map(); list.forEach(x => { const k = [x.n, x.t, x.v, x.img, x.e].join('|'), o = m.get(k); if (o) o.k++; else m.set(k, { ...x, k: 1 }); }); list = [...m.values()].sort((p, q) => RANK[q.t] - RANK[p.t] || q.v - p.v); }
-  $('winBox').innerHTML = `<h2 style="margin:0 0 10px">${many ? `${big ? 100 : list.length} 连抽结果` : '恭喜抽到'}</h2><div class="tiers" style="grid-template-columns:${many ? 'repeat(3,1fr)' : '1fr'}">${[...list].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile ${x.t === 'SP' || x.t === 'A' ? 'w' + x.t : ''}">${x.t === 'SP' || x.t === 'A' ? `<em class="wT">${x.t}</em>` : ''}${pic(x, many ? 70 : 140)}<div>${esc(nm(x))}</div>${x.k ? `<b class="wK" data-raw>× ${x.k}</b>` : ''}</div>`).join('')}</div>
+  // SP and A of a hundred draws stand on top, large
+  const top = big ? list.filter(x => x.t === 'SP' || x.t === 'A') : []; if (top.length) list = list.filter(x => !top.includes(x));
+  $('winBox').innerHTML = `<h2 style="margin:0 0 10px">${many ? `${big ? 100 : list.length} 连抽结果` : '恭喜抽到'}</h2>${top.length ? `<div class="wH">恭喜抽到 ${[...new Set(top.map(x => x.t))].join(' + ')}</div><div class="wTop ${top.length === 1 ? 'one' : ''}">${top.map(x => `<div class="tile w${x.t}"><em class="wT">${x.t}</em>${pic(x, 120)}<div data-raw>${esc(nm(x))}</div><b class="wK">${fmt(x.v)} 积分</b>${x.k > 1 ? `<b data-raw>× ${x.k}</b>` : ''}</div>`).join('')}</div><div class="d wO">其他奖品</div>` : ''}<div class="tiers" style="grid-template-columns:${many ? 'repeat(3,1fr)' : '1fr'}">${[...list].sort((p, q) => RANK[q.t] - RANK[p.t]).map(x => `<div class="tile ${x.t === 'SP' || x.t === 'A' ? 'w' + x.t : ''}">${x.t === 'SP' || x.t === 'A' ? `<em class="wT">${x.t}</em>` : ''}${pic(x, many ? 70 : 140)}<div>${esc(nm(x))}</div>${x.k ? `<b class="wK" data-raw>× ${x.k}</b>` : ''}</div>`).join('')}</div>
     ${big ? `<b class="wV">一共值 ${fmt(all)} 积分</b>` : ''}<div class="d">已放进仓库</div>${note ? `<b>${note}</b>` : ''}<div class="row" style="justify-content:center">${going ? `<button class="btn" data-auto="${going}"></button>` : '<button class="btn">好</button>'}</div>`;
   // the draw buttons stay free below the result, so one tap draws again
   const bar = $('ov').classList.contains('show') && document.querySelector('.bxB'); $('win').style.bottom = bar ? Math.max(0, Math.round(innerHeight - bar.getBoundingClientRect().top)) + 'px' : '';
-  $('win').classList.add('show'); $('win').onclick = going ? null : () => $('win').classList.remove('show'); if (going) syncAuto();
+  $('win').classList.add('show'); $('winBox').scrollTop = 0; $('win').onclick = going ? null : () => $('win').classList.remove('show'); if (going) syncAuto();
 }
 function playSlot(box, list) {
   return new Promise(resolve => {

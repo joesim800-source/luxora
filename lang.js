@@ -14,6 +14,7 @@ document.addEventListener('click', e => {
 });
 
 const DICT = {
+  '其他奖品': 'Other prizes',
   '停止画面': 'Stop animation',
   '交易': 'Trade', '＋ 拿奖品出来换': '+ Put up a prize', '奖品换奖品，不用积分。你点头了才会换。': 'Prize for prize, no points. Nothing is swapped until you say yes.', '我拿出来的': 'Put up by me', '大家拿出来的': 'Put up by others', '还没有人拿奖品出来换': 'Nobody has put up a prize yet', '最近换成功的': 'Latest swaps', '我的': 'Mine', '等他回复': 'Waiting for a reply', '还没有人要换': 'No offers yet',
   '拿奖品出来换': 'Put up a prize', '选一个奖品，大家就会看到。保险箱里的不会出现在这里。': 'Choose a prize and everyone will see it. Things in the safe are not shown here.', '放上去': 'Put it up', '放上去了，有人要换会通知你': 'It is up. You will see it when someone wants to swap', '这个奖品已经换掉了': 'This prize is gone', '我的奖品': 'My prize', '跟他换': 'Swap', '谁想跟你换': 'Who wants to swap', '两边一样多': 'Same points on both sides', '不要': 'No', '再按一次确认换': 'Tap again to swap',
@@ -97,6 +98,7 @@ const DICT = {
 const PAT = [
   [/^从下面 (\d+) 种奖品里随机出。赢的最少拿 (\d+) 个，总积分最多，最少 ([\d.]+) 积分；其他人每人 (\d+) 个。$/, 'Drawn at random from these $1 prizes. The winner gets at least $2 and the highest total, $3 pts or more; each other player gets $4.'], [/^从下面 (\d+) 种奖品里随机出，每人 (\d+) 个。$/, 'Drawn at random from these $1 prizes, $2 each.'], [/^付 ([\d.]+) 积分选一个号码，人齐就直接分，每人拿 (\d+) 个奖品。$/, 'Pay $1 pts and pick a number. When all are in, everyone gets $2 prizes at once.'],
   [/^错 (\d+) 次$/, '$1 wrong'], [/^每天自动备份一次，留最近 7 天。现在有 (\d+) 份。$/, 'Backed up once a day, the last 7 days are kept. $1 saved now.'],
+  [/^恭喜抽到 (SP|A|SP \+ A)$/, 'You got $1!'],
   [/^一共值 ([\d.]+) 积分$/, 'Worth $1 pts in all'],
   [/^(\d+) 个人想换$/, '$1 offers'], [/^你会少 ([\d.]+) 积分$/, 'You get $1 pts less'], [/^你会多 ([\d.]+) 积分$/, 'You get $1 pts more'], [/^(\d+) 个，([\d.]+) 积分$/, '$1 prizes, $2 pts'],
   [/^每人 ([\d.]+) 积分，赢的拿 SP$/, '$1 pts each, the winner gets SP'], [/^付 ([\d.]+) 积分选一个号码，人齐就开。赢的人拿 SP，A、B、C 随机给，有些人会没有奖品。$/, 'Pay $1 pts and pick a number. The winner gets SP; A, B and C go out at random, so some players get nothing.'],
