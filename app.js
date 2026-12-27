@@ -1086,12 +1086,15 @@ function clearBack(img) {
   // 3. white that was taken out between two pale sides of the softg comes back
   const kept = new Uint8Array(n); for (let p = 0; p < n; p++) kept[p] = back[p] ? 0 : 1; const grey = new Uint8Array(n); for (let p = 0; p < n; p++) grey[p] = lo[p] < 230 ? 1 : 0; const sharp = grow(grey, 3); // where white was lost inside the softg its side fades softly; a real side has a grey edge
   const open = grow(no(grow(kept, R)), R), fill = new Uint8Array(n); for (let p = 0; p < n; p++) fill[p] = back[p] && !open[p] ? 1 : 0;
-  for (const [a, rim] of pieces(fill)) { let pale = 0, side = 0, soft = 0; for (const q of rim) if (kept[q]) { side++; if (lo[q] > 205) pale++; if (!sharp[q]) soft++; } if (side > rim.length * 0.65 && pale > side * 0.75 && soft > side * 0.6) for (const p of a) back[p] = 0; }
+  for (const [a, rim] of pieces(fill)) { let pale = 0, side = 0, soft = 0; for (const q of rim) if (kept[q]) { side++; if (lo[q] > 205) pale++; if (!sharp[q]) soft++; } if (side > rim.length * 0.65 && pale > side * 0.75 && soft > side * 0.75 && !a.some(q => { const x = q % w; return !x || x === w - 1 || q < w || q >= n - w; })) for (const p of a) back[p] = 0; }
+  // smooth outline: near-white specks and teeth at the border go
+  const count = r => { const a = new Int32Array((w + 1) * (h + 1)); for (let y = 0; y < h; y++) for (let x = 0, t = 0; x < w; x++) { t += back[y * w + x] ? 0 : 1; a[(y + 1) * (w + 1) + x + 1] = a[y * (w + 1) + x + 1] + t; } return p => { const x = p % w, y = p / w | 0, x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1); return (a[y1 * (w + 1) + x1] - a[y0 * (w + 1) + x1] - a[y1 * (w + 1) + x0] + a[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0)); }; };
+  for (let k = 0; k < 3; k++) { const c4 = count(4), gone = []; for (let p = 0; p < n; p++) if (!back[p] && far[p] <= 12 && c4(p) < 0.45) gone.push(p); for (const p of gone) back[p] = 1; }
   let left = 0; for (let p = 0; p < n; p++) if (!back[p]) left++; if (left < n * 0.03) return null; // nearly all white: leave it
   // 4. soften the light rim that the photo leaves around the softg, but not on a white softg
-  const seen = new Uint8Array(back);
+  const seen = new Uint8Array(back), c2 = count(2);
   for (let r = 0; r < 2; r++) { const rim = []; for (let p = 0; p < n; p++) if (!seen[p]) { let e = 0; near(p, q => { if (seen[q]) e = 1; }); if (e) rim.push(p); }
-    for (const p of rim) { if (lo[p] > 150) { let v = 255; near(p, q => { if (!back[q]) near(q, z => { if (!back[z]) near(z, y => { if (!back[y]) v = Math.min(v, lo[y]); }); }); }); if (v < 170 || !r && far[p] <= 3) d[p * 4 + 3] = Math.min(d[p * 4 + 3], Math.round((255 - lo[p]) / 105 * 255)); } seen[p] = 1; } }
+    for (const p of rim) { if (lo[p] > 150) { let v = 255; near(p, q => { if (!back[q]) near(q, z => { if (!back[z]) near(z, y => { if (!back[y]) v = Math.min(v, lo[y]); }); }); }); if (v < 170) d[p * 4 + 3] = Math.min(d[p * 4 + 3], Math.round((255 - lo[p]) / 105 * 255)); else d[p * 4 + 3] = Math.min(d[p * 4 + 3], Math.round(Math.min(1, Math.max(0.15, (c2(p) - 0.25) / 0.45)) * 255)); } seen[p] = 1; } }
   for (let p = 0; p < n; p++) if (back[p]) d[p * 4 + 3] = 0;
   g.putImageData(im, 0, 0); return c;
 }
