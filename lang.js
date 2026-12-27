@@ -14,6 +14,7 @@ document.addEventListener('click', e => {
 });
 
 const DICT = {
+  '这一抽已经算过了': 'This draw was already counted',
   '网络有点慢，等一下会自动继续': 'Slow connection, it will go on by itself',
   '其他奖品': 'Other prizes',
   '停止画面': 'Stop animation',

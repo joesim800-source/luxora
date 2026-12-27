@@ -19,16 +19,21 @@ async function api(name, body, wait, next) {
 }
 // a draw goes on by itself when the site is away for a moment (it restarts at every update) or an answer does not come; the number keeps the same draw from being paid twice
 async function drawApi(box, n) {
-  const rid = Array.from(crypto.getRandomValues(new Uint8Array(8)), v => v.toString(16).padStart(2, '0')).join(''), slow = setTimeout(() => { const b = document.querySelector('.bxB'); if (b) b.classList.add('wt'); }, 300);
+  const rid = Array.from(crypto.getRandomValues(new Uint8Array(8)), v => v.toString(16).padStart(2, '0')).join(''), slow = setTimeout(() => tip('网络有点慢，等一下会自动继续'), 4500);
+  // no answer after a moment: ask again beside it, a few times; the first answer counts
+  const ask = () => new Promise((ok, no) => {
+    let open = 0; const go = () => { open++; api('draw', { box, n, rid, lite: 1 }, 8000).then(j => { more.forEach(clearTimeout); ok(j); }, e => { if (--open && e.away) return; more.forEach(clearTimeout); no(e); }); };
+    const more = [1500, 3300, 5500].map(t => setTimeout(go, t)); go();
+  });
   try {
     for (let t = Date.now(), k = 0; ; k++) {
       try {
-        const j = await api('draw', { box, n, rid, lite: 1 }, 8000);
+        const j = await ask();
         if (j.add) j.me.bag = ME && ME.bag.length + j.add.length === j.cnt ? ME.bag.concat(j.add) : (await api('me', {}, 10000)).me.bag;
         return j;
-      } catch (e) { if (!e.away || Date.now() - t > 90000) throw e; if (k === 1 || e.net && !k) tip(e.net ? '网络有点慢，等一下会自动继续' : '网站正在更新，等一下会自动继续'); await new Promise(r => setTimeout(r, k ? 1500 : 500)); }
+      } catch (e) { if (!e.away || Date.now() - t > 90000) throw e; if (k === 1 && !e.net) tip('网站正在更新，等一下会自动继续'); await new Promise(r => setTimeout(r, k ? 1500 : 500)); }
     }
-  } finally { clearTimeout(slow); const b = document.querySelector('.bxB'); if (b) b.classList.remove('wt'); }
+  } finally { clearTimeout(slow); }
 }
 function say(msg) {
   const old = $('sayBox'); if (old) old.remove();
@@ -262,7 +267,7 @@ function openBox(id) {
   $('close').onclick = hide;
   const armed = document.querySelector('[data-arm]'), paintArm = () => { armed.textContent = arm ? '自动：开' : '自动：关'; armed.classList.toggle('alt', !arm); }; paintArm();
   armed.onclick = () => { arm = !arm; paintArm(); if (arm) say('自动开了。按下面抽几次，就会一直抽，直到你按停或积分不够。'); };
-  document.querySelectorAll('[data-draw]').forEach(q => q.onclick = () => { if (busy) return; const n = +q.dataset.draw; if (arm) auto = n; doDraw(id, n); });
+  document.querySelectorAll('[data-draw]').forEach(q => q.onclick = () => { const n = +q.dataset.draw; if (busy && (auto || arm)) return; if (arm) auto = n; doDraw(id, n); });
   const paintFast = () => $('fastBtn').setAttribute('aria-checked', fast); paintFast();
   $('fastBtn').onclick = () => { fast = !fast; try { localStorage.setItem('luxora-fast', fast ? '1' : '0'); } catch (e) {} paintFast(); };
   $('dataBtn').onclick = () => openHist(boxOf(id));
@@ -299,11 +304,12 @@ document.addEventListener('click', e => {
   const n = +t.dataset.auto; auto = auto === n ? 0 : n; syncAuto();
   if (auto && !busy) doDraw(openId, n);
 });
+let want = null; // pressed while an answer was on its way: the last press is kept and drawn right after
 async function doDraw(id, n) {
-  if (busy) return;
+  if (busy) { if (!auto && !$('slot')) want = { id, n }; return; }
   const stopAuto = () => { auto = 0; syncAuto(); if (arm) { arm = false; const q = document.querySelector('[data-arm]'); if (q) { q.textContent = '自动：关'; q.classList.add('alt'); } } };
   if (!ME) { stopAuto(); askLogin(); return; }
-  busy = true; let last = null, note = ''; $('win').classList.remove('show');
+  busy = true; let last = null, note = ''; want = null; if (!fast && n < 100) $('win').classList.remove('show');
   try {
     for (;;) {
       const b = boxOf(id); if (!b) throw new Error('这个盲盒已经下架了');
@@ -318,11 +324,12 @@ async function doDraw(id, n) {
       else if (auto === n) { popWin(last, '', n); for (let t = 0; t < 18 && auto === n; t++) await new Promise(r => setTimeout(r, 100)); } // long enough to see it, and to press stop
       if (auto !== n) break;
     }
-  } catch (e) { fail(e); }
+  } catch (e) { want = null; $('win').classList.remove('show'); fail(e); }
   stopAuto(); busy = false;
   const s = $('slot'); if (s) s.remove(); __snd.stop();
   paintBox();
   if (last) popWin(last, note);
+  const q = want; want = null; if (q && last && !note && openId === q.id && $('ov').classList.contains('show')) doDraw(q.id, q.n);
 }
 function popWin(list, note, going) {
   // a hundred at once: the same prize is shown once, with how many of it
@@ -333,7 +340,7 @@ function popWin(list, note, going) {
     ${big ? `<b class="wV">一共值 ${fmt(all)} 积分</b>` : ''}<div class="d">已放进仓库</div>${note ? `<b>${note}</b>` : ''}<div class="row" style="justify-content:center">${going ? `<button class="btn" data-auto="${going}"></button>` : '<button class="btn">好</button>'}</div>`;
   // the draw buttons stay free below the result, so one tap draws again
   const bar = $('ov').classList.contains('show') && document.querySelector('.bxB'); $('win').style.bottom = bar ? Math.max(0, Math.round(innerHeight - bar.getBoundingClientRect().top)) + 'px' : '';
-  $('win').classList.add('show'); $('winBox').scrollTop = 0; $('win').onclick = going ? null : () => $('win').classList.remove('show'); if (going) syncAuto();
+  $('win').classList.add('show'); $('winBox').scrollTop = 0; $('winBox').animate([{ transform: 'scale(.93)' }, { transform: 'none' }], 130); $('win').onclick = going ? null : () => $('win').classList.remove('show'); if (going) syncAuto();
 }
 function playSlot(box, list) {
   return new Promise(resolve => {

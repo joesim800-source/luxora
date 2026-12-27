@@ -349,5 +349,5 @@ body:before{content:"";position:fixed;left:0;right:0;top:0;height:var(--sat);bac
 /* many prizes in one trade */
 .trQ{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.trQ .btn{padding:8px 12px;font-size:14px}.trQ .on{border-color:#d99a22;background:var(--soft);box-shadow:0 0 0 1px #d99a22}.trP>div{position:relative}.trK{position:absolute;right:5px;top:5px;font:800 12px/1 sans-serif;background:var(--night);color:var(--gold);border-radius:5px;padding:4px 6px}.trV{color:var(--redt);white-space:nowrap}.trC .pw.mny{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4px;padding:8px}.trC .pw.mny img{width:100%;height:100%;min-height:0;min-width:0;padding:0}.trC .pw.mny .te{font-size:40px;place-self:center;line-height:1}.trC .cnt{left:0;right:auto;border-radius:0 0 10px 0}
 .trC .pw.two{grid-template-rows:1fr}
-/* draw buttons: taps only, no dragging; dimmed while an answer is on its way */
-.bxB{touch-action:none}.bxB .btn{touch-action:manipulation;transition:opacity .15s}.bxB.wt .btn{opacity:.5}
+/* draw buttons: taps only, no dragging */
+.bxB{touch-action:none}.bxB .btn{touch-action:manipulation}
