@@ -337,3 +337,5 @@ body:before{content:"";position:fixed;left:0;right:0;top:0;height:var(--sat);bac
 /* no spinning */
 /* only the switch itself can be pressed, not the row around it */
 .fsR{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:5px;font-size:14px}#fastBtn{border:0;background:none;padding:4px;margin:-1px 0 1px;cursor:pointer;display:block}#fastBtn i{display:block}#fastBtn i{position:relative;width:42px;height:24px;border-radius:12px;background:var(--line2);flex:none;transition:background .15s}#fastBtn i:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}#fastBtn[aria-checked=true] i{background:#d99a22}#fastBtn[aria-checked=true] i:after{transform:translateX(18px)}.wSP{position:relative;border:2px solid #d99a22;background:var(--soft)}.wT{position:absolute;left:0;top:0;z-index:1;font:800 13px/1 sans-serif;font-style:normal;background:var(--red);color:#fff!important;border-radius:0 0 6px 0;padding:4px 7px}
+/* a prize picture whose white backdrop is not cleared yet */
+[data-theme=night] img.cutW{opacity:0}

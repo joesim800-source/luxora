@@ -1107,7 +1107,7 @@ setInterval(refresh, 30000); document.addEventListener('visibilitychange', refre
 
 // ---------- prize pictures: a plain white backdrop inside the photo is cleared, so the tile's own colour (white by day, black at night) shows
 // only backdrop joined to the edge goes; pictures that fill their frame, like cards, and covers stay as they are
-let cutting = Promise.resolve(); const CUT = new Map(), cutId = i => { const m = /\/img\/([^/?#]+)$/.exec(i.getAttribute('src') || ''); return m && !i.closest('.art,.pki') ? m[1] : ''; };
+const CUT = new Map(), cutId = i => { const m = /\/img\/([^/?#]+)$/.exec(i.getAttribute('src') || ''); return m && !i.closest('.art,.pki') ? m[1] : ''; };
 function clearBack(img) {
   const k = Math.min(1, 640 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k); if (w < 8 || h < 8) return null;
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
@@ -1120,43 +1120,69 @@ function clearBack(img) {
   for (let p = 0; p < n; p++) far[p] = d[p * 4 + 3] < 10 ? 0 : Math.max(Math.abs(d[p * 4] - bg[0]), Math.abs(d[p * 4 + 1] - bg[1]), Math.abs(d[p * 4 + 2] - bg[2]));
   const noise = mid(ok.map(p => far[p])), tight = Math.min(7, 2 + noise * 2), LOOSE = 8;
   const near = (p, f) => { const x = p % w; if (x) f(p - 1); if (x < w - 1) f(p + 1); if (p >= w) f(p - w); if (p < n - w) f(p + w); };
-  // is anysoftg set wisoft r (a square)? outside the picture counts as not set
+  // is anything set within r (a square)? outside the picture counts as not set
   const grow = (m, r) => { const run = (src, len, step, lines, jump) => { const o = new Uint8Array(n); for (let l = 0; l < lines; l++) { let s = l * jump, cnt = 0; for (let i = 0; i < Math.min(r, len); i++) cnt += src[s + i * step]; for (let i = 0; i < len; i++) { if (i + r < len) cnt += src[s + (i + r) * step]; if (i - r - 1 >= 0) cnt -= src[s + (i - r - 1) * step]; o[s + i * step] = cnt ? 1 : 0; } } return o; }; return run(run(m, w, 1, h, w), h, w, w, 1); };
   const flood = (from, may) => { const s = new Uint8Array(n), st = []; for (const p of from) if (may(p) && !s[p]) { s[p] = 1; st.push(p); } while (st.length) near(st.pop(), q => { if (!s[q] && may(q)) { s[q] = 1; st.push(q); } }); return s; };
   // connected pieces of a mask: [pixels, what they touch outside of the mask]
   const pieces = m => { const s = new Uint8Array(n), out = []; for (let p = 0; p < n; p++) if (m[p] && !s[p]) { const a = [p], rim = []; s[p] = 1; for (let i = 0; i < a.length; i++) near(a[i], q => { if (!m[q]) rim.push(q); else if (!s[q]) { s[q] = 1; a.push(q); } }); out.push([a, rim]); } return out; };
-  // 1. backdrop: joined to the edge by a way that is wide enough, so a gap in a pale outline lets nosoftg in
+  // 1. backdrop: joined to the edge by a way that is wide enough, so a gap in a pale outline lets nothing in
   const solid = new Uint8Array(n); for (let p = 0; p < n; p++) solid[p] = far[p] > tight ? 1 : 0;
   const wide = grow(solid, 3), core = flood(edge, p => !wide[p]); let back = core;
   for (let r = 0; r < 7; r++) { const b = new Uint8Array(back); for (let p = 0; p < n; p++) if (!back[p] && far[p] <= (r < 4 ? tight : LOOSE)) near(p, q => { if (back[q]) b[p] = 1; }); back = b; }
   const ink = new Uint8Array(n); for (let p = 0; p < n; p++) ink[p] = lo[p] < 150 ? 1 : 0; const inky = grow(ink, 5);
-  // 2. backdrop that is left over (narrow gaps, holes): goes when what is around it is dark; around somesoftg pale it is the softg itself
+  // 2. backdrop that is left over (narrow gaps, holes): goes when what is around it is dark; around something pale it is the thing itself
   const rest = new Uint8Array(n), all = flood(edge, p => far[p] < LOOSE); for (let p = 0; p < n; p++) rest[p] = !back[p] && all[p] ? 1 : 0;
   const R = Math.round(Math.max(w, h) * 0.055), no = m => { const o = new Uint8Array(n); for (let p = 0; p < n; p++) o[p] = m[p] ? 0 : 1; return o; }, deep = no(grow(no(rest), Math.round(R * 0.6)));
   for (const [a, rim] of pieces(rest)) { const t = rim.filter(q => !back[q]); if (!t.length) continue; let dark = 0; for (const q of t) if (inky[q]) dark++; let same = 0, big = 0; for (const p of a) { if (far[p] <= tight) same++; if (deep[p]) big = 1; }
     if (dark > t.length * 0.6 || big && same > a.length * 0.85) for (const p of a) back[p] = 1; }
-  // 3. white that was taken out between two pale sides of the softg comes back
-  const kept = new Uint8Array(n); for (let p = 0; p < n; p++) kept[p] = back[p] ? 0 : 1; const grey = new Uint8Array(n); for (let p = 0; p < n; p++) grey[p] = lo[p] < 230 ? 1 : 0; const sharp = grow(grey, 3); // where white was lost inside the softg its side fades softly; a real side has a grey edge
+  // 3. white that was taken out between two pale sides of the thing comes back
+  const kept = new Uint8Array(n); for (let p = 0; p < n; p++) kept[p] = back[p] ? 0 : 1; const grey = new Uint8Array(n); for (let p = 0; p < n; p++) grey[p] = lo[p] < 230 ? 1 : 0; const sharp = grow(grey, 3); // where white was lost inside the thing its side fades softly; a real side has a grey edge
   const open = grow(no(grow(kept, R)), R), fill = new Uint8Array(n); for (let p = 0; p < n; p++) fill[p] = back[p] && !open[p] ? 1 : 0;
   for (const [a, rim] of pieces(fill)) { let pale = 0, side = 0, soft = 0; for (const q of rim) if (kept[q]) { side++; if (lo[q] > 205) pale++; if (!sharp[q]) soft++; } if (side > rim.length * 0.65 && pale > side * 0.75 && soft > side * 0.75 && !a.some(q => { const x = q % w; return !x || x === w - 1 || q < w || q >= n - w; })) for (const p of a) back[p] = 0; }
   // smooth outline: near-white specks and teeth at the border go
   const count = r => { const a = new Int32Array((w + 1) * (h + 1)); for (let y = 0; y < h; y++) for (let x = 0, t = 0; x < w; x++) { t += back[y * w + x] ? 0 : 1; a[(y + 1) * (w + 1) + x + 1] = a[y * (w + 1) + x + 1] + t; } return p => { const x = p % w, y = p / w | 0, x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1); return (a[y1 * (w + 1) + x1] - a[y0 * (w + 1) + x1] - a[y1 * (w + 1) + x0] + a[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0)); }; };
   for (let k = 0; k < 3; k++) { const c4 = count(4), gone = []; for (let p = 0; p < n; p++) if (!back[p] && far[p] <= 12 && c4(p) < 0.45) gone.push(p); for (const p of gone) back[p] = 1; }
   let left = 0; for (let p = 0; p < n; p++) if (!back[p]) left++; if (left < n * 0.03) return null; // nearly all white: leave it
-  // 4. soften the light rim that the photo leaves around the softg, but not on a white softg
+  // 4. soften the light rim that the photo leaves around the thing, but not on a white thing
   const seen = new Uint8Array(back), c2 = count(2);
   for (let r = 0; r < 2; r++) { const rim = []; for (let p = 0; p < n; p++) if (!seen[p]) { let e = 0; near(p, q => { if (seen[q]) e = 1; }); if (e) rim.push(p); }
     for (const p of rim) { if (lo[p] > 150) { let v = 255; near(p, q => { if (!back[q]) near(q, z => { if (!back[z]) near(z, y => { if (!back[y]) v = Math.min(v, lo[y]); }); }); }); if (v < 170) d[p * 4 + 3] = Math.min(d[p * 4 + 3], Math.round((255 - lo[p]) / 105 * 255)); else d[p * 4 + 3] = Math.min(d[p * 4 + 3], Math.round(Math.min(1, Math.max(0.15, (c2(p) - 0.25) / 0.45)) * 255)); } seen[p] = 1; } }
   for (let p = 0; p < n; p++) if (back[p]) d[p * 4 + 3] = 0;
   g.putImageData(im, 0, 0); return c;
 }
-document.addEventListener('load', e => {
-  const i = e.target; if (!i || i.tagName !== 'IMG') return; const id = cutId(i); if (!id || CUT.has(id)) return; CUT.set(id, ''); const own = new Image(); own.src = i.src;
-  // one picture at a time, so the screen stays smooth
-  cutting = cutting.then(() => new Promise(done => setTimeout(async () => {
-    let c = null; try { await own.decode(); c = clearBack(own); } catch (x) {} if (!c) return done();
-    c.toBlob(b => { if (b) { CUT.set(id, URL.createObjectURL(b)); document.querySelectorAll('img').forEach(swapPic); } done(); });
-  }, 0)));
+// Finished pictures are kept on the phone, so the work is done once and not at every start. At night a picture whose white is still there stays hidden until it is ready.
+const CUT_V = 'luxora-cut-2', WAIT = new Set(), jobs = []; let cutBusy = false;
+const cutBox = (async () => { try { for (const k of await caches.keys()) if (k.startsWith('luxora-cut-') && k !== CUT_V) await caches.delete(k); const b = await caches.open(CUT_V), l = await b.keys(); for (const k of l.slice(0, Math.max(0, l.length - 300))) await b.delete(k); return b; } catch (e) { return null; } })();
+// a quick look at a tiny copy: has it a white edge at all?
+function whiteEdge(img) {
+  try { const s = 24, c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, s, s); const d = g.getImageData(0, 0, s, s).data; let n = 0;
+    for (let p = 0; p < s * s; p++) { const x = p % s, y = p / s | 0; if (x && y && x < s - 1 && y < s - 1) continue; if (d[p * 4 + 3] < 10 || Math.min(d[p * 4], d[p * 4 + 1], d[p * 4 + 2]) > 222) n++; } return n > (4 * s - 4) * 0.12; } catch (e) { return true; }
+}
+const swapPic = i => { const id = cutId(i), u = CUT.get(id); if (u) i.src = u; else if (id && (WAIT.has(id) || !CUT.has(id))) i.classList.add('cutW'); else i.classList.remove('cutW'); }; // not looked at yet: hidden too
+function cutDone(id, blob) {
+  WAIT.delete(id); if (blob) CUT.set(id, URL.createObjectURL(blob));
+  document.querySelectorAll('img').forEach(i => { if (cutId(i) === id) { if (blob) i.src = CUT.get(id); else i.classList.remove('cutW'); } });
+}
+// what is on the screen now comes first
+const cutRank = id => { const open = $('ov').classList.contains('show'); let r = 9; document.querySelectorAll('img').forEach(i => { if (cutId(i) !== id) return; const q = i.getBoundingClientRect(), seen = q.width && q.bottom > 0 && q.top < innerHeight, top = !open || $('modal').contains(i); r = Math.min(r, top ? seen ? 0 : 1 : 2); }); return r; };
+async function cutRun() {
+  if (cutBusy) return; cutBusy = true;
+  while (jobs.length) {
+    await new Promise(r => setTimeout(r, 0)); // one picture at a time, so the screen stays smooth
+    let k = 0, best = 99; jobs.forEach((q, i) => { const r = cutRank(q.id) + q.n * 3; if (r < best) { best = r; k = i; } }); const q = jobs.splice(k, 1)[0];
+    try {
+      const own = new Image(); own.src = '/img/' + q.id; await Promise.race([own.decode().catch(() => {}), new Promise(r => setTimeout(r, 6000))]); if (!own.naturalWidth) throw 0;
+      const c = clearBack(own), blob = c && await new Promise(r => c.toBlob(r)); if (c) { c.width = c.height = 0; if (!blob) throw 0; }
+      cutDone(q.id, blob); const b = await cutBox; if (b) b.put('/cut/' + q.id, new Response(blob || '', { headers: { 'Content-Type': blob ? 'image/png' : 'text/plain' } })).catch(() => {});
+    } catch (e) { if (++q.n < 4) setTimeout(() => { jobs.push(q); cutRun(); }, 700 * q.n); else { cutDone(q.id, null); CUT.delete(q.id); } } // did not work: tried again, a few times now and once more when the picture is shown again
+  }
+  cutBusy = false;
+}
+document.addEventListener('load', async e => {
+  const i = e.target; if (!i || i.tagName !== 'IMG') return; if (/^blob:/.test(i.src)) return i.classList.remove('cutW');
+  const id = cutId(i); if (!id) return; if (CUT.has(id)) return swapPic(i); CUT.set(id, ''); if (whiteEdge(i)) WAIT.add(id); document.querySelectorAll('img').forEach(swapPic); if (!WAIT.has(id)) return;
+  try { const b = await cutBox, r = b && await b.match('/cut/' + id); if (r) { const x = await r.blob(); return cutDone(id, x.size ? x : null); } } catch (x) {}
+  jobs.push({ id, n: 0 }); cutRun();
 }, true);
-const swapPic = i => { const u = CUT.get(cutId(i)); if (u) i.src = u; };
+document.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.classList.remove('cutW'); }, true);
 new MutationObserver(l => { for (const m of l) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === 'IMG') swapPic(n); else n.querySelectorAll('img').forEach(swapPic); } }).observe(document.body, { childList: true, subtree: true });
