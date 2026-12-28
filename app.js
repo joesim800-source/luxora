@@ -796,6 +796,7 @@ async function openReport(from, to) {
     ${(j.exch || []).length ? `<h2>换奖品（归零）</h2><table class="rt"><thead><tr><th>日期</th><th>玩家</th><th>礼物</th><th>本金</th><th>多赢</th><th>换出</th></tr></thead><tbody>${j.exch.map(x => `<tr><td>${x.date.slice(8)}/${x.date.slice(5, 7)}</td><td><b data-raw>${esc(x.name)}</b></td><td data-raw>${esc(x.gift)}</td><td>${fmt(x.principal)}</td><td>${net(-x.won)}</td><td>${fmt(x.total)}</td></tr>`).join('')}</tbody></table>` : ''}
     <h2>谁放了多少积分</h2><table class="rt" style="margin-bottom:18px"><thead><tr><th>谁放的</th><th>放分</th><th>扣分</th><th>一共</th></tr></thead><tbody>
     ${j.gave.map(x => `<tr><td><b data-raw>${esc(x.name)}</b>${x.me ? ' <span>（我）</span>' : ''}</td><td>${fmt(x.a)}</td><td>${fmt(x.t)}</td><td><b>${fmt(+(x.a - x.t).toFixed(2))}</b></td></tr>`).join('') || '<tr><td colspan="4">这几天没有人放积分</td></tr>'}</tbody></table>
+    <h2>账户情况</h2><div class="rq">${[['全部', ''], ['Senior Master', 'senior'], ['Master', 'master'], ['玩家', 'user']].map(([l, v]) => `<button class="btn alt" data-ac="${v}">${l}</button>`).join('')}</div><div id="acT"></div>
     <h2>每个玩家</h2><table class="rt"><thead><tr><th>名字</th><th>现有积分</th><th>登入</th><th>玩</th><th>输赢</th></tr></thead><tbody>
     ${j.rows.map(x => `<tr><td><b data-raw>${esc(x.name)}</b><small data-raw>${esc(x.id)}</small>${x.gone ? '<small>已删除</small>' : ''}</td><td>${fmt(x.pts)}</td><td>${x.l}</td><td>${x.p}</td><td>${net(x.w - x.s)}<small>用 ${fmt(x.s)}</small><small>赢 ${fmt(x.w)}</small></td></tr>`).join('') || '<tr><td colspan="5">还没有玩家</td></tr>'}</tbody>
     <tfoot><tr><td>全部</td><td>${fmt(t.pts)}</td><td>${t.l}</td><td>${t.p}</td><td>${net(t.w - t.s)}</td></tr></tfoot></table>
@@ -805,6 +806,15 @@ async function openReport(from, to) {
   $('rX').onclick = openPanel;
   document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => openReport(R[b.dataset.q][1], R[b.dataset.q][2]));
   $('rF').onchange = $('rT').onchange = () => { if ($('rF').value && $('rT').value) openReport($('rF').value, $('rT').value); };
+  // the accounts under me, filtered by role; a Senior Master sees his Masters and their players, a Master sees his players
+  const roleName = { senior: 'Senior Master', master: 'Master', user: '玩家' };
+  const paintAccts = role => {
+    const list = (j.accts || []).filter(x => !role || x.role === role).sort((x, z) => (z.p - x.p) || (z.w - z.s) - (x.w - x.s));
+    $('acT').innerHTML = `<table class="rt"><thead><tr><th>名字</th><th>身份</th><th>开的人</th><th>登入</th><th>玩</th><th>输赢</th></tr></thead><tbody>${list.map(x => `<tr><td><b data-raw>${esc(x.name)}</b><small data-raw>${esc(x.id)}</small></td><td>${roleName[x.role]}</td><td data-raw>${esc(x.byName)}</td><td>${x.l}</td><td>${x.p ? x.p : '<span>没有玩</span>'}</td><td>${net(x.w - x.s)}</td></tr>`).join('') || '<tr><td colspan="6">没有账户</td></tr>'}</tbody></table>`;
+    document.querySelectorAll('[data-ac]').forEach(b => b.classList.toggle('on', b.dataset.ac === role));
+  };
+  document.querySelectorAll('[data-ac]').forEach(b => b.onclick = () => paintAccts(b.dataset.ac));
+  paintAccts('');
 }
 async function upload(file) {
   const bmp = await createImageBitmap(file);

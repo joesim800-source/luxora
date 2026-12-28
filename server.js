@@ -521,7 +521,13 @@ const API = {
     for (const d of Object.keys(db.gv).filter(k => k >= from && k <= to)) for (const [k, x] of Object.entries(db.gv[d])) { // Main sees everyone who gave points, a master only what went to his own players
       const [by, own] = k.split('|'); if (!mineBy(own, w)) continue; const q = gv.get(by) || { id: by, name: by === MAIN ? 'Main' : (db.users[by] || {}).name || by, me: by === w.id || undefined, a: 0, t: 0 }; q.a = r2(q.a + x.a); q.t = r2(q.t + x.t); gv.set(by, q);
     }
-    return { today: today(), from, to, exch: db.exch.filter(x => x.date >= from && x.date <= to && mineBy(x.up, w)), rows: list, days, gave: [...gv.values()].sort((a, z) => z.a - a.a), total: { ...total, all: list.filter(x => !x.gone).length, c: list.filter(x => x.p).length, pts: r2(list.reduce((s, x) => s + x.pts, 0)) } };
+    // every Senior Master, Master and player under the viewer, with what their players did in the range (zero if nothing)
+    const acc = new Map(Object.entries(db.users).filter(([id, u]) => u.role !== 'main' && id !== w.id && mineBy(u.by, w)).map(([id, u]) => [id, { id, name: u.name, role: u.role, by: u.by, byName: u.by === 'main' ? 'Main' : (db.users[u.by] || {}).name || u.by, ...zero() }]));
+    for (const d of Object.keys(db.days).filter(k => k >= from && k <= to)) for (const [id, x] of Object.entries(db.days[d])) {
+      const up = (db.users[id] || {}).by, top = (db.users[up] || {}).by;
+      for (const k of new Set([id, up, top])) if (acc.has(k)) sum(acc.get(k), x);
+    }
+    return { today: today(), from, to, accts: [...acc.values()], exch: db.exch.filter(x => x.date >= from && x.date <= to && mineBy(x.up, w)), rows: list, days, gave: [...gv.values()].sort((a, z) => z.a - a.a), total: { ...total, all: list.filter(x => !x.gone).length, c: list.filter(x => x.p).length, pts: r2(list.reduce((s, x) => s + x.pts, 0)) } };
   } },
   addUser: { role: ['main', 'senior', 'master'], fn: async (w, b) => {
     const id = txt(b.id, 20).toLowerCase(), role = ({ main: ['senior', 'master'], senior: ['master'] }[w.u.role] || []).includes(b.role) ? b.role : 'user';
