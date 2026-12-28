@@ -699,6 +699,7 @@ async function openUsers(role) {
     ${list.map(u => `<div class="pr" data-u="${esc(u.id)}"><b style="font-size:16px">${esc(u.name)}</b>${u.ok ? '' : '（已停用）'}<div class="sub">用户名：${esc(u.id)}${main && u.by !== 'main' ? ' · 由 ' + esc(u.by) + ' 开' : ''}</div><div style="margin:4px 0 8px"><span>现在有</span> <b>${fmt(u.pts)}</b> <span>积分</span><div class="sub">${u.log.slice(0, 3).map(l => new Date(l.at).toLocaleDateString(LANG === 'en' ? 'en-GB' : 'zh-CN', { month: 'numeric', day: 'numeric' }) + ' ' + (l.n > 0 ? '+' : '') + l.n + '（' + esc(l.by) + '）').join(LANG === 'en' ? ', ' : '、')}</div></div>
       <div class="ln"><input class="am" inputmode="decimal" placeholder="积分"><button class="btn" data-a="1">放分</button><button class="btn alt" data-a="-1">扣分</button></div>
       <div class="ln"><input class="np" placeholder="新密码" autocomplete="off" autocapitalize="off"><button class="btn alt" data-a="pw">改密码</button></div>
+      <div class="ln"><input class="gf" placeholder="换了什么礼物（可不填）"><button class="btn alt" data-a="ex">全部换奖品（归零）</button></div>
       <div class="row"><button class="btn alt" data-a="tog">${u.ok ? '停用' : '开通'}</button><button class="btn alt" data-a="del">删除</button></div></div>`).join('') || '<div class="d">还没有户口。</div>'}
     <div class="row">${main ? '' : '<button class="btn" id="uR">数据报表</button>'}<button class="btn alt" id="uX">${main ? '返回' : '关闭'}</button></div>`);
   $('uX').onclick = main ? openPanel : hide; if ($('uR')) $('uR').onclick = () => openReport();
@@ -709,6 +710,7 @@ async function openUsers(role) {
     ['1', '-1'].forEach(s => q(s).onclick = () => { const n = num(el.querySelector('.am').value); if (!n) return say('请填多少积分。'); run(q(s), 'points', { id, n: n * s }); });
     q('pw').onclick = () => run(q('pw'), 'resetPw', { id, pw: el.querySelector('.np').value }, '密码改好了。');
     q('tog').onclick = () => run(q('tog'), 'toggleUser', { id });
+    twice(q('ex'), '再按一次确认归零', b => run(b, 'exchange', { id, gift: el.querySelector('.gf').value }, '已经换好奖品，分数归零了。'));
     twice(q('del'), '再按一次删除', b => run(b, 'delUser', { id }));
   });
 }
@@ -790,6 +792,7 @@ async function openReport(from, to) {
   show(`<h2>数据报表</h2><div class="rq">${R.map((q, i) => `<button class="btn ${i === on ? '' : 'alt'}" data-q="${i}">${q[0]}</button>`).join('')}</div>
     <div class="rd"><label>由 <input type="date" id="rF" value="${j.from}" max="${j.today}"></label><label>到 <input type="date" id="rT" value="${j.to}" max="${j.today}"></label></div>
     <div class="rs">${box('有玩的人', t.c + ' / ' + t.all)}${box('登录次数', t.l)}${box('玩的次数', t.p)}${box('总共用了', fmt(t.s))}${box('总共赢回', fmt(t.w))}${box('玩家输赢', net(t.w - t.s))}</div>
+    ${(j.exch || []).length ? `<h2>换奖品（归零）</h2><table class="rt"><thead><tr><th>日期</th><th>玩家</th><th>礼物</th><th>本金</th><th>多赢</th><th>换出</th></tr></thead><tbody>${j.exch.map(x => `<tr><td>${x.date.slice(8)}/${x.date.slice(5, 7)}</td><td><b data-raw>${esc(x.name)}</b></td><td data-raw>${esc(x.gift)}</td><td>${fmt(x.principal)}</td><td>${net(-x.won)}</td><td>${fmt(x.total)}</td></tr>`).join('')}</tbody></table>` : ''}
     <h2>谁放了多少积分</h2><table class="rt" style="margin-bottom:18px"><thead><tr><th>谁放的</th><th>放分</th><th>扣分</th><th>一共</th></tr></thead><tbody>
     ${j.gave.map(x => `<tr><td><b data-raw>${esc(x.name)}</b>${x.me ? ' <span>（我）</span>' : ''}</td><td>${fmt(x.a)}</td><td>${fmt(x.t)}</td><td><b>${fmt(+(x.a - x.t).toFixed(2))}</b></td></tr>`).join('') || '<tr><td colspan="4">这几天没有人放积分</td></tr>'}</tbody></table>
     <h2>每个玩家</h2><table class="rt"><thead><tr><th>名字</th><th>现有积分</th><th>登入</th><th>玩</th><th>输赢</th></tr></thead><tbody>

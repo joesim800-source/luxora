@@ -137,6 +137,8 @@ const ledgerShares = () => ({ main: db.ledger.main, senior: 100 - db.ledger.main
 // who may read a ledger: its owner, Main, and the one who made that owner (a Senior Master sees its Masters, never the other way round)
 const canRead = (owner, w) => w.u.role === 'main' || owner === w.id || (db.users[owner] || {}).by === w.id;
 const ledgerDays = id => { ledgerPrune(); return bookOf(id).days; };
+// prizes taken when a player's points are turned into gifts and set to zero (shown in the report)
+if (!db.exch) db.exch = [];
 const pid = () => crypto.randomBytes(4).toString('hex');
 db.boxes.forEach(b => b.pool.forEach(x => { if (!x.id) x.id = pid(); }));
 for (const u of Object.values(db.users)) for (const c of Object.values(u.pity)) { delete c.k; delete c.q; delete c.e; } // counts of the old rules
@@ -519,7 +521,7 @@ const API = {
     for (const d of Object.keys(db.gv).filter(k => k >= from && k <= to)) for (const [k, x] of Object.entries(db.gv[d])) { // Main sees everyone who gave points, a master only what went to his own players
       const [by, own] = k.split('|'); if (!mineBy(own, w)) continue; const q = gv.get(by) || { id: by, name: by === MAIN ? 'Main' : (db.users[by] || {}).name || by, me: by === w.id || undefined, a: 0, t: 0 }; q.a = r2(q.a + x.a); q.t = r2(q.t + x.t); gv.set(by, q);
     }
-    return { today: today(), from, to, rows: list, days, gave: [...gv.values()].sort((a, z) => z.a - a.a), total: { ...total, all: list.filter(x => !x.gone).length, c: list.filter(x => x.p).length, pts: r2(list.reduce((s, x) => s + x.pts, 0)) } };
+    return { today: today(), from, to, exch: db.exch.filter(x => x.date >= from && x.date <= to && mineBy(x.up, w)), rows: list, days, gave: [...gv.values()].sort((a, z) => z.a - a.a), total: { ...total, all: list.filter(x => !x.gone).length, c: list.filter(x => x.p).length, pts: r2(list.reduce((s, x) => s + x.pts, 0)) } };
   } },
   addUser: { role: ['main', 'senior', 'master'], fn: async (w, b) => {
     const id = txt(b.id, 20).toLowerCase(), role = ({ main: ['senior', 'master'], senior: ['master'] }[w.u.role] || []).includes(b.role) ? b.role : 'user';
@@ -528,7 +530,7 @@ const API = {
     const salt = crypto.randomBytes(16).toString('hex'), h = await hash(b.pw, salt);
     if (id === MAIN || Object.hasOwn(db.users, id)) throw new Bad('这个用户名有人用了');
     const n = r2(num(b.pts, 1e5));
-    db.users[id] = { name: txt(b.name, 20) || id, role, by: w.id, ok: true, salt, hash: h, pts: r2(START_PTS + n), bag: [], pity: {}, log: n ? [{ at: Date.now(), n, by: w.id }] : [] }; gave(w.id, id, db.users[id], n);
+    db.users[id] = { name: txt(b.name, 20) || id, role, by: w.id, ok: true, salt, hash: h, pts: r2(START_PTS + n), given: n, bag: [], pity: {}, log: n ? [{ at: Date.now(), n, by: w.id }] : [] }; gave(w.id, id, db.users[id], n);
     save(); return {};
   } },
   points: { role: ['main', 'senior', 'master'], fn: (w, b) => {
@@ -551,6 +553,16 @@ const API = {
   } },
   resetPw: { role: ['main', 'senior', 'master'], fn: async (w, b) => { const u = target(w, b.id); u.hash = await hash(passOk(b.pw), u.salt); endSessions(b.id); save(); return {}; } },
   delUser: { role: ['main', 'senior', 'master'], fn: (w, b) => { const u = target(w, b.id); if (u.role === 'master' && Object.values(db.users).some(x => x.by === b.id)) throw new Bad('这个 Master 还有用户，先删掉他开的用户'); delete db.users[b.id]; delete db.ledger.books[b.id]; endSessions(b.id); db.rooms.forEach(r => { if (r.st === 'wait') { r.in = r.in.filter(p => p.id !== b.id); r.inv = r.inv.filter(i => i !== b.id); } }); save(); return {}; } },
+  // ---- a player's points become prizes and go to zero. Who may do it: Main any, Senior Master his Masters and their users, Master his users
+  exchange: { role: ['main', 'senior', 'master'], fn: (w, b) => {
+    const u = target(w, b.id), id = String(b.id), gift = txt(b.gift, 40);
+    const principal = r2(Math.max(0, u.given || 0)), total = r2(u.pts), won = r2(total - principal);
+    if (total <= 0) throw new Bad('这个户口现在没有分');
+    db.exch.unshift({ id: crypto.randomBytes(4).toString('hex'), date: today(), who: id, name: u.name, up: u.by, by: w.u.name || w.id, gift, principal, won, total });
+    db.exch = db.exch.slice(0, 500);
+    u.log = [{ at: Date.now(), n: -total, by: w.id, gift }, ...(u.log || [])].slice(0, 50);
+    u.pts = 0; u.given = 0; save(); return { pts: 0 };
+  } },
   // ---- the daily ledger: each account keeps its own. You see your own, and the ones under you (Main sees all)
   ledger: { role: ['main', 'senior', 'master'], fn: (w, b) => {
     const owner = String(b.owner || w.id);
