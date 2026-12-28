@@ -787,7 +787,8 @@ async function openReport(from, to) {
   let j; try { j = await api('report', { from, to }); } catch (e) { return fail(e); }
   editing = true;
   const shift = n => { const d = new Date(j.today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-  const R = [['今天', j.today, j.today], ['昨天', shift(-1), shift(-1)], ['7 天', shift(-6), j.today], ['本月', j.today.slice(0, 8) + '01', j.today]], t = j.total;
+  const mo = n => { const d = new Date(j.today + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - n); return d.toISOString().slice(0, 10); };
+  const R = [['今天', j.today, j.today], ['昨天', shift(-1), shift(-1)], ['7 天', shift(-6), j.today], ['本月', j.today.slice(0, 8) + '01', j.today], ['3 个月', mo(3), j.today], ['6 个月', mo(6), j.today]], t = j.total;
   const on = R.findIndex(q => q[1] === j.from && q[2] === j.to), box = (l, v) => `<div><span>${l}</span><strong>${v}</strong></div>`;
   show(`<h2>数据报表</h2><div class="rq">${R.map((q, i) => `<button class="btn ${i === on ? '' : 'alt'}" data-q="${i}">${q[0]}</button>`).join('')}</div>
     <div class="rd"><label>由 <input type="date" id="rF" value="${j.from}" max="${j.today}"></label><label>到 <input type="date" id="rT" value="${j.to}" max="${j.today}"></label></div>
