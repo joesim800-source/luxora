@@ -14,6 +14,19 @@ document.addEventListener('click', e => {
 });
 
 const DICT = {
+  '换头像': 'Change picture',
+  '拍照': 'Take a photo',
+  '从相册选': 'From album',
+  '自己的照片只有你看得到。': 'Only you can see your own photo.',
+  '选一个卡通': 'Choose a cartoon',
+  '头像换好了': 'Picture changed',
+  '头像图片': 'Profile pictures',
+  '放图片给玩家选来做头像': 'Pictures players can choose from',
+  '放在这里的图片，全部玩家换头像时都可以选，最多 40 张。请用你有权用的图片。': 'Every player can choose these pictures, 40 at most. Please use pictures you have the right to use.',
+  '还没有放图片。玩家现在可以选 12 个 Luxora 卡通。': 'No pictures yet. Players can choose from 12 Luxora cartoons.',
+  '加图片': 'Add pictures',
+  '删除？': 'Delete?',
+  '最多 40 张': '40 at most',
   '你没有开通抽 100 次': 'Draw 100 is not switched on for you',
   '一起来玩': 'Come and play',
   '更多功能': 'More',
@@ -123,6 +136,7 @@ const PAT = [
   [/^一共值 ([\d.]+) 积分$/, 'Worth $1 pts in all'],
   [/^全部 (SP|A|B|C)（(\d+)）$/, 'All $1 ($2)'], [/^等 (\d+) 个$/, 'and more, $1 in all'], [/^(\d+) 个$/, '$1 pcs'], [/^你会少 ([\d.]+) 积分，再按一次$/, 'You get $1 pts less. Tap again'],
   [/^还差 (\d+) XP 升级$/, '$1 XP to next level'], [/^用了 ([\d.]+) 积分$/, 'Spent $1 pts'], [/^抽到 ([\d.]+) 积分的奖品$/, 'Won prizes worth $1 pts'],
+  [/^有 (\d+) 张不能用$/, '$1 could not be used'],
   [/^(\d+) 个人想换$/, '$1 offers'], [/^你会少 ([\d.]+) 积分$/, 'You get $1 pts less'], [/^你会多 ([\d.]+) 积分$/, 'You get $1 pts more'], [/^(\d+) 个，([\d.]+) 积分$/, '$1 prizes, $2 pts'],
   [/^每人 ([\d.]+) 积分，赢的拿 SP$/, '$1 pts each, the winner gets SP'], [/^付 ([\d.]+) 积分选一个号码，人齐就开。赢的人拿 SP，A、B、C 随机给，有些人会没有奖品。$/, 'Pay $1 pts and pick a number. The winner gets SP; A, B and C go out at random, so some players get nothing.'],
   [/^抽到这个 (SP|A|B|C) 的机会：([\d.]+)%$/, 'Chance of this $1: $2%'],

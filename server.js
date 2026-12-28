@@ -151,9 +151,17 @@ function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main',
 const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { total: c.total }]));
 // the daily box opens again 24 hours after the last time; someone who opened it before this rule waits until midnight, as promised then
 const dayNext = u => u.dayAt ? u.dayAt + 864e5 : u.daily === today() ? slotAt(dayAt(1), 0) : 0;
-const me = (id, u, tier = tierOf()) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, t: tier(b), ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, pkd: pkToday(u), inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, trd: trNew(id), daily: dayNext(u) > Date.now(), dayNext: dayNext(u), h100: can100(u), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
+const me = (id, u, tier = tierOf()) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, t: tier(b), ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, pkd: pkToday(u), inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, trd: trNew(id), daily: dayNext(u) > Date.now(), dayNext: dayNext(u), h100: can100(u), av: u.av || '', ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
 // short sign of what is in a storage (the app works it out the same way): a storage that the phone already has is not sent again
 function bagSign(l) { let h = 7; for (const b of l) { const k = b.id + (b.safe ? '+' : '-') + b.v + (b.t || ''); for (let i = 0; i < k.length; i++) h = Math.imul(h, 31) + k.charCodeAt(i) | 0; } return l.length + '.' + (h >>> 0).toString(36); }
+// keeps a JPEG and gives its number
+function jpg(data, max) {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(data || ''), buf = m && Buffer.from(m[1], 'base64');
+  if (!buf || buf.length > max || buf[0] !== 0xff || buf[1] !== 0xd8) throw new Bad('这张图片不能用，请换一张');
+  const id = crypto.randomBytes(12).toString('hex'); fs.writeFileSync(path.join(IMG, id + '.jpg'), buf); return id;
+}
+if (!db.avs) db.avs = [];
+const dropPhoto = u => { if (u.av && u.av[0] === 'u') fs.unlink(path.join(IMG, u.av.slice(1) + '.jpg'), () => {}); };
 // a hundred draws at once: main always, everyone else only while main has it switched on for them
 const can100 = u => u.role === 'main' || !!u.h100;
 // weights and counts go to main only; everyone else gets the real chance
@@ -596,7 +604,7 @@ const API = {
   toggleUser: { role: ['main', 'master'], fn: (w, b) => { const u = target(w, b.id); u.ok = !u.ok; if (!u.ok) endSessions(b.id); save(); return {}; } },
   set100: { role: ['main'], fn: (w, b) => { target(w, b.id).h100 = b.on === true; save(); return {}; } },
   resetPw: { role: ['main', 'master'], fn: async (w, b) => { const u = target(w, b.id); u.hash = await hash(passOk(b.pw), u.salt); endSessions(b.id); save(); return {}; } },
-  delUser: { role: ['main', 'master'], fn: (w, b) => { target(w, b.id); delete db.users[b.id]; endSessions(b.id); db.rooms.forEach(r => { if (r.st === 'wait') { r.in = r.in.filter(p => p.id !== b.id); r.inv = r.inv.filter(i => i !== b.id); } }); save(); return {}; } },
+  delUser: { role: ['main', 'master'], fn: (w, b) => { dropPhoto(target(w, b.id)); delete db.users[b.id]; endSessions(b.id); db.rooms.forEach(r => { if (r.st === 'wait') { r.in = r.in.filter(p => p.id !== b.id); r.inv = r.inv.filter(i => i !== b.id); } }); save(); return {}; } },
   // ---- main only: odds, prizes, PK, pictures
   saveBox: { role: ['main'], fn: (w, b) => {
     const x = b.box || {}, old = db.boxes.find(o => o.id === x.id);
@@ -660,10 +668,15 @@ const API = {
     closeStale();
     save(); return { shop: shop(w.u) };
   } },
+  avatars: { fn: () => ({ l: db.avs }) },
+  setAvatar: { fn: (w, b) => {
+    let av = ''; const p = String(b.p || ''), was = w.u.av;
+    if (b.data) av = 'u' + jpg(b.data, 150e3); else if (/^p\d{1,2}$/.test(p) || p[0] === 's' && db.avs.includes(p.slice(1))) av = p; else if (p) throw new Bad('这张图片不能用，请换一张');
+    if (was !== av) dropPhoto(w.u); w.u.av = av; save(); return { me: me(w.id, w.u) };
+  } },
+  saveAvatars: { role: ['main'], fn: (w, b) => { const l = [...new Set((Array.isArray(b.l) ? b.l : []).map(String))]; if (l.length > 40 || !l.every(i => /^[0-9a-f]{24}$/.test(i) && fs.existsSync(path.join(IMG, i + '.jpg')))) throw new Bad('这张图片不能用，请换一张'); db.avs = l; save(); return { l }; } },
   upload: { role: ['main'], fn: (w, b) => {
-    const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(b.data || ''), buf = m && Buffer.from(m[1], 'base64');
-    if (!buf || buf.length > 600e3 || buf[0] !== 0xff || buf[1] !== 0xd8) throw new Bad('这张图片不能用，请换一张');
-    const id = crypto.randomBytes(12).toString('hex'); fs.writeFileSync(path.join(IMG, id + '.jpg'), buf); return { id };
+return { id: jpg(b.data, 600e3) };
   } }
 };
 

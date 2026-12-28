@@ -592,6 +592,62 @@ async function openGroupAdmin() {
   show(`<h2>社群</h2><label class="f">WhatsApp 群组链接<input id="qW" inputmode="url" placeholder="https://" value="${esc(p.wa)}"></label><label class="f">Telegram 群组链接<input id="qG" inputmode="url" placeholder="https://" value="${esc(p.tg)}"></label><div class="res" id="qM"></div><div class="row"><button class="btn alt" id="qX">返回</button><button class="btn" id="qK">保存</button></div>`);
   $('qX').onclick = openPanel; $('qK').onclick = () => pkSave({ wa: $('qW').value, tg: $('qG').value }, $('qM'));
 }
+// own cartoon faces for the avatars, drawn for Luxora
+const TOONS = (() => {
+  const eye = (x, y, r = 7, c = '#1b1430') => `<ellipse cx="${x}" cy="${y}" rx="${r * .86}" ry="${r}" fill="${c}"/><circle cx="${x + r * .28}" cy="${y - r * .36}" r="${r * .32}" fill="#fff"/><circle cx="${x - r * .3}" cy="${y + r * .4}" r="${r * .16}" fill="#fff" opacity=".8"/>`;
+  const eyes = (y, d = 15, r = 7, c) => eye(50 - d, y, r, c) + eye(50 + d, y, r, c), blush = (y, d = 25, c = '#ff7d8e') => `<ellipse cx="${50 - d}" cy="${y}" rx="5.500" ry="3.200" fill="${c}" opacity=".55"/><ellipse cx="${50 + d}" cy="${y}" rx="5.500" ry="3.200" fill="${c}" opacity=".55"/>`;
+  const smile = (y, w = 6, c = '#1b1430') => `<path d="M${50 - w} ${y}q${w} ${w} ${w * 2} 0" fill="none" stroke="${c}" stroke-width="2.600" stroke-linecap="round"/>`, bg = (a, b) => `<rect width="100" height="100" fill="${a}"/><circle cx="50" cy="56" r="45" fill="${b}"/>`;
+  const L = [
+    // fox in a scarf
+    bg('#2f6f6a', '#3f8d85') + '<path d="M20 20l22 14-18 22zM80 20L58 34l18 22z" fill="#f08a2e"/><path d="M25 28l11 8-9 10zM75 28l-11 8 9 10z" fill="#4a2412"/><path d="M50 30c22 0 32 14 32 27S66 82 50 82 18 70 18 57s10-27 32-27z" fill="#f6983c"/><path d="M19 58c8-3 20 2 31 12 11-10 23-15 31-12 0 14-15 24-31 24S19 72 19 58z" fill="#fff4e4"/>' + eyes(56, 17) + '<ellipse cx="50" cy="66" rx="4.500" ry="3.400" fill="#1b1430"/>' + smile(71, 5) + '<path d="M22 80q28 14 56 0v20H22z" fill="#d3263c"/><path d="M62 88h12v12H62z" fill="#a81a2e"/>',
+    // cat with headphones
+    bg('#5b3b8c', '#7651ad') + '<path d="M22 24l20 10-16 16zM78 24L58 34l16 16z" fill="#3a3850"/><path d="M27 30l9 5-8 8zM73 30l-9 5 8 8z" fill="#ff9fb2"/><ellipse cx="50" cy="60" rx="31" ry="27" fill="#4a4866"/><path d="M50 33l-4 13h8zM38 35l1 9 5-1zM62 35l-1 9-5-1z" fill="#2f2d43"/>' + eyes(59, 14, 8, '#1a1626') + '<circle cx="36" cy="59" r="8" fill="none" stroke="#ffd75e" stroke-width="2.400"/><circle cx="64" cy="59" r="8" fill="none" stroke="#ffd75e" stroke-width="2.400"/><path d="M47 68h6l-3 3.500z" fill="#ff9fb2"/><path d="M43 73q3.500 4 7 0 3.500 4 7 0" fill="none" stroke="#e9e4ff" stroke-width="2.200" stroke-linecap="round"/><path d="M17 60C14 18 86 18 83 60" fill="none" stroke="#f3f0ff" stroke-width="5"/><rect x="10" y="50" width="14" height="24" rx="7" fill="#ff4d6d"/><rect x="76" y="50" width="14" height="24" rx="7" fill="#ff4d6d"/>',
+    // little robot
+    bg('#1d4e89', '#2d6cb5') + '<path d="M50 16v14" stroke="#cfd9e6" stroke-width="4"/><circle cx="50" cy="14" r="6" fill="#ffb52e"/><rect x="11" y="48" width="10" height="20" rx="4" fill="#ffb52e"/><rect x="79" y="48" width="10" height="20" rx="4" fill="#ffb52e"/><rect x="19" y="28" width="62" height="54" rx="17" fill="#e6edf5"/><rect x="26" y="38" width="48" height="32" rx="12" fill="#14253b"/><rect x="35" y="46" width="8" height="13" rx="4" fill="#5ff2e4"/><rect x="57" y="46" width="8" height="13" rx="4" fill="#5ff2e4"/><path d="M44 62q6 4 12 0" fill="none" stroke="#5ff2e4" stroke-width="2.600" stroke-linecap="round"/><path d="M32 82h36v18H32z" fill="#b9c6d6"/><circle cx="50" cy="92" r="4" fill="#ff4d6d"/>',
+    // panda with a cap
+    bg('#c5304a', '#dd4a62') + '<circle cx="24" cy="38" r="11" fill="#231f2e"/><circle cx="76" cy="38" r="11" fill="#231f2e"/><ellipse cx="50" cy="61" rx="33" ry="28" fill="#fffdf8"/><ellipse cx="34" cy="60" rx="10.500" ry="12" fill="#231f2e" transform="rotate(22 34 60)"/><ellipse cx="66" cy="60" rx="10.500" ry="12" fill="#231f2e" transform="rotate(-22 66 60)"/><circle cx="35.500" cy="59" r="4.600" fill="#fff"/><circle cx="64.500" cy="59" r="4.600" fill="#fff"/><circle cx="36" cy="60" r="2.800" fill="#231f2e"/><circle cx="64" cy="60" r="2.800" fill="#231f2e"/><ellipse cx="50" cy="69" rx="4.500" ry="3.200" fill="#231f2e"/>' + smile(74, 5) + '<path d="M22 42C24 16 76 16 78 42c-18-7-38-7-56 0z" fill="#2b59c3"/><path d="M50 34c18 0 32 5 37 12-22-5-52-6-66-3 6-6 16-9 29-9z" fill="#1d3f8f"/><circle cx="50" cy="24" r="3" fill="#ffd75e"/>',
+    // ghost with a flame
+    bg('#231942', '#3b2a68') + '<path d="M50 4c4 7 11 9 9 17-1 5-5 7-9 7s-9-3-9-8c0-4 3-6 4-9 2 2 3 3 3 5 3-3 3-7 2-12z" fill="#7be0ff"/><path d="M20 92V56c0-19 13-31 30-31s30 12 30 31v36l-10-7-10 8-10-8-10 8-10-8z" fill="#f4f1ff"/>' + eyes(54, 13, 8, '#2a1d52') + blush(66, 23, '#b49bff') + '<ellipse cx="50" cy="69" rx="5" ry="6" fill="#2a1d52"/><path d="M47 72q3-3 6 0-3 4-6 0z" fill="#ff7d9c"/>',
+    // rabbit astronaut
+    bg('#10233f', '#1d3a63') + '<g fill="#ffe28a"><circle cx="12" cy="20" r="1.800"/><circle cx="88" cy="28" r="1.500"/><circle cx="84" cy="10" r="2"/><circle cx="16" cy="70" r="1.500"/></g><path d="M38 34C30 6 42 0 46 30zM62 34C70 6 58 0 54 30z" fill="#fff"/><path d="M40 30c-4-14 0-18 3-2zM60 30c4-14 0-18-3-2z" fill="#ffb3c1"/><circle cx="50" cy="60" r="33" fill="#dfe8f2"/><circle cx="50" cy="59" r="26" fill="#fff"/>' + eyes(58, 11, 6.5) + blush(67, 17) + '<path d="M48 65h4l-2 2.500z" fill="#ff7d8e"/>' + smile(70, 4) + '<path d="M29 48q6-13 19-15" fill="none" stroke="#9fd4ff" stroke-width="4" stroke-linecap="round" opacity=".9"/><circle cx="50" cy="59" r="26" fill="#8ecbff" opacity=".14"/><path d="M26 86h48v14H26z" fill="#ff8a3c"/>',
+    // tiger
+    bg('#0f6b4f', '#178a66') + '<circle cx="25" cy="34" r="11" fill="#f5a623"/><circle cx="75" cy="34" r="11" fill="#f5a623"/><circle cx="25" cy="34" r="5.500" fill="#5a2c12"/><circle cx="75" cy="34" r="5.500" fill="#5a2c12"/><ellipse cx="50" cy="59" rx="34" ry="30" fill="#ffb833"/><path d="M47 30h6l-3 14zM36 32l5 1 0 10zM64 32l-5 1 0 10zM16 54l13 3-13 3zM84 54l-13 3 13 3zM18 67l12 0-10 6zM82 67l-12 0 10 6z" fill="#3a1d10"/><ellipse cx="50" cy="73" rx="16" ry="11" fill="#fff6e3"/>' + eyes(56, 14) + '<path d="M45 65h10l-5 5.500z" fill="#e0526a"/><path d="M42 74q4 4 8 0 4 4 8 0" fill="none" stroke="#3a1d10" stroke-width="2.400" stroke-linecap="round"/><path d="M44 77l2 4 2-3zM56 77l-2 4-2-3z" fill="#fff"/>',
+    // little dragon
+    bg('#8c2f1b', '#b0452a') + '<path d="M30 34C20 28 18 16 24 10c2 9 8 12 14 16zM70 34c10-6 12-18 6-24-2 9-8 12-14 16z" fill="#ffd75e"/><path d="M50 14l6 12H44z" fill="#f5733c"/><path d="M50 26c21 0 33 13 33 30 0 16-13 28-33 28S17 72 17 56c0-17 12-30 33-30z" fill="#2fae8f"/><path d="M28 66c4-7 12-9 22-9s18 2 22 9c0 11-10 18-22 18s-22-7-22-18z" fill="#c9f3d8"/>' + eyes(48, 17, 8) + '<circle cx="43" cy="65" r="2" fill="#1f6d5a"/><circle cx="57" cy="65" r="2" fill="#1f6d5a"/><path d="M38 72q12 8 24 0" fill="none" stroke="#1f6d5a" stroke-width="2.600" stroke-linecap="round"/><path d="M42 74l2.500 5 2.500-3.500z" fill="#fff"/><path d="M15 58L4 50l3 11-5 6 14 1zM85 58l11-8-3 11 5 6-14 1z" fill="#ffb03a"/>',
+    // frog king
+    bg('#4b2e83', '#6643a8') + '<circle cx="30" cy="40" r="14" fill="#63c24c"/><circle cx="70" cy="40" r="14" fill="#63c24c"/><ellipse cx="50" cy="62" rx="36" ry="25" fill="#74d35b"/><circle cx="30" cy="39" r="9.500" fill="#fff"/><circle cx="70" cy="39" r="9.500" fill="#fff"/>' + eye(31, 40, 6) + eye(69, 40, 6) + blush(63, 25) + '<path d="M29 65q21 15 42 0" fill="none" stroke="#256b22" stroke-width="3" stroke-linecap="round"/><path d="M36 28l-3-18 9 7 8-12 8 12 9-7-3 18z" fill="#ffd040" stroke="#c98a12" stroke-width="1.500"/><circle cx="50" cy="21" r="3" fill="#e2304c"/>',
+    // shark hood
+    bg('#0c7489', '#1593ac') + '<path d="M50 4c8 6 11 12 11 20H42c0-8 3-14 8-20z" fill="#41617f"/><path d="M50 18c25 0 37 18 37 42v40H13V60c0-24 12-42 37-42z" fill="#557a9d"/><path d="M50 32c17 0 26 12 26 27S66 86 50 86 24 74 24 59s9-27 26-27z" fill="#ffe2c7"/><path d="M24 54c3-14 12-22 26-22s23 8 26 22l-6-7-5 7-5-9-5 8-5-9-5 9-5-8-5 9-5-7z" fill="#fff"/><path d="M34 50c4-6 9-7 14-6M66 50c-4-6-9-7-14-6" stroke="#4a2a18" stroke-width="0" fill="none"/>' + eyes(63, 11, 6.5, '#3a2114') + blush(71, 18) + smile(74, 5, '#8a3b2a') + '<circle cx="24" cy="32" r="3.600" fill="#14202c"/><circle cx="76" cy="32" r="3.600" fill="#14202c"/>',
+    // octopus
+    bg('#f0a202', '#f8bb3c') + '<path d="M20 74c-8 2-12 12-6 16 5 3 7-3 12-5M80 74c8 2 12 12 6 16-5 3-7-3-12-5M34 80c-4 8-4 14 2 16M66 80c4 8 4 14-2 16" fill="none" stroke="#d9417b" stroke-width="9" stroke-linecap="round"/><path d="M50 14c22 0 33 16 33 35 0 18-11 34-33 34S17 67 17 49c0-19 11-35 33-35z" fill="#ef5b93"/><g fill="#ff94ba"><circle cx="32" cy="29" r="4.500"/><circle cx="42" cy="22" r="2.800"/><circle cx="70" cy="33" r="3.500"/></g><circle cx="36" cy="53" r="11" fill="#fff"/><circle cx="64" cy="53" r="11" fill="#fff"/>' + eye(37, 54, 7) + eye(63, 54, 7) + '<ellipse cx="50" cy="70" rx="5" ry="4" fill="#8d1f4c"/>',
+    // star visitor
+    bg('#33185c', '#4d2787') + '<path d="M40 28Q38 16 30 14M60 28q2-12 10-14" fill="none" stroke="#4fa3e8" stroke-width="4" stroke-linecap="round"/><path d="M29 6l2.400 5 5.500.700-4 3.800 1 5.500-4.900-2.700-4.900 2.700 1-5.500-4-3.800 5.500-.7zM71 6l2.400 5 5.500.700-4 3.800 1 5.500-4.900-2.700-4.900 2.700 1-5.500-4-3.800 5.500-.7z" fill="#ffe15a"/><path d="M50 26c22 0 35 11 35 27 0 17-16 31-35 31S15 70 15 53c0-16 13-27 35-27z" fill="#7cc7ff"/><path d="M24 40q8-9 20-9" fill="none" stroke="#c9e9ff" stroke-width="4" stroke-linecap="round"/><g fill="#3f86c9"><circle cx="46" cy="38" r="1.800"/><circle cx="52" cy="35" r="1.800"/><circle cx="57" cy="39" r="1.800"/></g>' + eyes(56, 17, 9.5, '#241347') + blush(68, 25, '#ff8fc0') + '<path d="M43 70q7 8 14 0z" fill="#241347"/><path d="M34 82h32v18H34z" fill="#ff5fa2"/>'
+  ];
+  return L.map(s => `<svg viewBox="0 0 100 100" aria-hidden="true">${s}</svg>`);
+})();
+// what is in the round frame: a cartoon, a picture, or the first letter of the name
+const avPic = v => v[0] === 'p' && TOONS[v.slice(1) - 1] || (v[0] === 's' || v[0] === 'u' ? `<img src="/img/${esc(v.slice(1))}" alt="">` : '');
+const avBox = v => `<div class="ava avI" data-raw>${avPic(v || '') || first(ME.name)}</div>`;
+// a photo becomes a small square of its middle
+async function square(file) {
+  const u = URL.createObjectURL(file), i = new Image(); try { i.src = u; await new Promise((ok, no) => { i.onload = ok; i.onerror = no; }); const m = Math.min(i.naturalWidth, i.naturalHeight), c = document.createElement('canvas'); c.width = c.height = 320; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 320, 320); g.drawImage(i, (i.naturalWidth - m) / 2, (i.naturalHeight - m) / 2, m, m, 0, 0, 320, 320); return c.toDataURL('image/jpeg', .85); } finally { URL.revokeObjectURL(u); }
+}
+async function openAvatar() {
+  let l = []; try { l = (await api('avatars')).l; } catch (e) { return fail(e); } if (!ME) return;
+  const all = [...l.map(i => 's' + i), ...TOONS.map((_, i) => 'p' + (i + 1))];
+  show(`${pageTop('换头像')}<div class="avN">${avBox(ME.av)}</div><div class="avU"><label class="btn">拍照<input type="file" accept="image/*" capture="user" id="avC"></label><label class="btn alt">从相册选<input type="file" accept="image/*" id="avF"></label></div><div class="sub avT">自己的照片只有你看得到。</div>
+    <h3>选一个卡通</h3><div class="avG">${all.map(v => `<button data-av="${v}" class="avI ${v === ME.av ? 'on' : ''}">${avPic(v)}</button>`).join('')}<button data-av="" class="avI ${ME.av ? '' : 'on'}"><b data-raw>${first(ME.name)}</b></button></div>`, true); $('pgX').onclick = goBack;
+  let run = false; const set = async b => { if (run) return; run = true; try { apply(await api('setAvatar', b)); openAcc(); tip('头像换好了'); } catch (e) { fail(e); } run = false; };
+  document.querySelectorAll('[data-av]').forEach(b => b.onclick = () => set({ p: b.dataset.av }));
+  ['avC', 'avF'].forEach(k => $(k).onchange = async () => { const f = $(k).files[0]; if (!f || run) return; let d; try { d = await square(f); } catch (e) { $(k).value = ''; return say('这张图片不能用，请换一张'); } set({ data: d }); });
+}
+async function openAvAdmin() {
+  let l; try { l = (await api('avatars')).l; } catch (e) { return fail(e); } editing = true;
+  show(`<h2>头像图片</h2><div class="d">放在这里的图片，全部玩家换头像时都可以选，最多 40 张。请用你有权用的图片。</div><div class="avG">${l.map(i => `<div class="avI"><img src="/img/${esc(i)}" alt=""><button class="btn" data-x="${esc(i)}" aria-label="删除">×</button></div>`).join('')}</div>${l.length ? '' : '<div class="sub">还没有放图片。玩家现在可以选 12 个 Luxora 卡通。</div>'}<div class="res" id="avM"></div><div class="row"><button class="btn alt" id="avX">返回</button><label class="btn avL">加图片<input type="file" accept="image/*" multiple id="avA"></label></div>`);
+  const put = async n => { await api('saveAvatars', { l: n }); openAvAdmin(); };
+  $('avX').onclick = openPanel; document.querySelectorAll('[data-x]').forEach(b => twice(b, '删除？', () => put(l.filter(i => i !== b.dataset.x)).catch(fail)));
+  $('avA').onchange = async () => { const fs = [...$('avA').files].slice(0, 40 - l.length); if (!fs.length) { if (l.length >= 40) $('avM').textContent = '最多 40 张'; return; } $('avM').textContent = '上传中…'; const n = [...l]; let bad = 0; for (const f of fs) try { n.push((await api('upload', { data: await square(f) })).id); } catch (e) { bad++; } try { await put(n); } catch (e) { return fail(e); } if (bad) say(`有 ${bad} 张不能用`); };
+}
 // level: one draw is one XP; it is only for show and gives nothing
 const lvAt = l => 5 * l * (l + 1); // XP at which level l is finished
 function level() { const xp = Object.values(ME.stats).reduce((s, x) => s + (x.total || 0), 0); let l = 1; while (xp >= lvAt(l)) l++; return { xp, l, lo: lvAt(l - 1), hi: lvAt(l) }; }
@@ -600,7 +656,7 @@ const aic = k => `<svg viewBox="0 0 24 24">${AIC[k]}</svg>`;
 function openAcc() {
   if (!ME) return askLogin(); fromAcc = false; const v = level(), kept = ME.bag.filter(b => b.safe).length;
   const btn = (k, id, t, n) => `<button id="${id}">${aic(k)}<span>${t}</span>${n ? `<i class="dot">${n}</i>` : ''}</button>`;
-  show(`<div class="mH"><div class="mU"><div class="ava" data-raw>${first(ME.name)}</div><div><h2 data-raw>${esc(ME.name)}</h2><span class="mI">用户名：${esc(ME.id)} · ${{ main: 'Main', master: 'Master', user: '玩家' }[ME.role]}</span></div></div>
+  show(`<div class="mH"><div class="mU"><button id="mAv" aria-label="换头像">${avBox(ME.av)}<i><svg viewBox="0 0 24 24"><path d="M4 8h3.500l1.500-2.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg></i></button><div><h2 data-raw>${esc(ME.name)}</h2><span class="mI">用户名：${esc(ME.id)} · ${{ main: 'Main', master: 'Master', user: '玩家' }[ME.role]}</span></div></div>
       <div class="mL"><div class="li"><b class="mB" data-raw>Lv ${v.l}</b><span>还差 ${v.hi - v.xp} XP 升级</span></div><div class="mP"><i style="width:${(v.xp - v.lo) / (v.hi - v.lo) * 100}%"></i></div><div class="li"><b data-raw>${v.xp} XP</b><small>抽 1 次得 1 XP</small><b data-raw>${v.hi} XP</b></div></div></div>
     <div class="mG"><span>我的积分</span><strong>${fmt(ME.pts)}</strong><div><button class="btn" id="mDay">每日盲盒</button><button class="btn alt" id="mRain">红包</button></div></div>
     <div class="m2"><button id="mInv"><b>邀请好友 ›</b><span>一起来玩</span></button><button id="accBag"><b>我的仓库 ›</b><strong>${ME.bag.length} 件</strong></button></div>
@@ -608,7 +664,7 @@ function openAcc() {
     <div class="sub mE">只用虚拟积分，不能提现</div>`, true); $('modal').classList.add('mine'); navAt('acc'); again = openAcc;
   const go = (id, f) => { $(id).onclick = () => { fromAcc = true; f(); }; }, tab = cat => () => { hide(); const t = document.querySelector(`[data-c="${cat}"]`); if (t) t.click(); scrollTo(0, 0); };
   go('mDay', () => $('pkDay').onclick()); go('mRain', () => $('pkRain').onclick()); go('mInv', () => $('pkInv').onclick()); go('mGrp', () => $('pkGrp').onclick());
-  go('mLog', openMyLog); go('mTop', openTop); go('mSet', openSet); $('accBag').onclick = () => openBag(); $('mSafe').onclick = () => openBag(true); $('mAll').onclick = () => openFeed(); $('mApp').onclick = () => $('installBtn').onclick(); $('mTr').onclick = tab('交易'); $('mPk').onclick = tab('卡牌');
+  go('mLog', openMyLog); go('mTop', openTop); go('mSet', openSet); go('mAv', openAvatar); $('accBag').onclick = () => openBag(); $('mSafe').onclick = () => openBag(true); $('mAll').onclick = () => openFeed(); $('mApp').onclick = () => $('installBtn').onclick(); $('mTr').onclick = tab('交易'); $('mPk').onclick = tab('卡牌');
 }
 $('accBtn').onclick = openAcc;
 async function openMyLog() {
@@ -817,9 +873,9 @@ function openPanel() {
   const card = (id, t, d) => `<button class="btn alt pn" id="${id}">${t}<span>${d}</span></button>`;
   show(`<h2>后台 · Main</h2><div class="d">你是最高级，全部都可以控制。</div>
     ${ME.noVolume ? '<div class="warn">还没有加 Volume：每次更新，户口、积分和设置都会清空。请在 Railway 给 luxora 加 Volume，路径填 /data。</div>' : ''}
-    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnZ', '安全', '谁登录了 Main、谁试错密码')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnF', '节日气氛', '圣诞、新年、开斋节、屠妖节等，自动换装饰')}${card('pnQ', '红包', '创建红包：几点开、多少积分、几个人')}${card('pnD', '每日盲盒', '添加奖品、图片、机率')}${card('pnW', '社群', 'WhatsApp 和 Telegram 群组链接')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
+    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnZ', '安全', '谁登录了 Main、谁试错密码')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnF', '节日气氛', '圣诞、新年、开斋节、屠妖节等，自动换装饰')}${card('pnQ', '红包', '创建红包：几点开、多少积分、几个人')}${card('pnD', '每日盲盒', '添加奖品、图片、机率')}${card('pnW', '社群', 'WhatsApp 和 Telegram 群组链接')}${card('pnA', '头像图片', '放图片给玩家选来做头像')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
     <div class="row"><button class="btn alt" id="pnS">给自己加 100 积分</button><button class="btn alt" id="pnX">关闭</button></div>`);
-  $('pnZ').onclick = openSec; $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnF').onclick = openFest; $('pnQ').onclick = openRainAdmin; $('pnD').onclick = openDayAdmin; $('pnW').onclick = openGroupAdmin; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = () => openPkAdmin(); $('pnX').onclick = hide;
+  $('pnZ').onclick = openSec; $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnF').onclick = openFest; $('pnQ').onclick = openRainAdmin; $('pnD').onclick = openDayAdmin; $('pnW').onclick = openGroupAdmin; $('pnA').onclick = openAvAdmin; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = () => openPkAdmin(); $('pnX').onclick = hide;
   $('pnS').onclick = async () => { try { await api('points', { id: 'main', n: 100 }); apply(await api('me')); } catch (e) { fail(e); } };
 }
 async function openSec() {
@@ -1177,7 +1233,7 @@ setInterval(refresh, 30000); document.addEventListener('visibilitychange', refre
 
 // ---------- prize pictures: a plain white backdrop inside the photo is cleared, so the tile's own colour (white by day, black at night) shows
 // only backdrop joined to the edge goes; pictures that fill their frame, like cards, and covers stay as they are
-const CUT = new Map(), cutId = i => { const m = /\/img\/([^/?#]+)$/.exec(i.getAttribute('src') || ''); return m && !i.closest('.art,.pki') ? m[1] : ''; };
+const CUT = new Map(), cutId = i => { const m = /\/img\/([^/?#]+)$/.exec(i.getAttribute('src') || ''); return m && !i.closest('.art,.pki,.avI') ? m[1] : ''; };
 function clearBack(img) {
   const k = Math.min(1, 640 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k); if (w < 8 || h < 8) return null;
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
