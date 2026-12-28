@@ -163,7 +163,7 @@ function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main',
 const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { total: c.total }]));
 // the daily box opens again 24 hours after the last time; someone who opened it before this rule waits until midnight, as promised then
 const dayNext = u => u.dayAt ? u.dayAt + 864e5 : u.daily === today() ? slotAt(dayAt(1), 0) : 0;
-const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, pkd: pkToday(u), inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, daily: dayNext(u) > Date.now(), dayNext: dayNext(u), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
+const me = (id, u) => ({ id, name: u.name, role: u.role, pts: u.pts, zr: !!u.zr, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, pkd: pkToday(u), inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, daily: dayNext(u) > Date.now(), dayNext: dayNext(u), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
 // weights and counts go to main only; everyone else gets the real chance
 // the latest SP wins of real players, names half hidden
 if (!db.wins) db.wins = [];
@@ -333,7 +333,7 @@ function target(who, id) { // an account that `who` may manage
 }
 const endSessions = (id, but) => { for (const [k, s] of Object.entries(db.sessions)) if (s.id === id && k !== but) delete db.sessions[k]; };
 const passOk = p => { if (typeof p !== 'string' || p.length < 6 || p.length > 100) throw new Bad('密码最少 6 个字'); return p; };
-const row = (id, u) => ({ id, name: u.name, role: u.role, ok: u.ok, pts: u.pts, by: u.by, log: (u.log || []).slice(0, 5) });
+const row = (id, u) => ({ id, name: u.name, role: u.role, ok: u.ok, pts: u.pts, by: u.by, zr: !!u.zr, log: (u.log || []).slice(0, 5) });
 
 // ---------- red packets, daily box, group links (virtual points only)
 // a red packet opens every day at its own time (Malaysia time) for as long as Main set; as soon as enough players joined, its points are split at random
@@ -559,6 +559,9 @@ const API = {
   } },
   resetPw: { role: ['main', 'senior', 'master'], fn: async (w, b) => { const u = target(w, b.id); u.hash = await hash(passOk(b.pw), u.salt); endSessions(b.id); save(); return {}; } },
   delUser: { role: ['main', 'senior', 'master'], fn: (w, b) => { const u = target(w, b.id); if (u.role === 'master' && Object.values(db.users).some(x => x.by === b.id)) throw new Bad('这个 Master 还有用户，先删掉他开的用户'); delete db.users[b.id]; delete db.ledger.books[b.id]; endSessions(b.id); db.rooms.forEach(r => { if (r.st === 'wait') { r.in = r.in.filter(p => p.id !== b.id); r.inv = r.inv.filter(i => i !== b.id); } }); save(); return {}; } },
+  // a player asks his upline to turn his points into gifts and set them to zero (the upline does it)
+  requestZero: { role: ['user'], fn: (w, b) => { w.u.zr = Date.now(); save(); return { me: me(w.id, w.u) }; } },
+  cancelZero: { role: ['user'], fn: (w, b) => { delete w.u.zr; save(); return { me: me(w.id, w.u) }; } },
   // ---- a player's points become prizes and go to zero. Who may do it: Main any, Senior Master his Masters and their users, Master his users
   exchange: { role: ['main', 'senior', 'master'], fn: (w, b) => {
     const u = target(w, b.id), id = String(b.id), gift = txt(b.gift, 40);
@@ -567,7 +570,7 @@ const API = {
     db.exch.unshift({ id: crypto.randomBytes(4).toString('hex'), date: today(), who: id, name: u.name, up: u.by, by: w.u.name || w.id, gift, principal, won, total });
     db.exch = db.exch.slice(0, 500);
     u.log = [{ at: Date.now(), n: -total, by: w.id, gift }, ...(u.log || [])].slice(0, 50);
-    u.pts = 0; u.given = 0; save(); return { pts: 0 };
+    u.pts = 0; u.given = 0; delete u.zr; save(); return { pts: 0 };
   } },
   // ---- the daily ledger: each account keeps its own. You see your own, and the ones under you (Main sees all)
   ledger: { role: ['main', 'senior', 'master'], fn: (w, b) => {

@@ -488,8 +488,11 @@ $('accBtn').onclick = () => {
   show(`<div style="text-align:center"><div class="ava" data-raw>${first(ME.name)}</div><h2>${esc(ME.name)}</h2><div class="d">用户名：${esc(ME.id)} · ${{ main: 'Main', senior: 'Senior Master', master: 'Master', user: '玩家' }[ME.role]}<br>只用虚拟积分，不能提现</div></div>
     <div class="ac" style="background:var(--yellow);color:#17141f"><div>我的积分<strong>${fmt(ME.pts)}</strong></div></div>
     <div class="ac"><div>我的仓库<strong>${ME.bag.length} 件</strong></div><button class="btn alt" id="accBag">打开仓库</button></div>
+    <div class="row">${ME.role === 'user' ? (ME.zr ? '<button class="btn alt" id="zrC">已申请换奖品，等上级处理（取消）</button>' : '<button class="btn alt" id="zrQ">申请换奖品（归零）</button>') : ''}</div>
     <div class="row">${ME.role === 'main' ? '' : '<button class="btn alt" id="chpw">改密码</button>'}<button class="btn alt" id="logout">登出</button><button class="btn alt" id="aX">关闭</button></div>`, true); navAt('acc'); again = () => $('accBtn').click();
   $('aX').onclick = hide; $('accBag').onclick = () => openBag();
+  if ($('zrQ')) $('zrQ').onclick = async () => { try { apply(await api('requestZero')); $('accBtn').click(); } catch (e) { fail(e); } };
+  if ($('zrC')) $('zrC').onclick = async () => { try { apply(await api('cancelZero')); $('accBtn').click(); } catch (e) { fail(e); } };
   $('logout').onclick = async () => { try { await api('logout'); location.reload(); } catch (e) { fail(e); } };
   if ($('chpw')) $('chpw').onclick = () => {
     show(`<h2>改密码</h2><label class="f">旧密码<input id="op" type="password"></label><label class="f">新密码（最少 6 个字）<input id="np" type="password"></label><div class="row"><button class="btn alt" id="cX">取消</button><button class="btn" id="cOk">保存</button></div>`);
@@ -696,7 +699,7 @@ async function openUsers(role) {
     <div class="pr"><label class="f">用户名（3 到 20 个英文字母或数字）<input id="uId" autocomplete="off" autocapitalize="off" autocorrect="off"></label><label class="f">名字<input id="uName" maxlength="20" autocomplete="off"></label><label class="f">密码（最少 6 个字，开好后给他）<input id="uPw" autocomplete="off" autocapitalize="off"></label>
       <label class="f">多放多少积分（新户口已送 5）<input id="uPts" inputmode="decimal" value="0"></label><div class="row"><button class="btn" id="uAdd">开户口</button></div></div>
     <h2 style="margin:16px 0 8px">全部户口 (${list.length})</h2>
-    ${list.map(u => `<div class="pr" data-u="${esc(u.id)}"><b style="font-size:16px">${esc(u.name)}</b>${u.ok ? '' : '（已停用）'}<div class="sub">用户名：${esc(u.id)}${main && u.by !== 'main' ? ' · 由 ' + esc(u.by) + ' 开' : ''}</div><div style="margin:4px 0 8px"><span>现在有</span> <b>${fmt(u.pts)}</b> <span>积分</span><div class="sub">${u.log.slice(0, 3).map(l => new Date(l.at).toLocaleDateString(LANG === 'en' ? 'en-GB' : 'zh-CN', { month: 'numeric', day: 'numeric' }) + ' ' + (l.n > 0 ? '+' : '') + l.n + '（' + esc(l.by) + '）').join(LANG === 'en' ? ', ' : '、')}</div></div>
+    ${list.map(u => `<div class="pr" data-u="${esc(u.id)}"><b style="font-size:16px">${esc(u.name)}</b>${u.ok ? '' : '（已停用）'}${u.zr ? '<span class="neg">（要求归零）</span>' : ''}<div class="sub">用户名：${esc(u.id)}${main && u.by !== 'main' ? ' · 由 ' + esc(u.by) + ' 开' : ''}</div><div style="margin:4px 0 8px"><span>现在有</span> <b>${fmt(u.pts)}</b> <span>积分</span><div class="sub">${u.log.slice(0, 3).map(l => new Date(l.at).toLocaleDateString(LANG === 'en' ? 'en-GB' : 'zh-CN', { month: 'numeric', day: 'numeric' }) + ' ' + (l.n > 0 ? '+' : '') + l.n + '（' + esc(l.by) + '）').join(LANG === 'en' ? ', ' : '、')}</div></div>
       <div class="ln"><input class="am" inputmode="decimal" placeholder="积分"><button class="btn" data-a="1">放分</button><button class="btn alt" data-a="-1">扣分</button></div>
       <div class="ln"><input class="np" placeholder="新密码" autocomplete="off" autocapitalize="off"><button class="btn alt" data-a="pw">改密码</button></div>
       <div class="ln"><input class="gf" placeholder="换了什么礼物（可不填）"><button class="btn alt" data-a="ex">全部换奖品（归零）</button></div>
