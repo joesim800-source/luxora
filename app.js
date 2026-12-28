@@ -109,9 +109,9 @@ async function openFest() {
   $('feOk').onclick = async () => { try { apply(await api('saveFest', { mode: $('feM').value, items: all.map(read) })); openPanel(); say('保存好了。'); } catch (e) { fail(e); } };
 }
 function apply(j) {
+  if ('me' in j) ME = j.me; // first, what is drawn below depends on it
   if (j.shop) { SHOP = j.shop; paintFest(); renderGrid(); if (!busy) paintBox(); }
   if ('me' in j) {
-    ME = j.me;
     if (ME) {
       const key = 'luxora-given-' + ME.id; let old = null;
       try { old = localStorage.getItem(key); localStorage.setItem(key, ME.given); } catch (e) {}
@@ -262,7 +262,7 @@ function openBox(id) {
     <div class="bxP"><div class="bxT">一共 <b id="tot">${b.st.total}</b> 抽</div><div class="bxR"><div class="bxO">${['SP', 'A', 'B', 'C'].map(t => `<div><b>${t} 赏</b><span data-tier="${t}">${tierPct(b, t)}</span></div>`).join('')}</div><button class="btn" id="dataBtn">抽奖记录</button></div></div>
     <div class="d">${esc(bd(b))} · 每抽 ${fmt(b.cost)} 积分</div><div class="sub">按下面来抽，抽到的在仓库，可以卖掉换积分。</div>
     <div class="bxG">${[...b.pool].sort((p, q) => RANK[q.t] - RANK[p.t] || (q.bonus || q.sell) - (p.bonus || p.sell)).map(x => `<div class="tile"><div class="tp t${x.t}">${x.t}</div><div class="pw">${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span class="te">${esc(x.e || '🎁')}</span>`}<span class="od" data-od="${esc(x.id)}">${esc(odds(x))}</span></div><div class="tn">${esc(nm(x))}</div><div class="tv">${fmt(x.bonus || x.sell)} 积分</div></div>`).join('')}</div>
-    <div class="bxB"><div class="fsR"><button id="fastBtn" role="switch" aria-label="停止画面"><i></i></button><span>停止画面</span></div>${[1, 3, 5, 10, 100].map(n => `<button class="btn" id="draw${n > 1 ? n : ''}" data-draw="${n}"><b>抽 ${n} 次</b><small>${fmt(b.cost * n)} 积分</small></button>`).join('')}</div>
+    <div class="bxB ${ME && ME.h100 ? 'five' : ''}"><div class="fsR"><button id="fastBtn" role="switch" aria-label="停止画面"><i></i></button><span>停止画面</span></div>${[1, 3, 5, 10, 100].map(n => `<button class="btn" id="draw${n > 1 ? n : ''}" data-draw="${n}" ${n === 100 && !(ME && ME.h100) ? 'hidden' : ''}><b>抽 ${n} 次</b><small>${fmt(b.cost * n)} 积分</small></button>`).join('')}</div>
     <div id="hist" hidden></div>`, true);
   $('close').onclick = hide;
   const armed = document.querySelector('[data-arm]'), paintArm = () => { armed.textContent = arm ? '自动：开' : '自动：关'; armed.classList.toggle('alt', !arm); }; paintArm();
@@ -276,6 +276,7 @@ function openBox(id) {
 // refresh the numbers of the open box; other players' draws change them too
 function paintBox() {
   const b = boxOf(openId); if (!b || !$('dataBtn')) return;
+  if ($('draw100')) { const on = !!(ME && ME.h100); $('draw100').hidden = !on; document.querySelector('.bxB').classList.toggle('five', on); } // main may switch it on or off at any time
   const odds = oddsOf(b); if ($('tot')) $('tot').textContent = b.st.total; document.querySelectorAll('[data-tier]').forEach(e => { e.textContent = tierPct(b, e.dataset.tier); });
   b.pool.forEach(x => { const el = document.querySelector(`[data-od="${x.id}"]`); if (el) el.textContent = odds(x); });
   if ($('hist') && !$('hist').hidden) openHist(b);
@@ -842,7 +843,7 @@ async function openUsers(role) {
     ${list.map(u => `<div class="pr" data-u="${esc(u.id)}"><b style="font-size:16px">${esc(u.name)}</b>${u.ok ? '' : '（已停用）'}<div class="sub">用户名：${esc(u.id)}${main && u.by !== 'main' ? ' · 由 ' + esc(u.by) + ' 开' : ''}</div><div style="margin:4px 0 8px"><span>现在有</span> <b>${fmt(u.pts)}</b> <span>积分</span><div class="sub">${u.log.slice(0, 3).map(l => new Date(l.at).toLocaleDateString(LANG === 'en' ? 'en-GB' : 'zh-CN', { month: 'numeric', day: 'numeric' }) + ' ' + (l.n > 0 ? '+' : '') + l.n + '（' + esc(l.by) + '）').join(LANG === 'en' ? ', ' : '、')}</div></div>
       <div class="ln"><input class="am" inputmode="decimal" placeholder="积分"><button class="btn" data-a="1">放分</button><button class="btn alt" data-a="-1">扣分</button></div>
       <div class="ln"><input class="np" placeholder="新密码" autocomplete="off" autocapitalize="off"><button class="btn alt" data-a="pw">改密码</button></div>
-      <div class="row"><button class="btn alt" data-a="tog">${u.ok ? '停用' : '开通'}</button><button class="btn alt" data-a="del">删除</button></div></div>`).join('') || '<div class="d">还没有户口。</div>'}
+      ${main ? `<div class="mS"><b>抽 100 次</b><button class="btn ${u.h100 ? '' : 'alt'}" data-a="h100">${u.h100 ? '开' : '关'}</button></div>` : ''}<div class="row"><button class="btn alt" data-a="tog">${u.ok ? '停用' : '开通'}</button><button class="btn alt" data-a="del">删除</button></div></div>`).join('') || '<div class="d">还没有户口。</div>'}
     <div class="row">${main ? '' : '<button class="btn" id="uR">数据报表</button>'}<button class="btn alt" id="uX">${main ? '返回' : '关闭'}</button></div>`);
   $('uX').onclick = main ? openPanel : hide; if ($('uR')) $('uR').onclick = () => openReport();
   const run = async (btn, name, body, ok) => { btn.disabled = true; try { await api(name, body); const y = $('modal').scrollTop; await openUsers(role); $('modal').scrollTop = y; if (ok) say(ok); } catch (e) { btn.disabled = false; fail(e); } };
@@ -851,6 +852,7 @@ async function openUsers(role) {
     const id = el.dataset.u, q = a => el.querySelector(`[data-a="${a}"]`);
     ['1', '-1'].forEach(s => q(s).onclick = () => { const n = num(el.querySelector('.am').value); if (!n) return say('请填多少积分。'); run(q(s), 'points', { id, n: n * s }); });
     q('pw').onclick = () => run(q('pw'), 'resetPw', { id, pw: el.querySelector('.np').value }, '密码改好了。');
+    if (q('h100')) q('h100').onclick = () => run(q('h100'), 'set100', { id, on: !list.find(u => u.id === id).h100 });
     q('tog').onclick = () => run(q('tog'), 'toggleUser', { id });
     twice(q('del'), '再按一次删除', b => run(b, 'delUser', { id }));
   });

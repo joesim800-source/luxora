@@ -151,9 +151,11 @@ function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main',
 const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { total: c.total }]));
 // the daily box opens again 24 hours after the last time; someone who opened it before this rule waits until midnight, as promised then
 const dayNext = u => u.dayAt ? u.dayAt + 864e5 : u.daily === today() ? slotAt(dayAt(1), 0) : 0;
-const me = (id, u, tier = tierOf()) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, t: tier(b), ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, pkd: pkToday(u), inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, trd: trNew(id), daily: dayNext(u) > Date.now(), dayNext: dayNext(u), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
+const me = (id, u, tier = tierOf()) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, t: tier(b), ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, pkd: pkToday(u), inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, trd: trNew(id), daily: dayNext(u) > Date.now(), dayNext: dayNext(u), h100: can100(u), ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
 // short sign of what is in a storage (the app works it out the same way): a storage that the phone already has is not sent again
 function bagSign(l) { let h = 7; for (const b of l) { const k = b.id + (b.safe ? '+' : '-') + b.v + (b.t || ''); for (let i = 0; i < k.length; i++) h = Math.imul(h, 31) + k.charCodeAt(i) | 0; } return l.length + '.' + (h >>> 0).toString(36); }
+// a hundred draws at once: main always, everyone else only while main has it switched on for them
+const can100 = u => u.role === 'main' || !!u.h100;
 // weights and counts go to main only; everyone else gets the real chance
 // the latest SP wins of real players, names half hidden
 if (!db.wins) db.wins = [];
@@ -328,7 +330,7 @@ function target(who, id) { // an account that `who` may manage
 }
 const endSessions = (id, but) => { for (const [k, s] of Object.entries(db.sessions)) if (s.id === id && k !== but) delete db.sessions[k]; };
 const passOk = p => { if (typeof p !== 'string' || p.length < 6 || p.length > 100) throw new Bad('密码最少 6 个字'); return p; };
-const row = (id, u) => ({ id, name: u.name, role: u.role, ok: u.ok, pts: u.pts, by: u.by, log: (u.log || []).slice(0, 5) });
+const row = (id, u) => ({ id, name: u.name, role: u.role, ok: u.ok, pts: u.pts, by: u.by, h100: !!u.h100, log: (u.log || []).slice(0, 5) });
 
 // ---------- red packets, daily box, group links (virtual points only)
 // a red packet opens every day at its own time (Malaysia time) for as long as Main set; as soon as enough players joined, its points are split at random
@@ -466,6 +468,7 @@ const API = {
       const m = me(w.id, w.u), k = w.u.ld.k || [], add = m.bag.slice(-k.length), ans = { items: w.u.ld.i, me: m, shop: shop(w.u) }; if (b.lite && k.length && add.map(x => x.id).join() === k.join()) { ans.add = add; ans.cnt = m.bag.length; delete m.bag; } return ans;
     }
     if (rid && (w.u.rd || []).includes(rid)) throw new Bad('这一抽已经算过了'); // an old question that arrives late must not draw again
+    if (n === 100 && !can100(w.u)) throw new Bad('你没有开通抽 100 次');
     const cost = r2(box.cost * n);
     if (w.u.pts < cost) throw new Bad(`积分不够：你有 ${w.u.pts} 积分，这次要 ${cost} 积分。可以去仓库卖东西，或领每日积分。`);
     if (w.u.bag.length + n > BAG_MAX) throw new Bad('仓库满了，请先卖掉一些东西');
@@ -591,6 +594,7 @@ const API = {
     u.log = [{ at: Date.now(), n: real, by: w.id }, ...(u.log || [])].slice(0, 50); save(); return { pts: u.pts };
   } },
   toggleUser: { role: ['main', 'master'], fn: (w, b) => { const u = target(w, b.id); u.ok = !u.ok; if (!u.ok) endSessions(b.id); save(); return {}; } },
+  set100: { role: ['main'], fn: (w, b) => { target(w, b.id).h100 = b.on === true; save(); return {}; } },
   resetPw: { role: ['main', 'master'], fn: async (w, b) => { const u = target(w, b.id); u.hash = await hash(passOk(b.pw), u.salt); endSessions(b.id); save(); return {}; } },
   delUser: { role: ['main', 'master'], fn: (w, b) => { target(w, b.id); delete db.users[b.id]; endSessions(b.id); db.rooms.forEach(r => { if (r.st === 'wait') { r.in = r.in.filter(p => p.id !== b.id); r.inv = r.inv.filter(i => i !== b.id); } }); save(); return {}; } },
   // ---- main only: odds, prizes, PK, pictures

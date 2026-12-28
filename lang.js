@@ -14,6 +14,7 @@ document.addEventListener('click', e => {
 });
 
 const DICT = {
+  '你没有开通抽 100 次': 'Draw 100 is not switched on for you',
   '一起来玩': 'Come and play',
   '更多功能': 'More',
   '我的战利品': 'My best prizes',
