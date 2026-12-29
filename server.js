@@ -139,6 +139,24 @@ const canRead = (owner, w) => w.u.role === 'main' || owner === w.id || (db.users
 const ledgerDays = id => { ledgerPrune(); return bookOf(id).days; };
 // prizes taken when a player's points are turned into gifts and set to zero (shown in the report)
 if (!db.exch) db.exch = [];
+// daily report: built once a day at the time Main sets (Malaysia time, default 00:05), for the day before. Sending to WhatsApp is not wired yet; the text is kept in db.daily.log
+if (!db.daily) db.daily = { at: '00:05', sent: '', log: [] };
+const dayText = day => {
+  const ex = db.exch.filter(x => x.date === day), nm = id => (db.users[id] || {}).name || id;
+  const giv = {}; for (const [k, x] of Object.entries(db.gv[day] || {})) { const by = nm(k.split('|')[0]); giv[by] = giv[by] || { a: 0, t: 0 }; giv[by].a = r2(giv[by].a + x.a); giv[by].t = r2(giv[by].t + x.t); }
+  const L = ['每日报表 ' + day, '', '换奖品（归零）'];
+  L.push(...(ex.length ? ex.map(x => `· ${x.name}｜${x.gift || '-'}｜本金 ${x.principal}｜多赢 ${r2(x.won)}｜换出 ${x.total}`) : ['没有']));
+  L.push('', '谁放了多少积分');
+  L.push(...(Object.keys(giv).length ? Object.entries(giv).map(([by, x]) => `· ${by} 放 ${x.a}，扣 ${x.t}，一共 ${r2(x.a - x.t)}`) : ['没有']));
+  return L.join('\n');
+};
+function dailyTick() {
+  const c = new Date(Date.now() + 8 * 3600e3), now = c.toISOString().slice(0, 10), hm = c.toISOString().slice(11, 16);
+  if (hm < db.daily.at || db.daily.sent === now) return;
+  const y = new Date(Date.parse(now) - 864e5).toISOString().slice(0, 10);
+  db.daily.sent = now; db.daily.log.unshift({ day: y, at: Date.now(), text: dayText(y) }); db.daily.log = db.daily.log.slice(0, 60); save();
+}
+setInterval(dailyTick, 60e3).unref();
 const pid = () => crypto.randomBytes(4).toString('hex');
 db.boxes.forEach(b => b.pool.forEach(x => { if (!x.id) x.id = pid(); }));
 for (const u of Object.values(db.users)) for (const c of Object.values(u.pity)) { delete c.k; delete c.q; delete c.e; } // counts of the old rules
@@ -504,6 +522,8 @@ const API = {
   } },
   // ---- main and master
   users: { role: ['main', 'senior', 'master'], fn: w => ({ users: Object.entries(db.users).filter(([, u]) => u.role !== 'main' && (w.u.role === 'main' || (w.u.role === 'senior' ? mineBy(u.by, w) : u.role === 'user' && u.by === w.id))).map(([id, u]) => row(id, u)) }) },
+  dailyAt: { role: ['main'], fn: (w, b) => { const v = String(b.at || ''); if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw new Bad('时间要是 00:00 到 23:59'); db.daily.at = v; save(); return { at: v }; } },
+  dailyLog: { role: ['main'], fn: () => ({ at: db.daily.at, log: db.daily.log.slice(0, 10) }) },
   report: { role: ['main', 'senior', 'master'], fn: (w, b) => {
     const ok = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? v : today(); let from = ok(b.from), to = ok(b.to); if (from > to) [from, to] = [to, from];
     const mine = x => mineBy(x.by, w), zero = () => ({ l: 0, p: 0, s: 0, w: 0, g: 0 }), sum = (a, x) => { for (const k of 'lpswg') a[k] = r2(a[k] + x[k]); return a; };
