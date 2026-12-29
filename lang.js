@@ -17,7 +17,7 @@ const DICT = {
   '换头像': 'Change picture',
   '拍照': 'Take a photo',
   '从相册选': 'From album',
-  '自己的照片只有你看得到。': 'Only you can see your own photo.',
+  'PK 的时候，别人会看到你的头像和照片。': 'Other players see your picture or photo in PK.', '你现在的照片别人还看不到。要给大家看，请再放一次。': 'Others cannot see your photo yet. Add it once more to show it.', '清掉照片': 'Remove photo', '再按一次清掉': 'Tap again to remove',
   '选一个卡通': 'Choose a cartoon',
   '头像换好了': 'Picture changed',
   '头像图片': 'Profile pictures',

@@ -151,7 +151,7 @@ function mainUser() { return db.users[MAIN] || (db.users[MAIN] = { name: 'Main',
 const stats = u => Object.fromEntries(Object.entries(u.pity).map(([k, c]) => [k, { total: c.total }]));
 // the daily box opens again 24 hours after the last time; someone who opened it before this rule waits until midnight, as promised then
 const dayNext = u => u.dayAt ? u.dayAt + 864e5 : u.daily === today() ? slotAt(dayAt(1), 0) : 0;
-const me = (id, u, tier = tierOf()) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, t: tier(b), ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, pkd: pkToday(u), inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, trd: trNew(id), daily: dayNext(u) > Date.now(), dayNext: dayNext(u), h100: can100(u), av: u.av || '', ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
+const me = (id, u, tier = tierOf()) => ({ id, name: u.name, role: u.role, pts: u.pts, bag: u.bag.map(b => ({ id: b.id, n: b.n, en: b.en, e: b.e, img: b.img, v: b.v, t: tier(b), ...(b.safe ? { safe: true } : {}) })), stats: stats(u), given: u.given || 0, pk: u.pk || { w: 0, l: 0 }, pkd: pkToday(u), inv: db.rooms.filter(r => r.st === 'wait' ? pending(r).includes(id) : r.win === id && toPick(r)).length, trd: trNew(id), daily: dayNext(u) > Date.now(), dayNext: dayNext(u), h100: can100(u), av: u.av || '', avh: u.av && u.av[0] === 'u' && !u.avo || undefined, ...(u.role === 'main' && process.env.RAILWAY_ENVIRONMENT && !VOL ? { noVolume: true } : {}) });
 // short sign of what is in a storage (the app works it out the same way): a storage that the phone already has is not sent again
 function bagSign(l) { let h = 7; for (const b of l) { const k = b.id + (b.safe ? '+' : '-') + b.v + (b.t || ''); for (let i = 0; i < k.length; i++) h = Math.imul(h, 31) + k.charCodeAt(i) | 0; } return l.length + '.' + (h >>> 0).toString(36); }
 // keeps a JPEG and gives its number
@@ -162,6 +162,8 @@ function jpg(data, max) {
 }
 if (!db.avs) db.avs = [];
 const dropPhoto = u => { if (u.av && u.av[0] === 'u') fs.unlink(path.join(IMG, u.av.slice(1) + '.jpg'), () => {}); };
+// the picture of player `id` as `by` may see it. Photos put up while they were promised to be private (no `avo`) stay with their owner
+const face = (id, by) => { const u = Object.hasOwn(db.users, id) && db.users[id]; return u && u.av && (u.av[0] !== 'u' || u.avo || id === by) ? u.av : undefined; };
 // a hundred draws at once: main always, everyone else only while main has it switched on for them
 const can100 = u => u.role === 'main' || !!u.h100;
 // weights and counts go to main only; everyone else gets the real chance
@@ -224,7 +226,7 @@ const canCome = l => spinOdds(l).filter(o => o > 0).length;
 // the tier sign: a name like S1, SP2 or A1 is the sign itself, otherwise the tier that was picked, numbered in order
 const TAG = /^(SP|S|A|B|C)\s*(\d*)$/i, tagOf = x => ((TAG.exec(x.n || '') || [])[1] || x.t || 'C').toUpperCase();
 const signs = l => { const n = {}; return l.map(x => { const t = tagOf(x), m = TAG.exec(x.n || ''); n[t] = (n[t] || 0) + 1; return t + (m && m[2] ? +m[2] : n[t]); }); };
-const roomView = (r, w) => { const deal = r.kind === 'rank' && r.st === 'done', shared = isShare(r.kind) && r.st === 'done', all = shared ? noOdds(fresh(r)) : []; const mine = r.in.some(p => p.id === w.id); return { id: r.id, row: r.row, no: r.no || (r.row ? roundOf(r.row) : 0), kind: r.kind, ...(isShare(r.kind) ? { top: gives(r, canCome(r.prizes), r.size)[0], low: gives(r, canCome(r.prizes), r.size)[1], base: baseOf(r) } : {}), name: r.name, en: r.en, out: r.out, cost: r.cost, size: r.size, so: r.so || undefined, st: r.st, mine, can: r.st === 'wait' && !mine && (r.inv.includes(w.id) || openSeats(r) > 0), invited: r.inv.includes(w.id), seats: r.in.map(p => ({ name: p.name, me: p.id === w.id, s: p.s, win: r.win === p.id, ...(shared ? { l: p.l.map(i => ({ ...all[i], c: signs(fresh(r))[i] })), add: p.add } : {}), ...(deal ? { pz: noOdds([fresh(r)[dealt(p)]])[0] } : {}) })), wait: pending(r).map(i => db.users[i] ? db.users[i].name : i), open: openSeats(r), prizes: noOdds(fresh(r)), got: r.got || 0, pick: r.st === 'done' && r.win === w.id && toPick(r) }; };
+const roomView = (r, w) => { const deal = r.kind === 'rank' && r.st === 'done', shared = isShare(r.kind) && r.st === 'done', all = shared ? noOdds(fresh(r)) : []; const mine = r.in.some(p => p.id === w.id); return { id: r.id, row: r.row, no: r.no || (r.row ? roundOf(r.row) : 0), kind: r.kind, ...(isShare(r.kind) ? { top: gives(r, canCome(r.prizes), r.size)[0], low: gives(r, canCome(r.prizes), r.size)[1], base: baseOf(r) } : {}), name: r.name, en: r.en, out: r.out, cost: r.cost, size: r.size, so: r.so || undefined, st: r.st, mine, can: r.st === 'wait' && !mine && (r.inv.includes(w.id) || openSeats(r) > 0), invited: r.inv.includes(w.id), seats: r.in.map(p => ({ name: p.name, me: p.id === w.id, av: face(p.id, w.id), s: p.s, win: r.win === p.id, ...(shared ? { l: p.l.map(i => ({ ...all[i], c: signs(fresh(r))[i] })), add: p.add } : {}), ...(deal ? { pz: noOdds([fresh(r)[dealt(p)]])[0] } : {}) })), wait: pending(r).map(i => db.users[i] ? db.users[i].name : i), open: openSeats(r), prizes: noOdds(fresh(r)), got: r.got || 0, pick: r.st === 'done' && r.win === w.id && toPick(r) }; };
 // a table with prizes: the winner spins once for a prize (by its chance) instead of taking the points
 const toPick = r => !!(r.kind !== 'rank' && !isShare(r.kind) && r.prizes && r.prizes.length && r.st === 'done' && !r.got);
 // newest first: every table that waits, every game this player was in lately, and the latest others; a waiting table never drops off the list
@@ -338,7 +340,7 @@ function target(who, id) { // an account that `who` may manage
 }
 const endSessions = (id, but) => { for (const [k, s] of Object.entries(db.sessions)) if (s.id === id && k !== but) delete db.sessions[k]; };
 const passOk = p => { if (typeof p !== 'string' || p.length < 6 || p.length > 100) throw new Bad('密码最少 6 个字'); return p; };
-const row = (id, u) => ({ id, name: u.name, role: u.role, ok: u.ok, pts: u.pts, by: u.by, h100: !!u.h100, log: (u.log || []).slice(0, 5) });
+const row = (id, u) => ({ id, name: u.name, role: u.role, ok: u.ok, pts: u.pts, by: u.by, h100: !!u.h100, av: u.av && u.av[0] === 'u' && u.avo ? u.av : undefined, log: (u.log || []).slice(0, 5) });
 
 // ---------- red packets, daily box, group links (virtual points only)
 // a red packet opens every day at its own time (Malaysia time) for as long as Main set; as soon as enough players joined, its points are split at random
@@ -541,8 +543,8 @@ const API = {
     save(); return tView(w);
   } },
   rooms: { fn: w => roomsFor(w) },
-  pkMine: { fn: w => ({ l: db.pk.rows.flatMap(x => ((db.pkl[x.id] || {}).l || []).filter(g => g.s.some(p => p.u === w.id)).map(({ id, ...g }) => ({ ...g, row: x.id, n: x.n, en: x.en, c: g.c || x.cost, s: g.s.map(({ u, name, ...p }) => ({ ...p, me: u === w.id || undefined, name: u === w.id ? name : mask(name) })) }))).sort((a, b) => b.at - a.at).slice(0, 50) }) },
-  pkLog: { fn: (w, b) => ({ row: String(b.row || ''), l: ((db.pkl[Object.hasOwn(db.pkl, String(b.row)) ? b.row : ''] || {}).l || []).map(({ id, ...g }) => ({ ...g, s: g.s.map(({ u, name, ...p }) => ({ ...p, me: u === w.id || undefined, name: u === w.id ? name : mask(name) })) })) }) },
+  pkMine: { fn: w => ({ l: db.pk.rows.flatMap(x => ((db.pkl[x.id] || {}).l || []).filter(g => g.s.some(p => p.u === w.id)).map(({ id, ...g }) => ({ ...g, row: x.id, n: x.n, en: x.en, c: g.c || x.cost, s: g.s.map(({ u, name, ...p }) => ({ ...p, me: u === w.id || undefined, av: face(u, w.id), name: u === w.id ? name : mask(name) })) }))).sort((a, b) => b.at - a.at).slice(0, 50) }) },
+  pkLog: { fn: (w, b) => ({ row: String(b.row || ''), l: ((db.pkl[Object.hasOwn(db.pkl, String(b.row)) ? b.row : ''] || {}).l || []).map(({ id, ...g }) => ({ ...g, s: g.s.map(({ u, name, ...p }) => ({ ...p, me: u === w.id || undefined, av: face(u, w.id), name: u === w.id ? name : mask(name) })) })) }) },
   joinRoom: { fn: (w, b) => {
     let r; const n = Math.floor(num(b.n));
     if (b.id) r = findRoom(b.id);
@@ -603,6 +605,7 @@ const API = {
   } },
   toggleUser: { role: ['main', 'master'], fn: (w, b) => { const u = target(w, b.id); u.ok = !u.ok; if (!u.ok) endSessions(b.id); save(); return {}; } },
   set100: { role: ['main'], fn: (w, b) => { target(w, b.id).h100 = b.on === true; save(); return {}; } },
+  clearAvatar: { role: ['main', 'master'], fn: (w, b) => { const u = target(w, b.id); if (u.av && u.av[0] === 'u') { dropPhoto(u); u.av = ''; u.avo = undefined; save(); } return {}; } },
   resetPw: { role: ['main', 'master'], fn: async (w, b) => { const u = target(w, b.id); u.hash = await hash(passOk(b.pw), u.salt); endSessions(b.id); save(); return {}; } },
   delUser: { role: ['main', 'master'], fn: (w, b) => { dropPhoto(target(w, b.id)); delete db.users[b.id]; endSessions(b.id); db.rooms.forEach(r => { if (r.st === 'wait') { r.in = r.in.filter(p => p.id !== b.id); r.inv = r.inv.filter(i => i !== b.id); } }); save(); return {}; } },
   // ---- main only: odds, prizes, PK, pictures
@@ -672,7 +675,7 @@ const API = {
   setAvatar: { fn: (w, b) => {
     let av = ''; const p = String(b.p || ''), was = w.u.av;
     if (b.data) av = 'u' + jpg(b.data, 150e3); else if (/^p\d{1,2}$/.test(p) || p[0] === 's' && db.avs.includes(p.slice(1))) av = p; else if (p) throw new Bad('这张图片不能用，请换一张');
-    if (was !== av) dropPhoto(w.u); w.u.av = av; save(); return { me: me(w.id, w.u) };
+    if (was !== av) dropPhoto(w.u); w.u.av = av; w.u.avo = !!b.data || undefined; save(); return { me: me(w.id, w.u) };
   } },
   saveAvatars: { role: ['main'], fn: (w, b) => { const l = [...new Set((Array.isArray(b.l) ? b.l : []).map(String))]; if (l.length > 40 || !l.every(i => /^[0-9a-f]{24}$/.test(i) && fs.existsSync(path.join(IMG, i + '.jpg')))) throw new Bad('这张图片不能用，请换一张'); db.avs = l; save(); return { l }; } },
   upload: { role: ['main'], fn: (w, b) => {
