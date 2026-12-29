@@ -323,3 +323,11 @@ nav.bar{padding-top:8px}nav.bar button{color:#9a9fa3;font-size:13px;font-weight:
 [id^=kLt][hidden]{display:none}[id^=kL]>span{display:block}[id^=kLt] input{margin-bottom:10px}
 /* pull to update */
 #ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) - 46px);width:42px;height:42px;border-radius:50%;background:var(--card);box-shadow:0 3px 12px rgba(0,0,0,.35);display:grid;place-items:center;z-index:60;opacity:0;pointer-events:none;transform:translate(-50%,0)}#ptr.low{top:auto;bottom:calc(env(safe-area-inset-bottom) + 20px)}#ptr svg{width:24px;height:24px;fill:none;stroke:var(--mute);stroke-width:2.600;stroke-linecap:round}#ptr.rdy svg,#ptr.spin svg{stroke:#d99a22}#ptr.spin{opacity:1!important}#ptr.spin svg{animation:ptr .8s linear infinite}@keyframes ptr{to{transform:rotate(360deg)}}
+
+/* winning screen in a PK room: the room's own picture is the backdrop, with a glow and a short shake */
+#room.winfx{background:linear-gradient(rgba(10,4,12,.7),rgba(10,4,12,.92)),var(--theme);border-radius:14px;padding:12px;box-shadow:0 0 0 2px rgba(255,217,119,.45),0 0 40px 6px rgba(255,196,60,.35)}
+#room.winfx h2{text-shadow:0 0 14px rgba(255,217,119,.85)}
+#room.winfx .res{color:#ffd977;font-weight:800;animation:pkGlow 1.4s infinite alternate}
+#room.winfx .stage{animation:pkShake .5s .9s}
+@keyframes pkGlow{to{text-shadow:0 0 22px rgba(255,235,150,1)}}
+@keyframes pkShake{0%,100%{transform:translate(0,0)}20%{transform:translate(-5px,2px)}40%{transform:translate(5px,-2px)}60%{transform:translate(-3px,1px)}80%{transform:translate(2px,0)}}

@@ -592,6 +592,9 @@ function paintRoom() {
     <div class="rmT"><button data-t="" class="${rmTab ? '' : 'on'}">奖品${r.prizes.length ? `（${r.prizes.length}）` : ''}</button><button data-t="log" class="${rmTab ? 'on' : ''}">对战记录</button></div>
     ${rmTab ? logList(r.row) : past && past.s[0].l ? shareList(past.s) : over && share ? shareList(r.seats) : !past && small ? wheel(r) : roomPrizes(r, rank)}
     <div class="rmB">${r.pick && !past && !live ? '<button class="btn" id="rmS">转奖品</button>' : again && !past ? '<button class="btn" id="rmA">再来 PK</button>' : past ? '<button class="btn" id="rdBack">回到现在这一轮</button>' : `<button class="btn" id="rmJ" ${can ? '' : 'disabled'}>${can ? `<span>加入对战</span> <small>${fmt(r.cost)} 积分</small>` : live ? '开始！' : r.mine ? '已参加，等人齐' : '满人了'}</button>`}</div>`;
+  // winning screen: when I win a finished PK, the room's own picture (its cover, from the PK row) is the backdrop; off when Main turns the effect off
+  const won = live && r.seats.some(s => s.me && s.win), fxOn = won && k.fx !== false && own && own.img;
+  box.classList.toggle('winfx', !!fxOn); box.style.setProperty('--theme', fxOn ? `url("/img/${own.img}") center/cover` : '');
   $('modal').scrollTop = y;
   $('rmX').onclick = hide; if ($('rmE')) $('rmE').onclick = () => editWords(r.row);
   if (at) { $('rdP').onclick = () => { const g = LOG.l.find(q => q.k < at); if (g) { rdAt = g.k; paintRoom(); } }; $('rdX').onclick = () => { const g = [...LOG.l].reverse().find(q => q.k > at); rdAt = g && g.k < no ? g.k : 0; paintRoom(); }; }
