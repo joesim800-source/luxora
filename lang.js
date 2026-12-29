@@ -14,6 +14,16 @@ document.addEventListener('click', e => {
 });
 
 const DICT = {
+  '赢了！': 'wins!',
+  '赢了，主题人物跑出来': 'The theme figure jumps out when someone wins',
+  '小龙': 'Little dragon',
+  '太空兔': 'Space bunny',
+  '小老虎': 'Little tiger',
+  '放自己的图片': 'Use my picture',
+  '自己的图片最好是透明底的 PNG，全身、一个人物。请用你有权用的图片。': 'Best is a see-through PNG with one whole figure. Please use pictures you have the right to use.',
+  '看一下': 'Preview',
+  '平分奖品没有人赢，所以不会跑出来。': 'Nobody wins when prizes are shared, so it does not come out.',
+  '可以转奖品了': 'Time to spin for a prize',
   '换头像': 'Change picture',
   '拍照': 'Take a photo',
   '从相册选': 'From album',
@@ -137,6 +147,7 @@ const PAT = [
   [/^全部 (SP|A|B|C)（(\d+)）$/, 'All $1 ($2)'], [/^等 (\d+) 个$/, 'and more, $1 in all'], [/^(\d+) 个$/, '$1 pcs'], [/^你会少 ([\d.]+) 积分，再按一次$/, 'You get $1 pts less. Tap again'],
   [/^还差 (\d+) XP 升级$/, '$1 XP to next level'], [/^用了 ([\d.]+) 积分$/, 'Spent $1 pts'], [/^抽到 ([\d.]+) 积分的奖品$/, 'Won prizes worth $1 pts'],
   [/^有 (\d+) 张不能用$/, '$1 could not be used'],
+  [/^拿到 (\d+) 个奖品$/, 'Gets $1 prizes'], [/^拿到 ([\d.]+) 积分$/, 'Gets $1 pts'], [/^(SP|A|B|C) · ([\d.]+) 积分$/, '$1 · $2 pts'],
   [/^(\d+) 个人想换$/, '$1 offers'], [/^你会少 ([\d.]+) 积分$/, 'You get $1 pts less'], [/^你会多 ([\d.]+) 积分$/, 'You get $1 pts more'], [/^(\d+) 个，([\d.]+) 积分$/, '$1 prizes, $2 pts'],
   [/^每人 ([\d.]+) 积分，赢的拿 SP$/, '$1 pts each, the winner gets SP'], [/^付 ([\d.]+) 积分选一个号码，人齐就开。赢的人拿 SP，A、B、C 随机给，有些人会没有奖品。$/, 'Pay $1 pts and pick a number. The winner gets SP; A, B and C go out at random, so some players get nothing.'],
   [/^抽到这个 (SP|A|B|C) 的机会：([\d.]+)%$/, 'Chance of this $1: $2%'],

@@ -406,7 +406,7 @@ const closeStale = () => { const n = db.rooms.length; db.rooms = db.rooms.filter
 if (closeStale()) save();
 
 // changes whenever a new version of the pages is put online, so an open app can tell that it is old
-const VER = crypto.createHash('sha1').update(['index.html', 'app.js', 'lang.js', 'music.js', 'style.css'].map(f => fs.readFileSync(path.join(__dirname, f))).join('\n')).digest('hex').slice(0, 12);
+const VER = crypto.createHash('sha1').update(['index.html', 'app.js', 'hero.js', 'lang.js', 'music.js', 'style.css'].map(f => fs.readFileSync(path.join(__dirname, f))).join('\n')).digest('hex').slice(0, 12);
 const API = {
   ver: { any: 1, fn: () => ({ v: VER }) },
   perks: { any: 1, fn: w => perks(w) },
@@ -667,7 +667,7 @@ const API = {
     const prizes = l => (Array.isArray(l) ? l : []).slice(0, 20).map(x => ({ n: txt(x.n) || '奖品', en: txt(x.en), e: txt(x.e, 8) || '🎁', img: imgId(x.img), v: r2(num(x.v, 1e5)), w: num(x.w, 100), ...(['S', ...TIERS].includes(x.t) ? { t: x.t } : {}) }));
     if (rows.some(x => isShare(x.kind) && !prizes(x.prizes).length)) throw new Bad('平分的对战，最少放一个奖品');
     if (rows.some(x => isShare(x.kind) && x.kind !== 'lot' && canCome(prizes(x.prizes)) < seats(x.size) + (x.kind === 'luck' ? 1 : 0))) throw new Bad('每个奖品一场只出一次，奖品不够分，请多加几个');
-    db.pk = { seeded: 1, rank1: 1, keep: 1, cost: r2(num(rows[0] && rows[0].cost, 1e5)) || db.pk.cost, prizes: [], n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', en1: txt(k.en1, 20), en2: txt(k.en2, 20), img1: imgId(k.img1), img2: imgId(k.img2), rows: rows.map(r => ({ cost: r2(num(r.cost, 1e5)), kind: kindOf(r.kind), prizes: r.kind === 'rank' || r.kind === 'lot' ? ranked(prizes(r.prizes), r.kind === 'lot' ? 4 : seats(r.size)) : prizes(r.prizes).map(({ t, ...x }) => isShare(r.kind) ? { ...x, t: tagOf({ ...x, t }) } : x), id: /^[a-f0-9]{8}$/.test(r.id) ? r.id : crypto.randomBytes(4).toString('hex'), size: seats(r.size), top: isShare(r.kind) && num(r.top, 20) || undefined, low: isShare(r.kind) && num(r.low, 20) || undefined, base: r.kind === 'luck' && r2(num(r.base, 1e5)) || undefined, so: r.kind === 'share' ? undefined : seatOdds(r.so, seats(r.size)) || undefined, n: txt(r.n) || '对战', en: txt(r.en), e: txt(r.e, 8) || '🎲', img: imgId(r.img), ct: txt(r.ct, 24), cte: txt(r.cte, 40), d: note(r.d, 120), de: note(r.de, 200), cp: ['t', 'm'].includes(r.cp) ? r.cp : 'b', bg: /^#[0-9a-f]{6}$/i.test(r.bg) ? r.bg : '#ffd23f' })) };
+    db.pk = { seeded: 1, rank1: 1, keep: 1, cost: r2(num(rows[0] && rows[0].cost, 1e5)) || db.pk.cost, prizes: [], n1: txt(k.n1, 20) || '1 号', n2: txt(k.n2, 20) || '2 号', en1: txt(k.en1, 20), en2: txt(k.en2, 20), img1: imgId(k.img1), img2: imgId(k.img2), rows: rows.map(r => ({ cost: r2(num(r.cost, 1e5)), kind: kindOf(r.kind), prizes: r.kind === 'rank' || r.kind === 'lot' ? ranked(prizes(r.prizes), r.kind === 'lot' ? 4 : seats(r.size)) : prizes(r.prizes).map(({ t, ...x }) => isShare(r.kind) ? { ...x, t: tagOf({ ...x, t }) } : x), id: /^[a-f0-9]{8}$/.test(r.id) ? r.id : crypto.randomBytes(4).toString('hex'), size: seats(r.size), top: isShare(r.kind) && num(r.top, 20) || undefined, low: isShare(r.kind) && num(r.low, 20) || undefined, base: r.kind === 'luck' && r2(num(r.base, 1e5)) || undefined, so: r.kind === 'share' ? undefined : seatOdds(r.so, seats(r.size)) || undefined, n: txt(r.n) || '对战', en: txt(r.en), e: txt(r.e, 8) || '🎲', img: imgId(r.img), ho: r.ho === true || undefined, hero: ['space', 'tiger'].includes(r.hero) ? r.hero : imgId(r.hero) || undefined, ct: txt(r.ct, 24), cte: txt(r.cte, 40), d: note(r.d, 120), de: note(r.de, 200), cp: ['t', 'm'].includes(r.cp) ? r.cp : 'b', bg: /^#[0-9a-f]{6}$/i.test(r.bg) ? r.bg : '#ffd23f' })) };
     closeStale();
     save(); return { shop: shop(w.u) };
   } },
@@ -678,6 +678,11 @@ const API = {
     if (was !== av) dropPhoto(w.u); w.u.av = av; w.u.avo = !!b.data || undefined; save(); return { me: me(w.id, w.u) };
   } },
   saveAvatars: { role: ['main'], fn: (w, b) => { const l = [...new Set((Array.isArray(b.l) ? b.l : []).map(String))]; if (l.length > 40 || !l.every(i => /^[0-9a-f]{24}$/.test(i) && fs.existsSync(path.join(IMG, i + '.jpg')))) throw new Bad('这张图片不能用，请换一张'); db.avs = l; save(); return { l }; } },
+  // see-through pictures for the figures of PK
+  uploadPng: { role: ['main'], fn: (w, b) => {
+    const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(b.data || ''), buf = m && Buffer.from(m[1], 'base64'); if (!buf || buf.length > 700e3 || buf.readUInt32BE(0) !== 0x89504e47) throw new Bad('这张图片不能用，请换一张');
+    const id = crypto.randomBytes(12).toString('hex'); fs.writeFileSync(path.join(IMG, id + '.png'), buf); return { id };
+  } },
   upload: { role: ['main'], fn: (w, b) => {
 return { id: jpg(b.data, 600e3) };
   } }
@@ -690,7 +695,7 @@ function session(req) {
   const u = Object.hasOwn(db.users, s.id) && db.users[s.id]; return u && u.ok ? { id: s.id, u, key } : null;
 }
 const body = req => new Promise((ok, no) => { let n = 0; const c = []; req.on('data', d => { n += d.length; if (n > 1e6) { no(new Bad('太大了', 413)); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}') || {}); } catch (e) { no(new Bad('资料不对')); } }); req.on('error', no); });
-const PAGE = { '/': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/music.js': ['music.js', 'text/javascript; charset=utf-8'], '/lang.js': ['lang.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'], '/icon.png': ['icon.png', 'image/png'] };
+const PAGE = { '/': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/hero.js': ['hero.js', 'text/javascript; charset=utf-8'], '/music.js': ['music.js', 'text/javascript; charset=utf-8'], '/lang.js': ['lang.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'], '/icon.png': ['icon.png', 'image/png'] };
 const MANIFEST = JSON.stringify({ name: 'Luxora', short_name: 'Luxora', id: '/', start_url: '/?app=3', display: 'standalone', background_color: '#0c0a14', theme_color: '#0c0a14', icons: ['any', 'maskable'].map(purpose => ({ src: '/icon.png?v=3', sizes: '512x512', type: 'image/png', purpose })) });
 
 // one copy of all data per day, the last 7 are kept
@@ -723,7 +728,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url === '/manifest.json') { res.writeHead(200, { 'Content-Type': 'application/manifest+json' }); return res.end(MANIFEST); }
     const im = /^\/img\/([a-f0-9]{24})$/.exec(url);
-    const f = im ? [path.join(IMG, im[1] + '.jpg'), 'image/jpeg'] : PAGE[url] && [path.join(__dirname, PAGE[url][0]), PAGE[url][1]];
+    const png = im && path.join(IMG, im[1] + '.png'), f = im ? fs.existsSync(png) ? [png, 'image/png'] : [path.join(IMG, im[1] + '.jpg'), 'image/jpeg'] : PAGE[url] && [path.join(__dirname, PAGE[url][0]), PAGE[url][1]];
     if (!f || !fs.existsSync(f[0])) { res.writeHead(404); return res.end('404'); }
     res.writeHead(200, { 'Content-Type': f[1], 'Cache-Control': im ? 'public, max-age=31536000, immutable' : 'no-cache' });
     fs.createReadStream(f[0]).pipe(res);

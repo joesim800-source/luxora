@@ -808,7 +808,7 @@ async function runLight(sel, size, out) {
 async function spinWheel(r, top) {
   spinning = true; const my = ++run; __snd.start(); await wait(300); if (my === run) await runLight('[data-w]', r.prizes.length, r.got); await wait(600);
   if (my !== run) { spun.add(r.id); return; }
-  spun.add(r.id); __snd.end(); spinning = false; if (openRm === r.id) { paintRoom(); if (top.me) __snd.win(); }
+  spun.add(r.id); __snd.end(); spinning = false; if (openRm === r.id) { paintRoom(); if (!heroFor(r) && top.me) __snd.win(); }
 }
 const prizeBit = x => `<span class="pb">${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span class="te">${esc(x.e || '🎁')}</span>`}</span><b>${esc(nm(x))}</b><small>${fmt(x.v)} 积分</small>`;
 // everyone's card runs through the tiers, then they open one by one from the smallest prize up to SP
@@ -819,7 +819,7 @@ async function spinRank(r) {
   for (const s of [...r.seats].sort((a, b) => T.indexOf(b.pz.t) - T.indexOf(a.pz.t))) {
     if (s.win) await wait(500); if (my !== run) { clearInterval(t); return; } open.add(s.s); const e = el(s.s); if (e) { e.querySelector('.sn').textContent = s.pz.t; e.classList.add(s.win ? 'win' : 'stop'); } __snd.ding(s.win, s.s); await wait(900);
   }
-  clearInterval(t); if (my !== run) return; __snd.end(); spinning = false; if (openRm === r.id) { paintRoom(); if (r.seats.some(s => s.me && s.win)) __snd.win(); }
+  clearInterval(t); if (my !== run) return; __snd.end(); spinning = false; if (openRm === r.id) { paintRoom(); if (!heroFor(r) && r.seats.some(s => s.me && s.win)) __snd.win(); }
 }
 // C, B, A and last SP: the light runs over the players and stops at the one who gets it
 async function spinLot(r) {
@@ -829,16 +829,16 @@ async function spinLot(r) {
     for (let i = 1; i <= steps; i++) { if (my !== run) return; document.querySelectorAll('[data-n1]').forEach((e, q) => e.classList.toggle('lit', q === (i - 1) % r.size)); await wait(60 + Math.pow(i / steps, 4) * 200); }
     if (my !== run) return; const e = el(s.s); if (e) { const b = e.querySelector('.bub'); if (!b.dataset.c) { b.dataset.c = 1; b.innerHTML = ''; b.classList.add('chs'); } b.innerHTML += chip(s.l.find(x => x.t === t).c); if (t === 'SP') e.classList.add('win'); } __snd.ding(t === 'SP', s.s); await wait(t === 'SP' ? 1200 : 650);
   }
-  if (my !== run) return; __snd.end(); spinning = false; if (openRm === r.id) { paintRoom(); if (r.seats.some(s => s.me && s.win)) __snd.win(); }
+  if (my !== run) return; __snd.end(); spinning = false; if (openRm === r.id) { paintRoom(); if (!heroFor(r) && r.seats.some(s => s.me && s.win)) __snd.win(); }
 }
 // no draw here: as soon as everyone is in, the prizes are handed out and shown
 async function spinShare(r) {
-  spinning = true; const my = ++run; seenRm.add(r.id); await wait(500); if (my !== run) return; spinning = false; if (openRm === r.id) { paintRoom(); if (r.seats.some(s => s.me)) __snd.win(); }
+  spinning = true; const my = ++run; seenRm.add(r.id); await wait(500); if (my !== run) return; spinning = false; if (openRm === r.id) { paintRoom(); if (!heroFor(r) && r.seats.some(s => s.me)) __snd.win(); }
 }
 async function spinRoom(r, top) {
   spinning = true; const my = ++run; seenRm.add(r.id); __snd.start();
   
-  await wait(700); if (my === run) await runLight('[data-n1]', r.size, r.out); await wait(500); if (my !== run) return; __snd.end(); spinning = false; if (openRm === r.id) { paintRoom(); if (top.me) __snd.win(); }
+  await wait(700); if (my === run) await runLight('[data-n1]', r.size, r.out); await wait(500); if (my !== run) return; __snd.end(); spinning = false; if (openRm === r.id) { paintRoom(); if (!heroFor(r) && top.me) __snd.win(); }
 }
 setInterval(() => { if (ME && !busy && !document.hidden && (openRm || CAT === '卡牌' || $('rmList') || ROOMS.some(r => r.mine && r.st === 'wait'))) loadRooms().then(() => { if ($('rmList')) paintRoomAdmin(); }).catch(() => {}); }, 3000);
 async function openRoomAdmin() {
@@ -1009,7 +1009,7 @@ function openPkAdmin(draft, msg) {
     ${k.rows.map((r, i) => `<div class="pr duelE"><div class="li" style="margin:0 0 6px"><h2 style="margin:0">第 ${i + 1} 个对战</h2><button class="btn alt" data-delrow="${i}">删除对战</button></div>${f('kn' + i, '名字', r.n)}${f('ke' + i, '英文名（可以不填）', r.en)}${f('kc' + i, '每人多少积分', r.cost, 1)}<label class="f">几个人玩<select id="ks${i}">${[2, 3, 4].map(n => `<option value="${n}" ${n === r.size ? 'selected' : ''}>${n} 人</option>`).join('')}</select></label>
       <h3>封面</h3><div class="cvE"><div class="duel" id="kV${i}"></div><div>${up('kf' + i, '封面图片')}<button class="btn alt" id="kfx${i}">拿掉图片</button></div></div>
       <label class="f">封面的字（可以不填）<input id="kt${i}" maxlength="24" value="${esc(r.ct || '')}"></label><label class="f">封面的英文字（可以不填）<input id="kte${i}" maxlength="40" value="${esc(r.cte || '')}"></label><label class="f">字放在哪里<select id="kp${i}">${[['t', '上面'], ['m', '中间'], ['b', '下面']].map(([v, l]) => `<option value="${v}" ${v === (r.cp || 'b') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <div class="kkB"><h3>玩法</h3><label class="f"><select id="kk${i}" aria-label="玩法"><option value="spin">一个人赢</option><option value="rank" ${r.kind === 'rank' ? 'selected' : ''}>人人有奖（SP、A、B、C 随机分）</option><option value="share" ${r.kind === 'share' ? 'selected' : ''}>平分奖品（每人一样多）</option><option value="luck" ${r.kind === 'luck' ? 'selected' : ''}>人人都有，赢的拿多一点</option><option value="lot" ${r.kind === 'lot' ? 'selected' : ''}>随机拿奖，有些人会没有</option></select></label></div><h3>每个号码中的机率</h3><div class="soE" id="kO${i}"></div><div class="d" id="kOt${i}" style="margin:6px 0 12px"></div>
+      <div class="kkB"><h3>玩法</h3><label class="f"><select id="kk${i}" aria-label="玩法"><option value="spin">一个人赢</option><option value="rank" ${r.kind === 'rank' ? 'selected' : ''}>人人有奖（SP、A、B、C 随机分）</option><option value="share" ${r.kind === 'share' ? 'selected' : ''}>平分奖品（每人一样多）</option><option value="luck" ${r.kind === 'luck' ? 'selected' : ''}>人人都有，赢的拿多一点</option><option value="lot" ${r.kind === 'lot' ? 'selected' : ''}>随机拿奖，有些人会没有</option></select></label></div><div class="kkB hro" id="kH${i}"></div><h3>每个号码中的机率</h3><div class="soE" id="kO${i}"></div><div class="d" id="kOt${i}" style="margin:6px 0 12px"></div>
       <label class="f" id="kL${i}"><span id="kLt${i}"><span>赢的人最少拿几个奖品（不填 = 自动）</span><input id="km${i}" inputmode="numeric" value="${esc(r.top || '')}"></span><span id="kLb${i}"><span>赢的人最少拿多少积分（不填 = 跟每人付的一样）</span><input id="kb${i}" inputmode="decimal" value="${esc(r.base || '')}"></span><span id="kLl${i}"></span><input id="kn2${i}" inputmode="numeric" value="${esc(r.low || '')}"></label><h3>这个对战的奖品</h3><div id="kP${i}"></div><button class="btn alt" id="kAdd${i}">+ 加奖品</button><div class="d" id="kT${i}" style="margin:10px 0 0"></div></div>`).join('')}
     ${k.rows.length < 40 ? '<button class="btn alt" id="kNew" style="margin-bottom:14px">+ 加对战</button>' : ''}
     <div class="pr"><h2>号码</h2>${f('k1', '第一个号码的名字', k.n1)}${f('k1e', '第一个号码的英文名（可以不填）', k.en1)}${up('ki1', '第一个号码图片')}${f('k2', '第二个号码的名字', k.n2)}${f('k2e', '第二个号码的英文名（可以不填）', k.en2)}${up('ki2', '第二个号码图片')}</div>
@@ -1032,6 +1032,12 @@ function openPkAdmin(draft, msg) {
     const cover = () => { r.ct = $('kt' + i).value; r.cte = $('kte' + i).value; r.cp = $('kp' + i).value; $('kV' + i).innerHTML = pkCover(r); $('kfx' + i).hidden = !r.img; }; cover();
     $('kt' + i).oninput = $('kte' + i).oninput = $('kp' + i).onchange = cover; $('kfx' + i).onclick = () => { r.img = ''; cover(); };
     wireUp($('kf' + i), $('kMsg'), $('kOk'), id => { r.img = id; if ($('kV' + i)) cover(); }); $('kc' + i).oninput = total; $('km' + i).oninput = () => { r.top = $('km' + i).value; total(); }; $('kb' + i).oninput = () => { r.base = $('kb' + i).value; total(); }; $('kn2' + i).oninput = () => { r.low = $('kn2' + i).value; total(); };
+    const hero = () => {
+      const on = !!r.ho, h = r.hero || 'dragon', own = !HERO.K[h]; $('kH' + i).innerHTML = `<div class="mS"><b>赢了，主题人物跑出来</b><button class="btn ${on ? '' : 'alt'}" data-ho>${on ? '开' : '关'}</button></div>${on ? `<div class="hO">${Object.keys(HERO.K).map(k => `<button data-hk="${k}" class="${k === h ? 'on' : ''}"><svg viewBox="-10 60 420 500">${HERO.figure(k)}</svg><span>${HERO.K[k].n}</span></button>`).join('')}<label class="${own ? 'on' : ''}">${own ? `<img src="/img/${esc(h)}" alt="">` : '<b>＋</b>'}<span>${own ? '换图片' : '放自己的图片'}</span><input type="file" accept="image/*" data-hu></label></div><div class="sub">自己的图片最好是透明底的 PNG，全身、一个人物。请用你有权用的图片。</div><div class="row" style="margin:8px 0"><button class="btn alt" data-ht>看一下</button></div>${$('kk' + i).value === 'share' ? '<div class="sub"><b>平分奖品没有人赢，所以不会跑出来。</b></div>' : ''}` : ''}`;
+      const q = s => $('kH' + i).querySelector(s); q('[data-ho]').onclick = () => { r.ho = !on; hero(); }; if (!on) return; $('kH' + i).querySelectorAll('[data-hk]').forEach(b => b.onclick = () => { r.hero = b.dataset.hk; hero(); });
+      q('[data-hu]').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('kOk').disabled = true; $('kMsg').textContent = '上传中…'; try { const id = await heroUp(f); r.hero = id; $('kMsg').textContent = '图片已上传，记得按保存'; if ($('kH' + i)) hero(); } catch (x) { $('kMsg').textContent = '上传失败，请换一张照片再试'; } if ($('kOk')) $('kOk').disabled = false; };
+      q('[data-ht]').onclick = () => { HERO.play({ k: r.hero || 'dragon', name: ME.name, pic: HERO.picOf(ME.av, ME.name), line: '拿到 100 积分' }); __snd.win(); };
+    }; hero();
     const TT = ['SP', 'A', 'B', 'C'], fresh1 = t => ({ n: t + ' 奖', en: t + ' prize', e: ['👑', '🥇', '🥈', '🥉'][TT.indexOf(t)], img: '', v: 0, w: 0, t });
     const fit = () => { if (tiered(r.kind)) r.prizes = TT.slice(0, r.kind === 'lot' ? 4 : +$('ks' + i).value).flatMap((t, q) => { const own = r.prizes.filter((x, p) => (x.t || TT[p]) === t); return own.length ? own.map(x => ({ ...x, t })) : [fresh1(t)]; }); };
     const paintO = () => {
@@ -1041,7 +1047,7 @@ function openPkAdmin(draft, msg) {
       $('kO' + i).querySelectorAll('[data-so]').forEach(e => e.oninput = () => { r.so[+e.dataset.so] = e.value; if (n === 2) { const o = 1 - e.dataset.so, v = e.value.trim(); r.so[o] = v ? +Math.max(0, 100 - num(v)).toFixed(2) : ''; $('kO' + i).querySelector(`[data-so="${o}"]`).value = r.so[o]; } sum(); }); sum();
     }; paintO();
     $('ks' + i).onchange = () => { fit(); paintP(); paintO(); }; let other = [];
-    $('kk' + i).onchange = () => { const was = tiered(r.kind); r.kind = $('kk' + i).value; if (was !== tiered(r.kind)) { const keep = r.prizes; r.prizes = other; other = keep; } /* only the SP, A, B, C way has a list of its own */ fit(); paintP(); paintO(); };
+    $('kk' + i).onchange = () => { const was = tiered(r.kind); r.kind = $('kk' + i).value; if (was !== tiered(r.kind)) { const keep = r.prizes; r.prizes = other; other = keep; } /* only the SP, A, B, C way has a list of its own */ fit(); paintP(); paintO(); hero(); };
     const paintP = () => {
       const many = t => r.prizes.filter(x => x.t === t).length > 1, add = p => tiered(r.kind) && r.prizes.length < 20 && (r.prizes[p + 1] || {}).t !== r.prizes[p].t ? `<button class="btn alt addT" data-add="${r.prizes[p].t}">+ 加 ${r.prizes[p].t} 奖品</button>` : '';
       box.innerHTML = r.prizes.map((x, p) => `<div class="pze" data-p="${p}"><label class="pzi">${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : `<span>${esc(x.e || '🎁')}</span>`}<small>${x.img ? '换图片' : '放图片'}</small><input type="file" accept="image/*" data-up></label>
@@ -1234,7 +1240,7 @@ setInterval(refresh, 30000); document.addEventListener('visibilitychange', refre
 
 // ---------- prize pictures: a plain white backdrop inside the photo is cleared, so the tile's own colour (white by day, black at night) shows
 // only backdrop joined to the edge goes; pictures that fill their frame, like cards, and covers stay as they are
-const CUT = new Map(), cutId = i => { const m = /\/img\/([^/?#]+)$/.exec(i.getAttribute('src') || ''); return m && !i.closest('.art,.pki,.avI') ? m[1] : ''; };
+const CUT = new Map(), cutId = i => { const m = /\/img\/([^/?#]+)$/.exec(i.getAttribute('src') || ''); return m && !i.closest('.art,.pki,.avI,.hro,#hero') ? m[1] : ''; };
 function clearBack(img) {
   const k = Math.min(1, 640 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k); if (w < 8 || h < 8) return null;
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
