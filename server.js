@@ -152,7 +152,7 @@ const dayText = day => {
 };
 function dailyTick() {
   const c = new Date(Date.now() + 8 * 3600e3), now = c.toISOString().slice(0, 10), hm = c.toISOString().slice(11, 16);
-  if (hm < db.daily.at || db.daily.sent === now) return;
+  if (db.daily.on === false || hm < db.daily.at || db.daily.sent === now) return;
   const y = new Date(Date.parse(now) - 864e5).toISOString().slice(0, 10);
   db.daily.sent = now; db.daily.log.unshift({ day: y, at: Date.now(), text: dayText(y) }); db.daily.log = db.daily.log.slice(0, 60); save();
 }
@@ -523,7 +523,8 @@ const API = {
   // ---- main and master
   users: { role: ['main', 'senior', 'master'], fn: w => ({ users: Object.entries(db.users).filter(([, u]) => u.role !== 'main' && (w.u.role === 'main' || (w.u.role === 'senior' ? mineBy(u.by, w) : u.role === 'user' && u.by === w.id))).map(([id, u]) => row(id, u)) }) },
   dailyAt: { role: ['main'], fn: (w, b) => { const v = String(b.at || ''); if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw new Bad('时间要是 00:00 到 23:59'); db.daily.at = v; save(); return { at: v }; } },
-  dailyLog: { role: ['main'], fn: () => ({ at: db.daily.at, log: db.daily.log.slice(0, 10) }) },
+  dailyLog: { role: ['main'], fn: () => ({ at: db.daily.at, on: db.daily.on !== false, log: db.daily.log.slice(0, 10) }) },
+  dailySwitch: { role: ['main'], fn: (w, b) => { if (typeof b.on !== 'boolean') throw new Bad('要 true 或 false'); db.daily.on = b.on; save(); return { on: b.on }; } },
   report: { role: ['main', 'senior', 'master'], fn: (w, b) => {
     const ok = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? v : today(); let from = ok(b.from), to = ok(b.to); if (from > to) [from, to] = [to, from];
     const mine = x => mineBy(x.by, w), zero = () => ({ l: 0, p: 0, s: 0, w: 0, g: 0 }), sum = (a, x) => { for (const k of 'lpswg') a[k] = r2(a[k] + x[k]); return a; };
