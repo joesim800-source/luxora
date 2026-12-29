@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>后台模拟（Luxora）</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--muted:#6b7280;--line:#e3e6ec;--pos:#0aa5b5;--neg:#c0392b;--acc:#2f6feb;--warn:#b45309}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);padding:12px}
+main{max-width:680px;margin:0 auto}
+h1{font-size:18px;margin:2px 0}
+h2{font-size:15px;margin:10px 0 8px}
+.sub{color:var(--muted);font-size:12px;margin:2px 0 10px;line-height:1.5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+button{font-size:13px;padding:7px 10px;border:0;border-radius:8px;background:#eef1f6;color:var(--ink);cursor:pointer}
+button.on{background:var(--acc);color:#fff}
+button.danger{background:#fdecea;color:var(--neg)}
+button.ok{background:var(--acc);color:#fff}
+input,select{font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;max-width:100%}
+label{display:block;font-size:12px;color:var(--muted);margin:6px 0 2px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rs div{background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:8px}
+.rs span{display:block;font-size:11px;color:var(--muted)}
+.rs strong{font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--muted);font-size:11px;font-weight:600}
+td.n,th.n{text-align:right}
+small{display:block;color:var(--muted);font-size:11px}
+.pos{color:var(--pos);font-weight:600}.neg{color:var(--neg);font-weight:600}
+.tag{display:inline-block;font-size:11px;background:#fff4e5;color:var(--warn);border-radius:6px;padding:1px 5px}
+.none{color:var(--muted)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .wd{font-size:11px;color:var(--muted);text-align:center}
+.cal button{min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:5px 2px;background:#fafbfc;border:1px solid var(--line);color:var(--ink)}
+.cal button.on{outline:2px solid var(--acc);outline-offset:-2px}
+.cal button.inr{box-shadow:inset 0 0 0 40px rgba(47,111,235,.10)}
+.cal button.pos-d{background:#e8f9fb;border-color:#bfeef3;color:#0a7f8c}
+.cal button.pos-d small{color:#0a7f8c}
+.cal button.neg-d{background:#fdeeed;border-color:#f6c9c4;color:#b3261e}
+.cal button.neg-d small{color:#b3261e}
+.cal button small{font-size:10px}
+#status{font-size:13px;min-height:18px;color:var(--pos);margin:4px 0}
+.err{color:var(--neg)!important}
+.pr{background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>后台模拟 · Luxora</h1>
+<div class="sub">这是在这边模拟的后台，数据都在页面里，刷新会回到开始的样子。先选你是谁，再按上面的按钮看各个页面。</div>
+
+<div class="card">
+  <div class="row"><span class="sub" style="margin:0">我是：</span><div class="btns" id="who" style="margin:0"></div></div>
+</div>
+
+<div class="card">
+  <div class="btns" id="tabs"></div>
+  <div id="status"></div>
+  <div id="page"></div>
+</div>
+</main>
+<script>
+const TODAY = '2026-12-06';
+const WHO = [['Main', 'main'], ['Senior A', 'sen1'], ['Master B', 'mas1']];
+const ROLE = { main: 'Main', senior: 'Senior Master', master: 'Master', user: '玩家' };
+const ID_RE = /^[a-z0-9_]{3,20}$/;
+let DB = null, ME = 'main', TAB = 'users', LVL = '', RANGE = { from: '2026-12-01', to: TODAY, pick: 'month' }, CAL = { m: '2026-12', sel: TODAY, end: TODAY, pend: false };
+let STATUS = '', STATUS_ERR = false;
+
+function seed() {
+  return {
+    users: {
+      sen1: { name: 'Senior A', role: 'senior', by: 'main', ok: true, pts: 5, given: 0, zr: false, log: [] },
+      mas1: { name: 'Master B', role: 'master', by: 'sen1', ok: true, pts: 5, given: 0, zr: false, log: [] },
+      usra: { name: '玩家甲', role: 'user', by: 'sen1', ok: true, pts: 0, given: 900, zr: false, log: [] },
+      usrb: { name: '玩家乙', role: 'user', by: 'main', ok: true, pts: 80, given: 500, zr: false, log: [] },
+      usrc: { name: '玩家丁', role: 'user', by: 'mas1', ok: true, pts: 40, given: 300, zr: false, log: [] },
+    },
+    days: {
+      '2026-12-01': { usra: [1, 5, 500, 300], usrb: [1, 2, 200, 0] },
+      '2026-12-02': { usra: [1, 3, 300, 450], usrb: [1, 4, 400, 350], usrc: [1, 2, 100, 80] },
+      '2026-12-03': { usra: [1, 1, 100, 0], usrc: [1, 3, 200, 120] },
+      '2026-12-04': { usrb: [1, 1, 50, 0] },
+      '2026-12-05': { usra: [1, 2, 250, 100], usrb: [1, 3, 150, 300] },
+      '2026-12-06': { usrc: [1, 4, 300, 150] },
+    },
+    gave: [
+      { d: '2026-12-01', by: 'sen1', own: 'usra', a: 500, t: 0 },
+      { d: '2026-12-02', by: 'main', own: 'usrb', a: 100, t: 0 },
+      { d: '2026-12-04', by: 'main', own: 'usrb', a: 0, t: 50 },
+      { d: '2026-12-06', by: 'mas1', own: 'usrc', a: 200, t: 0 },
+    ],
+    exch: [{ date: '2026-12-05', who: 'usra', name: '玩家甲', up: 'sen1', by: 'Senior A', gift: '小熊公仔', principal: 300, won: 100, total: 400 }],
+    sendAt: '00:05', ledger: { main: 20, master: 30, books: {
+      main: { '2026-12-01': { net: 800, note: '' }, '2026-12-02': { net: -300, note: '设备维修' }, '2026-12-06': { net: 1000, note: '' } },
+      sen1: { '2026-12-01': { net: 400, note: '' }, '2026-12-03': { net: -100, note: '' } },
+      mas1: { '2026-12-06': { net: 200, note: '' } },
+    } },
+  };
+}
+const U = id => (id === 'main' ? { name: 'Main', role: 'main', by: null } : DB.users[id]);
+const nameOf = id => (id === 'main' ? 'Main' : (DB.users[id] || {}).name || id);
+const fmt = v => String(Math.round(v * 100) / 100);
+const net = v => { v = Math.round(v * 100) / 100; return `<span class="${v < 0 ? 'neg' : v > 0 ? 'pos' : ''}">${v > 0 ? '+' : ''}${fmt(v)}</span>`; };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const $ = id => document.getElementById(id);
+const shiftDay = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const shiftMonth = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCMonth(x.getUTCMonth() + n); return x.toISOString().slice(0, 10); };
+const tiny = d => d.slice(8) + '/' + d.slice(5, 7);
+function say(msg, err) { STATUS = msg; STATUS_ERR = !!err; }
+
+// the accounts `me` may see / manage
+const under = me => Object.keys(DB.users).filter(id => DB.users[id].by === me || (DB.users[DB.users[id].by] || {}).by === me && DB.users[id].role === 'user');
+function seen(me) {
+  if (me === 'main') return Object.keys(DB.users);
+  return Object.keys(DB.users).filter(id => DB.users[id].by === me || (DB.users[DB.users[id].by] || {}).by === me);
+}
+function canManage(id) {
+  const u = DB.users[id]; if (!u) return false;
+  if (ME === 'main') return true;
+  if (ME === 'sen1') return (u.role === 'master' || u.role === 'user') && (u.by === 'sen1' || (DB.users[u.by] || {}).by === 'sen1');
+  return u.role === 'user' && u.by === ME;
+}
+function levelsFor() {
+  if (ME === 'main') return [['全部', ''], ['Senior Master', 'senior'], ['Master', 'master'], ['玩家', 'user']];
+  if (ME === 'sen1') return [['全部', ''], ['Master', 'master'], ['玩家', 'user']];
+  return [['玩家', 'user']];
+}
+function createRoles() { return ME === 'main' ? ['user', 'master', 'senior'] : ME === 'sen1' ? ['user', 'master'] : ['user']; }
+function nav() {
+  const t = [['users', '用户户口'], ['report', '数据报表'], ['ledger', '每日账目']];
+  $('who').innerHTML = WHO.map(([l, id]) => `<button class="${id === ME ? 'on' : ''}" data-who="${id}">${l}</button>`).join('');
+  $('tabs').innerHTML = t.map(([k, l]) => `<button class="${k === TAB ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('');
+  document.querySelectorAll('[data-who]').forEach(b => b.onclick = () => { ME = b.dataset.who; LVL = ''; TAB = 'users'; say(''); paint(); });
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { TAB = b.dataset.tab; say(''); paint(); });
+}
+function paint() {
+  nav();
+  $('status').className = STATUS_ERR ? 'err' : ''; $('status').textContent = STATUS;
+  const p = $('page');
+  if (TAB === 'users') p.innerHTML = usersPage();
+  if (TAB === 'report') p.innerHTML = reportPage();
+  if (TAB === 'ledger') p.innerHTML = ledgerPage();
+  bind();
+}
+
+/* ---------- 用户户口 */
+function usersPage() {
+  const list = seen(ME).filter(id => !LVL || DB.users[id].role === LVL);
+  const levels = levelsFor();
+  const mayCreate = createRoles();
+  const roleOpts = mayCreate.map(r => `<option value="${r}">${ROLE[r]}</option>`).join('');
+  return `<h2>户口（${ROLE[U(ME).role]} · ${nameOf(ME)}）</h2>
+    <div class="sub">${ME === 'main' ? '你可以开 Senior Master、Master 和玩家，全部都能管。' : ME === 'sen1' ? '你可以开 Master 和玩家，管你的 Master 和他们的玩家。' : '你可以开玩家，管你开的玩家。'}</div>
+    <div class="pr"><b>开户口</b>
+      <div class="row"><input id="nId" placeholder="用户名（3-20 个字母数字）" style="flex:1"><input id="nName" placeholder="名字" style="flex:1"></div>
+      <div class="row"><input id="nPw" placeholder="密码（最少 6 个字）" style="flex:1"><input id="nPts" placeholder="放多少分" value="0" style="width:90px"></div>
+      <div class="row"><select id="nRole">${roleOpts}</select><button class="ok" id="doCreate">开户口</button></div>
+    </div>
+    <div class="btns">${levels.map(([l, v]) => `<button class="${v === LVL ? 'on' : ''}" data-lvl="${v}">${l}</button>`).join('')}</div>
+    <table><thead><tr><th>名字</th><th>身份</th><th>开的人</th><th class="n">现有分</th><th>操作</th></tr></thead><tbody>
+    ${list.map(id => { const u = DB.users[id]; const mine = canManage(id); return `<tr>
+      <td><b>${esc(u.name)}</b>${u.ok ? '' : ' <span class="tag">已停用</span>'}${u.zr ? ' <span class="tag">要求换奖品</span>' : ''}<small>${id}</small></td>
+      <td>${ROLE[u.role]}</td><td>${esc(nameOf(u.by))}</td><td class="n"><b>${fmt(u.pts)}</b></td>
+      <td>${mine ? `<div class="row"><input data-amt="${id}" placeholder="分数" style="width:70px"><button data-pts="${id}" data-sign="1">放分</button><button data-pts="${id}" data-sign="-1">扣分</button></div>
+        <div class="row" style="margin-top:4px"><button data-tog="${id}">${u.ok ? '停用' : '开通'}</button>
+        ${u.role === 'user' ? `<input data-gift="${id}" placeholder="换了什么礼物" style="width:110px"><button data-ex="${id}" class="ok">全部换奖品（归零）</button>` : ''}
+        ${u.role === 'user' ? `<button data-req="${id}">${u.zr ? '取消模拟申请' : '模拟玩家申请换奖品'}</button>` : ''}</div>` : '<span class="none">只能看</span>'}</td></tr>`; }).join('') || '<tr><td colspan="5" class="none">还没有户口</td></tr>'}</tbody></table>`;
+}
+/* ---------- 数据报表 */
+function reportPage() {
+  const from = RANGE.from, to = RANGE.to;
+  const vis = seen(ME), inR = d => d >= from && d <= to;
+  const days = Object.keys(DB.days).filter(inR).sort();
+  const acc = {}; vis.forEach(id => acc[id] = { l: 0, p: 0, s: 0, w: 0 });
+  const players = {}; const dayRows = [];
+  const tot = { l: 0, p: 0, s: 0, w: 0 };
+  for (const d of days) {
+    const t = { d, c: 0, l: 0, p: 0, s: 0, w: 0 };
+    for (const [id, v] of Object.entries(DB.days[d])) {
+      if (!vis.includes(id)) continue;
+      const [l, p, s, w] = v;
+      players[id] = players[id] || { l: 0, p: 0, s: 0, w: 0 };
+      [['l', l], ['p', p], ['s', s], ['w', w]].forEach(([k, x]) => { players[id][k] += x; t[k] += x; tot[k] += x; });
+      if (p) t.c++;
+      const up = DB.users[id].by, top = (DB.users[up] || {}).by;
+      for (const k of new Set([id, up, top])) if (acc[k]) { acc[k].l += l; acc[k].p += p; acc[k].s += s; acc[k].w += w; }
+    }
+    dayRows.push(t);
+  }
+  const playersNow = Object.keys(players).length;
+  const ex = DB.exch.filter(x => inR(x.date) && vis.includes(x.who));
+  const gv = DB.gave.filter(x => inR(x.d) && (vis.includes(x.own) || x.by === ME));
+  const byGiver = {}; gv.forEach(x => { byGiver[x.by] = byGiver[x.by] || { a: 0, t: 0 }; byGiver[x.by].a += x.a; byGiver[x.by].t += x.t; });
+  const levels = levelsFor(); if (!levels.some(x => x[1] === LVL)) LVL = '';
+  const accList = vis.filter(id => !LVL || DB.users[id].role === LVL).sort((a, b) => (acc[b].p - acc[a].p) || ((acc[b].w - acc[b].s) - (acc[a].w - acc[a].s)));
+  const P = [['今天', [TODAY, TODAY]], ['昨天', [shiftDay(TODAY, -1), shiftDay(TODAY, -1)]], ['7 天', [shiftDay(TODAY, -6), TODAY]], ['本月', ['2026-12-01', TODAY]], ['3 个月', [shiftMonth(TODAY, -3), TODAY]], ['6 个月', [shiftMonth(TODAY, -6), TODAY]]];
+  const sched = ME === 'main' ? `<div class="pr"><b>每日报表发送时间</b><div class="sub">每天到这个时间，前一天的报表会自动发到 WhatsApp。默认晚上 12 点过 5 分。</div><div class="row"><input type="time" id="sendAt" value="${DB.sendAt}"><button class="ok" id="doSendAt">保存时间</button></div><div class="sub">现在设定：每天 ${DB.sendAt} 发送</div></div>` : '';
+  return `<h2>数据报表</h2>
+    ${sched}
+    <div class="btns">${P.map(([l, r]) => `<button class="${RANGE.pick === l ? 'on' : ''}" data-rng="${l}" data-from="${r[0]}" data-to="${r[1]}">${l}</button>`).join('')}</div>
+    <div class="row"><label>由 <input type="date" id="rF" value="${from}" max="${TODAY}"></label><label>到 <input type="date" id="rT" value="${to}" max="${TODAY}"></label></div>
+    <div class="rs" style="margin-top:10px">
+      ${[['有玩的人', `${playersNow} / ${vis.filter(id => DB.users[id].role === 'user').length}`], ['登录次数', tot.l], ['玩的次数', tot.p], ['总共用了', fmt(tot.s)], ['总共赢回', fmt(tot.w)], ['玩家输赢', net(tot.w - tot.s)]].map(([l, v]) => `<div><span>${l}</span><strong>${v}</strong></div>`).join('')}
+    </div>
+    <h2>换奖品（归零）</h2>
+    <table><thead><tr><th>日期</th><th>玩家</th><th>礼物</th><th class="n">本金</th><th class="n">多赢</th><th class="n">换出</th></tr></thead><tbody>
+      ${ex.map(x => `<tr><td>${tiny(x.date)}</td><td>${esc(nameOf(x.who))}</td><td>${esc(x.gift)}</td><td class="n">${fmt(x.principal)}</td><td class="n">${net(-x.won)}</td><td class="n">${fmt(x.total)}</td></tr>`).join('') || '<tr><td colspan="6" class="none">这段时间没有换奖品</td></tr>'}</tbody></table>
+    <h2>谁放了多少积分</h2>
+    <table><thead><tr><th>谁放的</th><th class="n">放分</th><th class="n">扣分</th><th class="n">一共</th></tr></thead><tbody>
+      ${Object.entries(byGiver).map(([k, x]) => `<tr><td>${esc(nameOf(k))}${k === ME ? ' <small>（我）</small>' : ''}</td><td class="n">${fmt(x.a)}</td><td class="n">${fmt(x.t)}</td><td class="n"><b>${fmt(x.a - x.t)}</b></td></tr>`).join('') || '<tr><td colspan="4" class="none">这段时间没有人放积分</td></tr>'}</tbody></table>
+    <h2>账户情况</h2>
+    <div class="btns">${levels.map(([l, v]) => `<button class="${v === LVL ? 'on' : ''}" data-rlvl="${v}">${l}</button>`).join('')}</div>
+    <table><thead><tr><th>名字</th><th>身份</th><th>开的人</th><th class="n">登入</th><th class="n">玩</th><th class="n">输赢</th></tr></thead><tbody>
+      ${accList.map(id => { const x = acc[id]; return `<tr><td><b>${esc(DB.users[id].name)}</b><small>${id}</small></td><td>${ROLE[DB.users[id].role]}</td><td>${esc(nameOf(DB.users[id].by))}</td><td class="n">${x.l}</td><td class="n">${x.p || '<span class="none">没有玩</span>'}</td><td class="n">${net(x.w - x.s)}</td></tr>`; }).join('') || '<tr><td colspan="6" class="none">没有账户</td></tr>'}</tbody></table>
+    <h2>每个玩家</h2>
+    <table><thead><tr><th>名字</th><th class="n">现有分</th><th class="n">登入</th><th class="n">玩</th><th class="n">输赢</th></tr></thead><tbody>
+      ${vis.filter(id => DB.users[id].role === 'user').map(id => { const x = players[id] || { l: 0, p: 0, s: 0, w: 0 }; return `<tr><td><b>${esc(DB.users[id].name)}</b><small>${id}</small></td><td class="n">${fmt(DB.users[id].pts)}</td><td class="n">${x.l}</td><td class="n">${x.p}</td><td class="n">${net(x.w - x.s)}<small>用 ${fmt(x.s)} · 赢 ${fmt(x.w)}</small></td></tr>`; }).join('') || '<tr><td colspan="5" class="none">还没有玩家</td></tr>'}</tbody></table>
+    <h2>每天</h2>
+    <table><thead><tr><th>日期</th><th class="n">几个人玩</th><th class="n">登入</th><th class="n">玩</th><th class="n">输赢</th></tr></thead><tbody>
+      ${dayRows.map(t => `<tr><td>${tiny(t.d)}</td><td class="n">${t.c}</td><td class="n">${t.l}</td><td class="n">${t.p}</td><td class="n">${net(t.w - t.s)}</td></tr>`).join('') || '<tr><td colspan="5" class="none">这段时间没有记录</td></tr>'}</tbody></table>`;
+}
+/* ---------- 每日账目 */
+function ledgerPage() {
+  const book = DB.ledger.books[ME] || (DB.ledger.books[ME] = {});
+  const [yy, mm] = CAL.m.split('-').map(Number), pad = x => String(x).padStart(2, '0');
+  const lo = CAL.sel <= CAL.end ? CAL.sel : CAL.end, hi = CAL.sel <= CAL.end ? CAL.end : CAL.sel;
+  const lead = (new Date(Date.UTC(yy, mm - 1, 1)).getUTCDay() + 6) % 7, n = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+  let cal = ['一', '二', '三', '四', '五', '六', '日'].map(x => `<div class="wd">${x}</div>`).join('');
+  for (let i = 0; i < lead; i++) cal += '<div></div>';
+  for (let d = 1; d <= n; d++) {
+    const k = `${yy}-${pad(mm)}-${pad(d)}`, e = book[k];
+    const cls = [e ? (e.net < 0 ? 'neg-d' : e.net > 0 ? 'pos-d' : '') : '', (k >= lo && k <= hi && lo !== hi) ? 'inr' : '', k === CAL.sel ? 'on' : ''].join(' ');
+    cal += `<button class="${cls}" data-day="${k}">${d}${e ? `<small>${e.net > 0 ? '+' : ''}${fmt(e.net)}</small>` : ''}</button>`;
+  }
+  const e = book[CAL.sel];
+  const sum = f => { const ks = Object.keys(book).filter(f); const t = ks.reduce((a, k) => a + book[k].net, 0); return { n: ks.length, t }; };
+  const share = ME === 'main' ? DB.ledger.main : ME === 'mas1' ? DB.ledger.master : 100 - DB.ledger.main - DB.ledger.master;
+  const wkStart = shiftDay(CAL.sel, -((new Date(CAL.sel + 'T00:00:00Z').getUTCDay() + 6) % 7));
+  const rows = [['选中的日子', sum(k => k >= lo && k <= hi)], ['本周', sum(k => k >= wkStart && k <= shiftDay(wkStart, 6))], ['本月', sum(k => k.slice(0, 7) === CAL.m)], ['最近 6 个月', sum(() => true)]];
+  const days = []; for (let k = lo; k <= hi; k = shiftDay(k, 1)) days.push(k);
+  const shareBox = ME === 'main' ? `<div class="pr"><div class="row"><label style="flex:1">Main 占总数（%）<input id="shM" value="${DB.ledger.main}" style="width:100%"></label><label style="flex:1">Master 占总数（%）<input id="shMa" value="${DB.ledger.master}" style="width:100%"></label></div><div class="sub">Senior Master 自动 = ${100 - DB.ledger.main - DB.ledger.master}%</div><button class="ok" id="doShare">保存比例</button></div>` : '';
+  const rangeTxt = lo === hi ? `${tiny(lo)} · ${lo}` : `${tiny(lo)} 到 ${tiny(hi)}`;
+  return `<h2>每日账目（${esc(nameOf(ME))}）</h2>
+    <div class="sub">每个人记自己的账，只能看自己和下面的人。这个账拿 ${share}%。<br>点一天是选这一天；再点另一天，就选中中间的全部日子。</div>
+    ${shareBox}
+    <div class="row"><button data-mon="-1">‹ 上月</button><b>${yy} 年 ${mm} 月</b><button data-mon="1">下月 ›</button></div>
+    <div class="cal" style="margin:8px 0">${cal}</div>
+    <div class="row"><span class="sub" style="margin:0">选中：<b>${rangeTxt}</b>${CAL.pend ? '（再点一天来结束选择）' : ''}</span>${lo !== hi ? '<button id="rClear">只看这一天</button>' : ''}</div>
+    <div class="pr"><b>${tiny(CAL.sel)} · ${CAL.sel}</b>
+      <div class="row"><input id="lNet" placeholder="当日盈亏（亏损填负数）" value="${e ? e.net : ''}" style="flex:1"><input id="lNote" placeholder="备注" value="${esc(e ? e.note : '')}" style="flex:1"></div>
+      <div class="row" style="margin-top:6px"><button class="ok" id="lSave">保存这天</button>${e ? '<button class="danger" id="lDel">删除这天</button>' : ''}</div></div>
+    <h2>${lo === hi ? '这一天' : '这段日子的每一天'}</h2>
+    <table><thead><tr><th>日期</th><th>备注</th><th class="n">盈亏</th></tr></thead><tbody>
+      ${days.map(k => { const x = book[k]; return `<tr><td>${tiny(k)}</td><td>${x && x.note ? esc(x.note) : '<span class="none">-</span>'}</td><td class="n">${x ? net(x.net) : '<span class="none">没有记录</span>'}</td></tr>`; }).join('')}
+      <tr><td><b>合计</b></td><td></td><td class="n"><b>${net(rows[0][1].t)}</b></td></tr></tbody></table>
+    <h2>汇总</h2>
+    <table><thead><tr><th>范围</th><th class="n">盈亏</th><th class="n">拿到的 (${share}%)</th></tr></thead><tbody>
+      ${rows.map(([l, x]) => `<tr><td>${l}<small>${x.n} 天</small></td><td class="n">${net(x.t)}</td><td class="n">${fmt(Math.round(x.t * share) / 100)}</td></tr>`).join('')}</tbody></table>`;
+}
+/* ---------- actions */
+function pts(id, n) {
+  const u = DB.users[id]; if (!canManage(id)) return say('你不能管理这个户口', true);
+  if (!n) return say('请填分数', true);
+  const real = Math.max(-u.pts, n); u.pts = Math.round((u.pts + real) * 100) / 100; u.given = Math.round((u.given + real) * 100) / 100;
+  u.log.unshift({ n: real, by: ME }); say(`${u.name} ${real > 0 ? '放了' : '扣了'} ${fmt(Math.abs(real))} 分。`);
+}
+function create() {
+  const id = $('nId').value.trim().toLowerCase(), name = $('nName').value.trim() || id, pw = $('nPw').value, n = Number($('nPts').value) || 0, role = $('nRole').value;
+  if (!ID_RE.test(id)) return say('用户名要 3 到 20 个英文字母或数字', true);
+  if (pw.length < 6) return say('密码最少 6 个字', true);
+  if (id === 'main' || DB.users[id]) return say('这个用户名有人用了', true);
+  DB.users[id] = { name, role, by: ME, ok: true, pts: Math.round((5 + Math.max(0, n)) * 100) / 100, given: Math.max(0, n), zr: false, log: [] };
+  say(`户口开好了：${name}（${ROLE[role]}）。`);
+}
+function toggle(id) {
+  const u = DB.users[id]; if (!canManage(id)) return say('你不能管理这个户口', true);
+  const kids = x => Object.keys(DB.users).filter(k => DB.users[k].by === x);
+  const freeze = (x, root, by) => { for (const k of kids(x)) { if (DB.users[k].ok) { DB.users[k].ok = false; DB.users[k].frozenBy = root; DB.users[k].offBy = by; } freeze(k, root, by); } };
+  const thaw = (x, root) => { for (const k of kids(x)) { if (DB.users[k].frozenBy === root) { DB.users[k].ok = true; delete DB.users[k].frozenBy; delete DB.users[k].offBy; } thaw(k, root); } };
+  if (u.ok) { u.ok = false; u.offBy = ME; delete u.frozenBy; freeze(id, id, ME); say(`${u.name} 停用了，他下面的人也一起停用。`); }
+  else {
+    if (u.offBy && u.offBy !== ME && ME !== 'main') return say('这个户口是上级停的，只有上级能开通', true);
+    u.ok = true; delete u.offBy; thaw(id, id); say(`${u.name} 开通了。`);
+  }
+}
+function exchange(id, gift) {
+  const u = DB.users[id]; if (!canManage(id)) return say('你不能管理这个户口', true);
+  const principal = Math.max(0, u.given), total = u.pts, won = Math.round((total - principal) * 100) / 100;
+  if (total <= 0) return say('这个户口现在没有分', true);
+  DB.exch.unshift({ date: TODAY, who: id, name: u.name, up: u.by, by: nameOf(ME), gift: gift || '', principal, won, total });
+  u.pts = 0; u.given = 0; u.zr = false; say(`${u.name} 的分数已换成奖品，归零了。`);
+}
+function saveLedger() {
+  const v = $('lNet').value.trim(); if (v === '' || !Number.isFinite(Number(v))) return say('请填当日盈亏金额', true);
+  const book = DB.ledger.books[ME] || (DB.ledger.books[ME] = {});
+  book[CAL.sel] = { net: Math.round(Number(v) * 100) / 100, note: $('lNote').value.trim() }; say('已保存。');
+}
+function bind() {
+  document.querySelectorAll('[data-lvl]').forEach(b => b.onclick = () => { LVL = b.dataset.lvl; paint(); });
+  document.querySelectorAll('[data-rlvl]').forEach(b => b.onclick = () => { LVL = b.dataset.rlvl; paint(); });
+  if ($('doCreate')) $('doCreate').onclick = () => { create(); paint(); };
+  document.querySelectorAll('[data-pts]').forEach(b => b.onclick = () => { const id = b.dataset.pts; const n = Number($('page').querySelector(`[data-amt="${id}"]`).value) * Number(b.dataset.sign); pts(id, n); paint(); });
+  document.querySelectorAll('[data-tog]').forEach(b => b.onclick = () => { toggle(b.dataset.tog); paint(); });
+  document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { const id = b.dataset.ex; exchange(id, $('page').querySelector(`[data-gift="${id}"]`).value); paint(); });
+  document.querySelectorAll('[data-req]').forEach(b => b.onclick = () => { const u = DB.users[b.dataset.req]; u.zr = !u.zr; say(u.zr ? `${u.name} 要求换奖品了（上级会看到）。` : '已取消。'); paint(); });
+  document.querySelectorAll('[data-rng]').forEach(b => b.onclick = () => { RANGE = { from: b.dataset.from, to: b.dataset.to, pick: b.dataset.rng }; paint(); });
+  if ($('rF')) { const go = () => { if ($('rF').value && $('rT').value) { RANGE = { from: $('rF').value, to: $('rT').value, pick: 'x' }; paint(); } }; $('rF').onchange = go; $('rT').onchange = go; }
+  document.querySelectorAll('[data-mon]').forEach(b => b.onclick = () => { const [y, m] = CAL.m.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + Number(b.dataset.mon), 1)); CAL.m = d.toISOString().slice(0, 7); CAL.sel = CAL.m + '-01'; paint(); });
+  document.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { const k = b.dataset.day; if (CAL.pend) { CAL.end = k; CAL.pend = false; } else { CAL.sel = k; CAL.end = k; CAL.pend = true; } say(''); paint(); });
+  if ($('rClear')) $('rClear').onclick = () => { CAL.end = CAL.sel; CAL.pend = false; paint(); };
+  if ($('lSave')) $('lSave').onclick = () => { saveLedger(); paint(); };
+  if ($('lDel')) $('lDel').onclick = () => { delete DB.ledger.books[ME][CAL.sel]; say('已删除这天的记录。'); paint(); };
+  if ($('doSendAt')) $('doSendAt').onclick = () => { const v = $('sendAt').value; if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return say('时间要是 00:00 到 23:59 之间', true); DB.sendAt = v; say(`已设定：每天 ${v} 发送报表。`); paint(); };
+  if ($('doShare')) $('doShare').onclick = () => { const m = Number($('shM').value), ma = Number($('shMa').value); if (!Number.isInteger(m) || !Number.isInteger(ma) || m < 0 || ma < 0 || m + ma > 100) return say('Main 和 Master 要是 0 到 100 的整数，加起来不能超过 100', true); DB.ledger.main = m; DB.ledger.master = ma; say('比例已保存。'); paint(); };
+}
+DB = seed(); paint();
+</script>
+</body>
+</html>
