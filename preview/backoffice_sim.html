@@ -95,7 +95,12 @@ function seed() {
       { d: '2026-12-06', by: 'mas1', own: 'usrc', a: 200, t: 0 },
     ],
     exch: [{ date: '2026-12-05', who: 'usra', name: '玩家甲', up: 'sen1', by: 'Senior A', gift: '小熊公仔', principal: 300, won: 100, total: 400 }],
-    sendAt: '00:05', ledger: { main: 20, master: 30, books: {
+    sendAt: '00:05', dailyOn: true, issues: [
+      { t: '2026-12-06 09:12', lv: 'warn', m: 'WhatsApp 还没有连接，每日报表暂时不能发出去' },
+      { t: '2026-12-05 00:05', lv: 'ok', m: '12 月 4 日的报表已经整理好' },
+      { t: '2026-12-04 00:05', lv: 'ok', m: '12 月 3 日的报表已经整理好' },
+      { t: '2026-12-03 22:40', lv: 'err', m: '玩家甲 连续 3 次登入失败（密码错），已自动锁 10 分钟' },
+    ], ledger: { main: 20, master: 30, books: {
       main: { '2026-12-01': { net: 800, note: '' }, '2026-12-02': { net: -300, note: '设备维修' }, '2026-12-06': { net: 1000, note: '' } },
       sen1: { '2026-12-01': { net: 400, note: '' }, '2026-12-03': { net: -100, note: '' } },
       mas1: { '2026-12-06': { net: 200, note: '' } },
@@ -132,7 +137,7 @@ function levelsFor() {
 }
 function createRoles() { return ME === 'main' ? ['user', 'master', 'senior'] : ME === 'sen1' ? ['user', 'master'] : ['user']; }
 function nav() {
-  const t = [['users', '用户户口'], ['report', '数据报表'], ['ledger', '每日账目']];
+  const t = [['users', '用户户口'], ['report', '数据报表'], ['ledger', '每日账目']]; if (ME === 'main') t.push(['status', '系统状况']);
   $('who').innerHTML = WHO.map(([l, id]) => `<button class="${id === ME ? 'on' : ''}" data-who="${id}">${l}</button>`).join('');
   $('tabs').innerHTML = t.map(([k, l]) => `<button class="${k === TAB ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('');
   document.querySelectorAll('[data-who]').forEach(b => b.onclick = () => { ME = b.dataset.who; LVL = ''; TAB = 'users'; say(''); paint(); });
@@ -145,6 +150,7 @@ function paint() {
   if (TAB === 'users') p.innerHTML = usersPage();
   if (TAB === 'report') p.innerHTML = reportPage();
   if (TAB === 'ledger') p.innerHTML = ledgerPage();
+  if (TAB === 'status' && ME === 'main') p.innerHTML = statusPage();
   bind();
 }
 
@@ -199,7 +205,7 @@ function reportPage() {
   const levels = levelsFor(); if (!levels.some(x => x[1] === LVL)) LVL = '';
   const accList = vis.filter(id => !LVL || DB.users[id].role === LVL).sort((a, b) => (acc[b].p - acc[a].p) || ((acc[b].w - acc[b].s) - (acc[a].w - acc[a].s)));
   const P = [['今天', [TODAY, TODAY]], ['昨天', [shiftDay(TODAY, -1), shiftDay(TODAY, -1)]], ['7 天', [shiftDay(TODAY, -6), TODAY]], ['本月', ['2026-12-01', TODAY]], ['3 个月', [shiftMonth(TODAY, -3), TODAY]], ['6 个月', [shiftMonth(TODAY, -6), TODAY]]];
-  const sched = ME === 'main' ? `<div class="pr"><b>每日报表发送时间</b><div class="sub">每天到这个时间，前一天的报表会自动发到 WhatsApp。默认晚上 12 点过 5 分。</div><div class="row"><input type="time" id="sendAt" value="${DB.sendAt}"><button class="ok" id="doSendAt">保存时间</button></div><div class="sub">现在设定：每天 ${DB.sendAt} 发送</div></div>` : '';
+  const sched = ME === 'main' ? `<div class="pr"><b>每日报表发送时间</b><div class="sub">每天到这个时间，前一天的报表会自动发到 WhatsApp。默认晚上 12 点过 5 分。</div><div class="row"><input type="time" id="sendAt" value="${DB.sendAt}"><button class="ok" id="doSendAt">保存时间</button></div><div class="sub">现在设定：每天 ${DB.sendAt} 发送</div><div class="row" style="margin-top:8px"><span class="sub" style="margin:0">现在：<b>${DB.dailyOn ? "开着" : "关着"}</b></span><button id="doDailyOn" class="${DB.dailyOn ? "danger" : "ok"}">${DB.dailyOn ? "关掉每日报表" : "打开每日报表"}</button></div></div>` : '';
   return `<h2>数据报表</h2>
     ${sched}
     <div class="btns">${P.map(([l, r]) => `<button class="${RANGE.pick === l ? 'on' : ''}" data-rng="${l}" data-from="${r[0]}" data-to="${r[1]}">${l}</button>`).join('')}</div>
@@ -262,6 +268,14 @@ function ledgerPage() {
     <table><thead><tr><th>范围</th><th class="n">盈亏</th><th class="n">拿到的 (${share}%)</th></tr></thead><tbody>
       ${rows.map(([l, x]) => `<tr><td>${l}<small>${x.n} 天</small></td><td class="n">${net(x.t)}</td><td class="n">${fmt(Math.round(x.t * share) / 100)}</td></tr>`).join('')}</tbody></table>`;
 }
+/* ---------- 系统状况（只有 Main 看得到） */
+function statusPage() {
+  const C = { ok: ['#e8f9fb', '#0a7f8c', '正常'], warn: ['#fff4e5', '#b45309', '注意'], err: ['#fdeeed', '#b3261e', '出问题'] };
+  const list = DB.issues.slice().sort((a, b) => b.t.localeCompare(a.t));
+  return `<h2>系统状况</h2>
+    <div class="sub">有什么状况会记在这里，只有 Main 看得到。看到的时候截图发给我就可以。</div>
+    <div class="card" style="padding:8px">${list.map(x => `<div style="background:${C[x.lv][0]};border-radius:8px;padding:8px 10px;margin-bottom:6px"><div style="font-size:11px;color:${C[x.lv][1]};font-weight:600">${C[x.lv][2]} · ${esc(x.t)}</div><div style="font-size:14px;margin-top:2px">${esc(x.m)}</div></div>`).join('') || '<div class="none">现在没有状况</div>'}</div>`;
+}
 /* ---------- actions */
 function pts(id, n) {
   const u = DB.users[id]; if (!canManage(id)) return say('你不能管理这个户口', true);
@@ -315,6 +329,7 @@ function bind() {
   if ($('rClear')) $('rClear').onclick = () => { CAL.end = CAL.sel; CAL.pend = false; paint(); };
   if ($('lSave')) $('lSave').onclick = () => { saveLedger(); paint(); };
   if ($('lDel')) $('lDel').onclick = () => { delete DB.ledger.books[ME][CAL.sel]; say('已删除这天的记录。'); paint(); };
+  if ($('doDailyOn')) $('doDailyOn').onclick = () => { DB.dailyOn = !DB.dailyOn; say(DB.dailyOn ? '每日报表已打开。' : '每日报表已关掉，今晚不会发。'); paint(); };
   if ($('doSendAt')) $('doSendAt').onclick = () => { const v = $('sendAt').value; if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return say('时间要是 00:00 到 23:59 之间', true); DB.sendAt = v; say(`已设定：每天 ${v} 发送报表。`); paint(); };
   if ($('doShare')) $('doShare').onclick = () => { const m = Number($('shM').value), ma = Number($('shMa').value); if (!Number.isInteger(m) || !Number.isInteger(ma) || m < 0 || ma < 0 || m + ma > 100) return say('Main 和 Master 要是 0 到 100 的整数，加起来不能超过 100', true); DB.ledger.main = m; DB.ledger.master = ma; say('比例已保存。'); paint(); };
 }
