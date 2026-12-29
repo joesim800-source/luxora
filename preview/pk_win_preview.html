@@ -98,7 +98,12 @@ for (let i = 0; i < 36; i++) { const c = document.createElement('i'); c.classNam
 const scr2 = document.getElementById('scr'); setTimeout(() => scr2.classList.add('shake'), 1300);
 for (let i = 0; i < 18; i++) { const b = document.createElement('i'); const a = (i / 18) * Math.PI * 2, r = 120 + Math.random() * 60; b.className = 'bst'; b.style.setProperty('--x', Math.cos(a) * r + 'px'); b.style.setProperty('--y', Math.sin(a) * r + 'px'); b.style.setProperty('--dl', (1.25 + Math.random() * .2) + 's'); scr.appendChild(b); }
 const cnt = document.getElementById('cnt'); setTimeout(() => { const t0 = performance.now(), dur = 1100; (function f(t) { const k = Math.min(1, (t - t0) / dur), v = Math.round(160 * (1 - Math.pow(1 - k, 3))); cnt.textContent = v + ' 积分'; if (k < 1) requestAnimationFrame(f); })(t0); }, 1900);
-// in the app, the room's own picture is set here, so the win screen follows the room
-// document.getElementById('scr').style.setProperty('--cover', 'url(/img/...) center/cover');
+// the win screen follows the room's own picture: if room.jpg (the PK room's picture) is there, it becomes the background and the cover;
+// otherwise the red-gold stand-in stays. In the app this is the room's own img (r.img), the same one the PK cover shows.
+(function () {
+  const im = new Image();
+  im.onload = () => { const u = "url('room.jpg') center/cover"; scr.style.setProperty('--cover', u); document.getElementById('cover').style.background = u; };
+  im.src = 'room.jpg';
+})();
 </script>
 </body></html>
