@@ -141,6 +141,7 @@ const ledgerDays = id => { ledgerPrune(); return bookOf(id).days; };
 if (!db.exch) db.exch = [];
 // daily report: built once a day at the time Main sets (Malaysia time, default 00:05), for the day before. Sending to WhatsApp is not wired yet; the text is kept in db.daily.log
 if (!db.daily) db.daily = { at: '00:05', sent: '', log: [] };
+if (db.pk && db.pk.fx === undefined) db.pk.fx = true; // PK win screen effects: on by default, Main can turn them off
 const dayText = day => {
   const ex = db.exch.filter(x => x.date === day), nm = id => (db.users[id] || {}).name || id;
   const giv = {}; for (const [k, x] of Object.entries(db.gv[day] || {})) { const by = nm(k.split('|')[0]); giv[by] = giv[by] || { a: 0, t: 0 }; giv[by].a = r2(giv[by].a + x.a); giv[by].t = r2(giv[by].t + x.t); }
@@ -200,7 +201,7 @@ function spinOdds(l) {
 const withOdds = l => { const o = spinOdds(l || []); return (l || []).map((x, i) => ({ ...x, o: o[i] })); };
 // the odds go to main only; players see the prizes without numbers
 const noOdds = l => (l || []).map(({ w, ...x }) => x);
-const pkView = u => { const main = u && u.role === 'main'; return { ...db.pk, prizes: undefined, rows: db.pk.rows.map(x => ({ ...x, ...(isShare(x.kind) ? { tl: [...gives(x, canCome(x.prizes), x.size), baseOf(x)] } : {}), no: roundOf(x.id), prizes: main ? withOdds(x.prizes) : noOdds(x.prizes) })) }; };
+const pkView = u => { const main = u && u.role === 'main'; return { ...db.pk, fx: db.pk.fx !== false, prizes: undefined, rows: db.pk.rows.map(x => ({ ...x, ...(isShare(x.kind) ? { tl: [...gives(x, canCome(x.prizes), x.size), baseOf(x)] } : {}), no: roundOf(x.id), prizes: main ? withOdds(x.prizes) : noOdds(x.prizes) })) }; };
 // PK tables: 2 to 4 seats, one number each. A player pays and takes a free number, then waits; when all numbers are taken
 // one is drawn with equal chance and its owner takes the whole pot. Tables come from the PK list (row) or are opened by main.
 if (!db.rooms) db.rooms = [];
@@ -523,6 +524,7 @@ const API = {
   // ---- main and master
   users: { role: ['main', 'senior', 'master'], fn: w => ({ users: Object.entries(db.users).filter(([, u]) => u.role !== 'main' && (w.u.role === 'main' || (w.u.role === 'senior' ? mineBy(u.by, w) : u.role === 'user' && u.by === w.id))).map(([id, u]) => row(id, u)) }) },
   dailyAt: { role: ['main'], fn: (w, b) => { const v = String(b.at || ''); if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw new Bad('时间要是 00:00 到 23:59'); db.daily.at = v; save(); return { at: v }; } },
+  pkFx: { role: ['main'], fn: (w, b) => { if (typeof b.on !== 'boolean') throw new Bad('要 true 或 false'); db.pk.fx = b.on; save(); return { fx: b.on }; } },
   dailyLog: { role: ['main'], fn: () => ({ at: db.daily.at, on: db.daily.on !== false, log: db.daily.log.slice(0, 10) }) },
   dailySwitch: { role: ['main'], fn: (w, b) => { if (typeof b.on !== 'boolean') throw new Bad('要 true 或 false'); db.daily.on = b.on; save(); return { on: b.on }; } },
   report: { role: ['main', 'senior', 'master'], fn: (w, b) => {
