@@ -93,13 +93,14 @@
   function begin(k) { cur = k; sc = score(k); i = 0; t0 = ac.currentTime + .15; if (bus) { const old = bus; old.gain.linearRampToValueAtTime(0, ac.currentTime + .1); setTimeout(() => old.disconnect(), 600); } bus = ac.createGain(); bus.connect(out); K = kit(ac, bus); }
   function tick() {
     if (!ac || ac.state !== 'running') return;
+    if (window.__fest) { rest(); return; } // a holiday is on: stop the music, keep the picture
     if (want() !== cur) begin(want());
     if (t0 + sc.ev[i][0] * sc.spb < ac.currentTime - .3) begin(cur); // the page slept: start over instead of catching up
     for (let g = 0; g < 400; g++) { const e = sc.ev[i], t = t0 + e[0] * sc.spb; if (t > ac.currentTime + .7) break; K[e[1]](Math.max(t, ac.currentTime), sc.spb, ...e[2]); if (++i >= sc.ev.length) { i = 0; t0 += sc.len * sc.spb; } }
   }
   const level = () => { if (out) { out.gain.cancelScheduledValues(ac.currentTime); out.gain.setTargetAtTime(quiet ? 0 : .34, ac.currentTime, quiet ? .05 : .5); } };
   function play() {
-    if (!on || !tapped || document.hidden) return;
+    if (!on || !tapped || document.hidden || window.__fest) return; // holiday themes show the picture only, no holiday music
     try {
       if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C(); out = ac.createGain(); out.gain.value = 0; const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination); }
       if (ac.state !== 'running') ac.resume().then(tick).catch(() => {});
