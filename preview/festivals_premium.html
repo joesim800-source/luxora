@@ -1,0 +1,96 @@
+<!DOCTYPE html><html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>节日背景（全部，动态）</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#050507;font-family:"PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;color:#d9c48a;padding:20px}
+h1{font-size:15px;font-weight:500;margin:0 0 4px;letter-spacing:4px;color:#e9d7a0}.sub{font-size:11px;color:#6d6a60;letter-spacing:1px;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:22px}
+.lbl{font-size:11px;color:#8a8474;letter-spacing:3px;margin:0 0 8px}
+.c{position:relative;width:100%;aspect-ratio:9/16;border-radius:22px;overflow:hidden;color:#f3e6bd;box-shadow:0 20px 50px rgba(0,0,0,.6),inset 0 0 0 1px rgba(214,178,94,.22)}
+.bg{position:absolute;inset:0}
+.grain{position:absolute;inset:0;opacity:.09;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+.vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 35%,rgba(0,0,0,0) 40%,rgba(0,0,0,.55) 100%)}
+.glow{position:absolute;left:50%;top:34%;width:130%;aspect-ratio:1;margin:-65% 0 0 -65%;border-radius:50%;animation:breathe 9s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(.94);opacity:.55}50%{transform:scale(1.04);opacity:.95}}
+.ring{position:absolute;left:50%;top:34%;width:64%;aspect-ratio:1;margin:-32% 0 0 -32%;border-radius:50%;border:.5px solid var(--ac);opacity:0;animation:ring 7s cubic-bezier(.2,.6,.3,1) infinite}
+.ring.r2{animation-delay:3.5s}
+@keyframes ring{0%{transform:scale(.7);opacity:0}20%{opacity:.5}100%{transform:scale(2);opacity:0}}
+.sweep{position:absolute;top:-30%;bottom:-30%;width:38%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,240,200,.10),transparent);transform:skewX(-18deg);animation:sweep 8s ease-in-out 1.5s infinite}
+@keyframes sweep{0%{left:-60%}55%,100%{left:130%}}
+.frame{position:absolute;left:12%;right:12%;top:9%;bottom:9%;border:.5px solid rgba(214,178,94,.35);border-radius:14px}
+.big{position:absolute;left:0;right:0;top:15%;text-align:center;font-family:"Didot","Bodoni 72","Noto Serif SC","Songti SC",serif;font-size:calc(var(--bs)*.5);font-weight:300;letter-spacing:.18em;background:linear-gradient(180deg,#fff7d6 0%,var(--ac) 55%,var(--ac2) 100%);-webkit-background-clip:text;color:transparent;animation:rise 2.4s .3s both cubic-bezier(.2,.7,.2,1)}
+.line{position:absolute;left:50%;top:44%;width:44px;height:.5px;margin-left:-22px;background:var(--ac);opacity:.8;animation:rise 2s .8s both}
+.t1{position:absolute;left:0;right:0;top:48%;text-align:center;font-size:12px;letter-spacing:.42em;color:#f7ecc8;animation:rise 2.2s 1s both}
+.t2{position:absolute;left:0;right:0;top:53%;text-align:center;font-size:8.5px;letter-spacing:.28em;color:rgba(234,214,160,.68);animation:rise 2.2s 1.3s both}
+.band{position:absolute;left:20%;right:20%;top:72%;height:30px;border-top:.5px solid rgba(214,178,94,.5);border-bottom:.5px solid rgba(214,178,94,.5);display:grid;place-items:center;font-size:8.5px;letter-spacing:.3em;color:#f1e2b3;animation:rise 2.2s 1.6s both}
+@keyframes rise{from{opacity:0;transform:translateY(8px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+.p{position:absolute;top:-20px;width:var(--ps);height:var(--ps);border-radius:50%;background:radial-gradient(circle,#fff6d2,var(--ac) 60%,transparent 70%);filter:blur(1.2px);opacity:0;animation:fall linear infinite}
+@keyframes fall{0%{opacity:0;transform:translate(0,0)}12%{opacity:.6}50%{transform:translate(10px,330px)}100%{opacity:0;transform:translate(-6px,640px)}}
+.moon{position:absolute;left:50%;top:33%;width:26%;aspect-ratio:1;margin:0 0 0 -13%;border-radius:50%;background:radial-gradient(circle at 42% 36%,#fffbe8,#f3dd98 58%,#c9a24e);box-shadow:0 0 80px 20px rgba(255,236,170,.25);animation:breathe 9s ease-in-out infinite}
+.foot{position:absolute;left:0;right:0;bottom:4.5%;text-align:center;font-size:7.5px;letter-spacing:.5em;color:rgba(234,214,160,.45)}
+.p{z-index:3}.snow{z-index:3;background:radial-gradient(circle,#ffffff,rgba(230,240,255,.9) 55%,transparent 72%);filter:blur(.6px);box-shadow:0 0 6px rgba(220,235,255,.7);animation:snowfall linear infinite}
+@keyframes snowfall{0%{opacity:0;transform:translate(0,0)}8%{opacity:1}50%{transform:translate(calc(var(--sw)*1px),330px)}100%{opacity:0;transform:translate(calc(var(--sw)*-1px),640px)}}
+.frost{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(225,240,255,.16),rgba(0,0,0,0) 55%)}
+.burst{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;border:.6px solid var(--ac);opacity:0;animation:boom 4.2s ease-out infinite}
+.burst::after{content:"";position:absolute;inset:30%;border-radius:50%;background:radial-gradient(circle,#fff6d2,var(--ac) 70%,transparent 72%)}
+@keyframes boom{0%{transform:scale(.1);opacity:0}12%{opacity:.9}70%{opacity:0}100%{transform:scale(2.2);opacity:0}}
+.leaf{position:absolute;top:-24px;width:8px;height:12px;clip-path:polygon(50% 0,100% 100%,0 100%);background:linear-gradient(160deg,#9cc88a,#3e7a4a);box-shadow:inset 0 0 0 .5px rgba(233,200,120,.4);opacity:0;animation:leaffall linear infinite}
+@keyframes leaffall{0%{opacity:0;transform:translate(0,0) rotate(0)}10%{opacity:.75}50%{transform:translate(12px,330px) rotate(160deg)}100%{opacity:0;transform:translate(-8px,640px) rotate(320deg)}}
+.flame{position:absolute;width:8px;height:12px;margin:-12px 0 0 -4px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:radial-gradient(circle at 50% 70%,#fff6d0,#ffb347 55%,rgba(255,120,40,0) 80%);box-shadow:0 0 14px 5px rgba(255,190,90,.45);animation:flick 2.6s ease-in-out infinite}
+@keyframes flick{0%,100%{transform:scale(1) translateY(0);opacity:.9}30%{transform:scale(.92,1.08) translateY(-1px);opacity:1}60%{transform:scale(1.06,.94);opacity:.8}}
+.bowl{position:absolute;width:22px;height:8px;margin:0 0 0 -11px;border-radius:0 0 12px 12px;background:linear-gradient(#8a5a2a,#4a2a12)}
+.lan{position:absolute;width:30px;height:38px;margin:0 0 0 -15px;border-radius:9px;background:radial-gradient(ellipse at 50% 40%,#ffd98a,#e0603a 70%,#8a1d1d);box-shadow:0 0 24px 6px rgba(255,170,80,.4);animation:flick 3.4s ease-in-out infinite}
+.lan::before{content:"";position:absolute;left:50%;top:-16px;width:1px;height:14px;background:rgba(233,200,120,.6)}
+.cres{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#fff7d8,#f0d07a);box-shadow:0 0 30px 8px rgba(240,210,120,.35)}
+.cres::after{content:"";position:absolute;left:14px;top:-6px;width:40px;height:40px;border-radius:50%;background:#0c1030}
+.mf{position:absolute;top:-24px;opacity:0;animation:leaffall linear infinite}
+.mf-raya{width:9px;height:9px;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 92%,50% 70%,21% 92%,32% 57%,2% 35%,39% 35%);background:linear-gradient(#f4dc8a,#a88a2e)}
+.mf-cny{width:5px;height:14px;background:linear-gradient(#e04a3a,#a8201a);box-shadow:inset 0 0 0 .5px rgba(255,220,140,.6)}
+.mf-wesak{width:10px;height:8px;border-radius:0 100% 0 100%;background:linear-gradient(135deg,#ffe9d0,#e89a8a);transform-origin:center}
+.mf-midautumn{width:7px;height:7px;border-radius:50% 0 50% 50%;background:radial-gradient(circle,#fff8d8,#e8cf7a)}
+.mf-deepa{width:4px;height:4px;border-radius:50%;background:radial-gradient(circle,#fff1c0,#ff9a3c 60%,transparent 72%);box-shadow:0 0 6px rgba(255,160,60,.8);animation:emb linear infinite}
+@keyframes emb{0%{opacity:0;transform:translate(0,0)}10%{opacity:.9}50%{transform:translate(-8px,-120px)}100%{opacity:0;transform:translate(6px,-260px)}}
+.mf-dongzhi{width:6px;height:6px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fffafc,#f2d6dc 70%);box-shadow:0 0 6px rgba(255,240,245,.5)}
+.dl{position:absolute;top:-30px;width:12px;height:16px;opacity:0;animation:dlfall linear infinite}
+.dl::before{content:"";position:absolute;left:3px;top:0;width:6px;height:8px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:radial-gradient(circle at 50% 70%,#fff6d0,#ffb347 55%,rgba(255,120,40,0) 80%);box-shadow:0 0 10px 3px rgba(255,190,90,.45);animation:flick 2.4s ease-in-out infinite}
+.dl::after{content:"";position:absolute;left:0;top:9px;width:12px;height:5px;border-radius:0 0 7px 7px;background:linear-gradient(#b8793a,#5a3015)}
+@keyframes dlfall{0%{opacity:0;transform:translate(0,0) rotate(-6deg)}10%{opacity:.95}50%{transform:translate(8px,330px) rotate(6deg)}100%{opacity:0;transform:translate(-6px,640px) rotate(-4deg)}}
+</style></head><body>
+<h1>节日背景（动态样片，全部）</h1><div class="sub">每一张都在动：光晕呼吸、圆环扩散、光点飘下。没有卡通图标。</div>
+<div class="grid" id="g"></div>
+<script>
+const F = {
+ ny:{big:'2027',t1:'新年快乐',t2:'元旦　PK 大赢家',band:'好运连连 · 大奖入怀',bg:'radial-gradient(120% 80% at 50% 22%,#2a3a8f,#151c52 45%,#0a0e2c 80%,#070a1f)',ac:'#e8c46e',ac2:'#b67d1e',gl:'rgba(255,214,120,.42)',ps:'3px',n:26,bs:'104px'},
+ xmas:{big:'2027',t1:'圣诞快乐',t2:'Merry Christmas',band:'雪落平安 · 温暖常伴',bg:'radial-gradient(120% 80% at 50% 22%,#1f4a3a,#0f2a22 50%,#07150f 85%)',ac:'#f1e6c8',ac2:'#a8b8a4',gl:'rgba(241,230,200,.3)',ps:'4px',n:34,bs:'90px'},
+ cny:{big:'2027',t1:'新春快乐',t2:'万事如意　农历新年',band:'红红火火 · 福气满堂',bg:'radial-gradient(120% 80% at 50% 22%,#b3202f,#7a0d1a 50%,#33050b 85%)',ac:'#ffd27a',ac2:'#b5751a',gl:'rgba(255,190,90,.4)',ps:'3px',n:22,bs:'104px'},
+ raya:{big:'2027',t1:'开斋节快乐',t2:'Selamat Hari Raya',band:'Maaf Zahir & Batin',bg:'radial-gradient(120% 80% at 50% 22%,#17825a,#0b4f36 50%,#04261a 85%)',ac:'#f4dc8a',ac2:'#a88a2e',gl:'rgba(244,220,138,.35)',ps:'3px',n:22,bs:'96px'},
+ wesak:{big:'2027',t1:'卫塞节快乐',t2:'平安吉祥',band:'慈悲 · 智慧 · 平安',bg:'radial-gradient(120% 80% at 50% 22%,#c98a1c,#7a4a0c 50%,#2e1a03 85%)',ac:'#fff0c0',ac2:'#c98a1c',gl:'rgba(255,230,160,.35)',ps:'3px',n:18,bs:'96px'},
+ duanwu:{big:'2027',t1:'端午安康',t2:'粽香满屋',band:'龙舟竞渡 · 好运常来',bg:'radial-gradient(120% 80% at 50% 22%,#2f8a4a,#14512a 50%,#062411 85%)',ac:'#f2d37a',ac2:'#a57c24',gl:'rgba(242,211,122,.3)',ps:'3px',n:18,bs:'96px'},
+ deepa:{big:'2027',t1:'屠妖节快乐',t2:'Happy Deepavali',band:'光明 战胜 黑暗',bg:'radial-gradient(120% 80% at 50% 22%,#8f1d70,#4f1048 50%,#1e0520 85%)',ac:'#ffc86b',ac2:'#b5751a',gl:'rgba(255,200,107,.35)',ps:'3px',n:26,bs:'96px'},
+ dongzhi:{big:'2027',t1:'冬至快乐',t2:'吃汤圆咯',band:'团团圆圆 · 岁岁平安',bg:'radial-gradient(120% 80% at 50% 22%,#8a3340,#4d1a26 50%,#1e0a10 85%)',ac:'#f5d7a0',ac2:'#a3735a',gl:'rgba(245,215,160,.3)',ps:'3px',n:18,bs:'96px'},
+ midautumn:{big:'中秋',t1:'中秋快乐',t2:'月圆人团圆',band:'花好月圆 · 阖家平安',bg:'radial-gradient(120% 80% at 50% 22%,#2a2f6a,#141838 50%,#070816 85%)',ac:'#f5e2a0',ac2:'#b89a4a',gl:'rgba(245,226,160,.4)',ps:'3px',n:16,bs:'92px',moon:1}
+};
+const names = {ny:'元旦 / 新年',xmas:'圣诞',cny:'农历新年',raya:'开斋节',wesak:'卫塞节',duanwu:'端午',deepa:'屠妖节',dongzhi:'冬至',midautumn:'中秋（日期待确认）'};
+const g = document.getElementById('g');
+for (const k of Object.keys(F)) {
+  const c = F[k];
+  const wrap = document.createElement('div'); wrap.innerHTML = `<div class="lbl">${names[k]}</div>`;
+  const card = document.createElement('div'); card.className = 'c';
+  card.style.setProperty('--ac', c.ac); card.style.setProperty('--ac2', c.ac2); card.style.setProperty('--bs', c.bs); card.style.setProperty('--ps', c.ps);
+  card.innerHTML = `<div class="bg" style="background:${c.bg}"></div><div class="grain"></div><div class="vig"></div><div class="sweep"></div><div class="frame"></div><div class="glow" style="background:radial-gradient(circle,${c.gl},rgba(0,0,0,0) 65%)"></div><div class="ring"></div><div class="ring r2"></div>${c.moon ? '<div class="moon"></div>' : ''}<div class="big">${c.big}</div><div class="line"></div><div class="t1">${c.t1}</div><div class="t2">${c.t2}</div><div class="band">${c.band}</div><div class="foot">LUXORA</div>`;
+  const snow = k === 'xmas';
+  if (snow) card.insertAdjacentHTML('afterbegin', '<div class="frost"></div>');
+  if (k === 'ny') for (let i = 0; i < 6; i++) { const q = document.createElement('i'); q.className = 'burst'; q.style.left = (12 + Math.random() * 76) + '%'; q.style.top = (14 + Math.random() * 70) + '%'; q.style.animationDelay = (-Math.random() * 4.2) + 's'; q.style.setProperty('--ac', c.ac); card.appendChild(q); }
+  if (k === 'duanwu') for (let i = 0; i < 14; i++) { const q = document.createElement('i'); q.className = 'leaf'; q.style.left = (Math.random() * 100) + '%'; q.style.animationDuration = (14 + Math.random() * 10) + 's'; q.style.animationDelay = (-Math.random() * 20) + 's'; card.appendChild(q); }
+  const at = (cls, x, y, extra = '') => { const q = document.createElement('i'); q.className = cls; q.style.left = x + '%'; q.style.top = y + '%'; if (extra) q.style.cssText += extra; card.appendChild(q); return q; };
+  if (k === 'cny') [[16,8],[84,8]].forEach(([x,y],i) => { const l = at('lan', x, y); l.style.animationDelay = (-i * 1.2) + 's'; });
+  if (k === 'midautumn') [[14,6],[86,6]].forEach(([x,y],i) => { const l = at('lan', x, y); l.style.animationDelay = (-i * 1.5) + 's'; });
+  if (k === 'wesak') [[30,80],[50,84],[70,80]].forEach(([x,y],i) => { const f = at('flame', x, y); f.style.animationDelay = (-i * .6) + 's'; });
+  if (k === 'raya') at('cres', 76, 10);
+  const motif = { raya: 'mf-raya', cny: 'mf-cny', wesak: 'mf-wesak', midautumn: 'mf-midautumn', dongzhi: 'mf-dongzhi' }[k];
+  if (motif) for (let i = 0; i < 12; i++) { const q = document.createElement('i'); q.className = 'mf ' + motif; q.style.left = (Math.random() * 100) + '%'; q.style.animationDuration = (k === 'deepa' ? (6 + Math.random() * 5) : (14 + Math.random() * 10)) + 's'; q.style.animationDelay = (-Math.random() * 20) + 's'; card.appendChild(q); }
+  if (k === 'deepa') for (let i = 0; i < 9; i++) { const q = document.createElement('i'); q.className = 'dl'; q.style.left = (6 + Math.random() * 86) + '%'; q.style.animationDuration = (12 + Math.random() * 8) + 's'; q.style.animationDelay = (-Math.random() * 20) + 's'; card.appendChild(q); }
+  const dust = (k === 'ny' || k === 'duanwu' || motif || k === 'deepa') ? 0 : (snow ? 90 : c.n);
+  for (let i = 0; i < Math.round(dust * .6); i++) { const p = document.createElement('i'); p.className = snow ? 'p snow' : 'p'; p.style.setProperty('--sw', (Math.random() * 40 - 20).toFixed(0)); p.style.left = (Math.random() * 100) + '%'; p.style.setProperty('--ps', (3 + Math.random() * 7).toFixed(1) + 'px'); p.style.animationDuration = (snow ? (14 + Math.random() * 10) : (16 + Math.random() * 10)) + 's'; p.style.animationDelay = (-Math.random() * 20) + 's'; card.appendChild(p); }
+  wrap.appendChild(card); g.appendChild(wrap);
+}
+</script></body></html>
