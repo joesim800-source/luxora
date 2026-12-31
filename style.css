@@ -331,3 +331,8 @@ nav.bar{padding-top:8px}nav.bar button{color:#9a9fa3;font-size:13px;font-weight:
 #room.winfx .stage{animation:pkShake .5s .9s}
 @keyframes pkGlow{to{text-shadow:0 0 22px rgba(255,235,150,1)}}
 @keyframes pkShake{0%,100%{transform:translate(0,0)}20%{transform:translate(-5px,2px)}40%{transform:translate(5px,-2px)}60%{transform:translate(-3px,1px)}80%{transform:translate(2px,0)}}
+
+/* festival: simple and quiet. A thin gold strip with text, and a few soft gold specks; no emoji */
+#fbar:not([hidden]){background:linear-gradient(90deg,rgba(232,196,110,.06),rgba(232,196,110,.2),rgba(232,196,110,.06))!important;border-bottom:1px solid rgba(232,196,110,.35)!important;color:#f5e7b5;letter-spacing:2px;font-size:13px}
+#fbar b{font-weight:600}
+#fall .fdot{display:block;width:4px;height:4px;border-radius:50%;background:#e8c46e;box-shadow:0 0 8px rgba(232,196,110,.8);opacity:.7}
