@@ -89,8 +89,8 @@ function paintFest(test) {
   const f = test || SHOP.fest, key = f ? JSON.stringify(f) : ''; if (key === festOn) return; festOn = key; window.__fest = f ? f.k : '';
   const x = f && FX[f.k], bar = $('fbar'); bar.hidden = !x; $('fall').innerHTML = '';
   if (!x) return;
-  bar.style.background = `linear-gradient(90deg,${x.bg.replace(/ \d+%/g, '')})`; bar.innerHTML = `<i>${x.i[0]}</i><b data-raw>${esc(LANG === 'en' ? f.en : f.zh)}</b><i>${x.i[1]}</i>`;
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('fall').innerHTML = Array.from({ length: 8 }, (_, q) => `<i style="left:${(q * 12.5 + Math.random() * 6).toFixed(1)}%;font-size:${16 + Math.round(Math.random() * 12)}px;animation-duration:${(9 + Math.random() * 8).toFixed(1)}s;animation-delay:-${(Math.random() * 16).toFixed(1)}s">${x.i[q % x.i.length]}</i>`).join('');
+  bar.style.background = `linear-gradient(90deg,${x.bg.replace(/ \d+%/g, '')})`; bar.innerHTML = `<b data-raw>${esc(LANG === 'en' ? f.en : f.zh)}</b>`;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('fall').innerHTML = Array.from({ length: 8 }, (_, q) => `<i style="left:${(q * 12.5 + Math.random() * 6).toFixed(1)}%;font-size:${16 + Math.round(Math.random() * 12)}px;animation-duration:${(9 + Math.random() * 8).toFixed(1)}s;animation-delay:-${(Math.random() * 16).toFixed(1)}s"><b class="fdot"></b></i>`).join('');
 }
 async function openFest() {
   let c; try { c = (await api('fest')).fest; } catch (e) { return fail(e); }
