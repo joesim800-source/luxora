@@ -174,7 +174,7 @@ if (!db.feed) db.feed = db.wins.map(({ who, at, ...x }) => ({ id: crypto.randomB
 const spFeed = () => db.feed.filter(f => f.items.some(x => x.t === 'SP'));
 const feed = (u, src, items) => { if (!u || u.role !== 'user' || !items.some(x => x.t === 'SP')) return; db.feed.unshift({ id: crypto.randomBytes(5).toString('hex'), who: mask(u.name), at: Date.now(), n: src.name || src.n, en: src.en, pk: src.pk, items: (items.length > 10 ? [...items].sort((p, q) => (q.t === 'SP') - (p.t === 'SP') || q.v - p.v).slice(0, 12) : items).map(x => ({ n: x.n, en: x.en, e: x.e, img: x.img, t: x.t, v: x.v })) }); db.feed = db.feed.slice(0, 200); };
 const mask = n => { const c = [...String(n || '')]; return c.length < 2 ? (c[0] || '') + '*' : c.slice(0, Math.min(2, Math.ceil(c.length / 2))).join('') + '**'; };
-const shop = u => ({ pk: pkView(u), fest: festNow(), wins: db.wins.slice(0, 10), last: spFeed().slice(0, 3).map(f => { const x = f.items.filter(x => x.t === 'SP').sort((p, q) => q.v - p.v)[0]; return { e: x.e, img: x.img }; }), boxes: db.boxes.map(b => { const c = poolOf(b.id), o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, lo: undefined, hi: undefined, alo: undefined, ahi: undefined, ...(u && u.role === 'main' ? { lo: b.lo, hi: b.hi, alo: b.alo, ahi: b.ahi } : {}), cool: !!plan(b).pace, coolA: !!plan(b).paceA, st: { sp: c.sp, a: c.a, total: c.total, hs: c.hs || [], ha: c.ha || [] }, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(ev > 1 || isPaced(plan(b), x) ? { av: true } : {}), ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
+const shop = u => ({ pk: pkView(u), fest: festNow(), music: db.music, wins: db.wins.slice(0, 10), last: spFeed().slice(0, 3).map(f => { const x = f.items.filter(x => x.t === 'SP').sort((p, q) => q.v - p.v)[0]; return { e: x.e, img: x.img }; }), boxes: db.boxes.map(b => { const c = poolOf(b.id), o = chances(b), g = t => b.pool.some(x => x.t === t && !counted(x) && x.w > 0); return { ...b, lo: undefined, hi: undefined, alo: undefined, ahi: undefined, ...(u && u.role === 'main' ? { lo: b.lo, hi: b.hi, alo: b.alo, ahi: b.ahi } : {}), cool: !!plan(b).pace, coolA: !!plan(b).paceA, st: { sp: c.sp, a: c.a, total: c.total, hs: c.hs || [], ha: c.ha || [] }, gSp: g('SP'), gA: g('A'), pool: b.pool.map(({ w, per, times, ev, tm, ...x }) => ({ ...x, o: o[x.id], ...(ev > 1 || isPaced(plan(b), x) ? { av: true } : {}), ...(u && u.role === 'main' ? { w, per, times, ev, tm } : {}) })) }; }) });
 // chances of PK prizes in %: as typed; under 100 the rest goes to the biggest, over 100 it is taken from it; nothing typed = all equal
 function spinOdds(l) {
   if (!l.some(x => x.w > 0)) return l.map(() => 100 / l.length);
@@ -308,6 +308,8 @@ const FEST = {
   dongzhi: { d: { 2026: '2026-12-22', 2027: '2027-12-22', 2028: '2028-12-21' }, b: 2, a: 0, zh: '冬至快乐，吃汤圆咯！', en: 'Happy Winter Solstice!' }
 };
 if (!db.fest) db.fest = { mode: 'auto', items: {} };
+const TUNES = ['vegas', 'casino', 'bigband', 'lucky', 'rush', 'disco', 'neon', 'edm', 'house', 'funk', 'hiphop', 'latin', 'samba', 'tango', 'bossa', 'reggae', 'rock', 'agent', 'chip', 'west', 'orient', 'waltz', 'lounge', 'piano']; // the same list as in music.js
+if (!db.music) db.music = { bg: 'vegas', spin: '', fest: true }; // '' as bg = no music, '' as spin = the same as bg
 const festItem = k => { const f = FEST[k], o = db.fest.items[k] || {}; return { on: true, b: f.b, a: f.a, zh: f.zh, en: f.en, ...o, d: { ...f.d, ...o.d } }; };
 const festDay = (k, y) => FEST[k].md ? y + '-' + FEST[k].md : festItem(k).d[y] || '', dayGap = (x, y) => Math.round((Date.parse(x) - Date.parse(y)) / 864e5);
 const festYears = () => { const y = +today().slice(0, 4); return [y - 1, y, y + 1, y + 2]; };
@@ -642,6 +644,7 @@ const API = {
     if (toPick(r)) throw new Bad('赢的人还没转奖品，不能删');
     if (r.st === 'wait') r.in.forEach(p => refund(r, p)); db.rooms = db.rooms.filter(x => x !== r); save(); return roomsFor(w);
   } },
+  saveMusic: { role: ['main'], fn: (w, b) => { const ok = (k, old) => k === '' || TUNES.includes(k) ? k : old; db.music = { bg: ok(b.bg, db.music.bg), spin: ok(b.spin, db.music.spin), fest: !!b.fest }; save(); return { shop: shop(w.u) }; } },
   fest: { role: ['main'], fn: () => ({ fest: festAll() }) },
   saveFest: { role: ['main'], fn: (w, b) => {
     const mode = String(b.mode || ''), items = {};

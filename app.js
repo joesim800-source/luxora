@@ -110,7 +110,7 @@ async function openFest() {
 }
 function apply(j) {
   if ('me' in j) ME = j.me; // first, what is drawn below depends on it
-  if (j.shop) { SHOP = j.shop; paintFest(); renderGrid(); if (!busy) paintBox(); }
+  if (j.shop) { SHOP = j.shop; window.__music = SHOP.music; paintFest(); renderGrid(); if (!busy) paintBox(); }
   if ('me' in j) {
     if (ME) {
       const key = 'luxora-given-' + ME.id; let old = null;
@@ -350,7 +350,7 @@ function playSlot(box, list) {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const cell = x => `<div class="slC">${x.img ? `<img src="/img/${esc(x.img)}" alt="">` : esc(x.e || '🎁')}</div>`;
     const old = $('slot'); if (old) old.remove();
-    __snd.start();
+    __snd.start(calm ? 0 : many ? 1300 + (list.length - 1) * 380 : 2800);
     const ov = document.createElement('div'); ov.id = 'slot'; ov.style.setProperty('--h', H + 'px');
     ov.innerHTML = `<div class="slM"><div class="slU"></div><div class="slT"><b>LUXORA</b><span><em>♥</em> ♠ 幸运转轮 ♣ <em>♦</em></span></div><div class="slG" style="grid-template-columns:repeat(${many ? Math.min(5, list.length) : 1},1fr)"></div><div class="slN">转动中…</div></div>
       <div class="slB"><button class="btn alt" id="slSkip">跳过</button><button class="btn alt" id="slMute">${__snd.muted() ? '开声音' : '关声音'}</button><button class="btn" data-auto="${list.length}"></button></div>`;
@@ -873,11 +873,25 @@ function openPanel() {
   const card = (id, t, d) => `<button class="btn alt pn" id="${id}">${t}<span>${d}</span></button>`;
   show(`<h2>后台 · Main</h2><div class="d">你是最高级，全部都可以控制。</div>
     ${ME.noVolume ? '<div class="warn">还没有加 Volume：每次更新，户口、积分和设置都会清空。请在 Railway 给 luxora 加 Volume，路径填 /data。</div>' : ''}
-    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnZ', '安全', '谁登录了 Main、谁试错密码')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnF', '节日气氛', '圣诞、新年、开斋节、屠妖节等，自动换装饰')}${card('pnQ', '红包', '创建红包：几点开、多少积分、几个人')}${card('pnD', '每日盲盒', '添加奖品、图片、机率')}${card('pnW', '社群', 'WhatsApp 和 Telegram 群组链接')}${card('pnA', '头像图片', '放图片给玩家选来做头像')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
+    ${card('pnR', '数据报表', '每天几个人玩、登录、玩几次、输赢多少分')}${card('pnU', '用户户口', '开户口、放积分、扣积分、停用')}${card('pnZ', '安全', '谁登录了 Main、谁试错密码')}${card('pnB', '盲盒和机率', '奖品、机率、保底、价钱、图片（只有 Main）')}${card('pnF', '节日气氛', '圣诞、新年、开斋节、屠妖节等，自动换装饰')}${card('pnT', '音乐', '试听 24 首，选平时放哪首、转的时候放哪首')}${card('pnQ', '红包', '创建红包：几点开、多少积分、几个人')}${card('pnD', '每日盲盒', '添加奖品、图片、机率')}${card('pnW', '社群', 'WhatsApp 和 Telegram 群组链接')}${card('pnA', '头像图片', '放图片给玩家选来做头像')}${card('pnG', 'PK 房间', '选 2 到 4 个玩家一起玩')}${card('pnP', 'PK 设置', '积分、机率、图片（只有 Main）')}${card('pnM', 'Master', '开 Master 户口，他可以帮你开用户')}
     <div class="row"><button class="btn alt" id="pnS">给自己加 100 积分</button><button class="btn alt" id="pnX">关闭</button></div>`);
-  $('pnZ').onclick = openSec; $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnF').onclick = openFest; $('pnQ').onclick = openRainAdmin; $('pnD').onclick = openDayAdmin; $('pnW').onclick = openGroupAdmin; $('pnA').onclick = openAvAdmin; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = () => openPkAdmin(); $('pnX').onclick = hide;
+  $('pnZ').onclick = openSec; $('pnR').onclick = () => openReport(); $('pnU').onclick = () => openUsers('user'); $('pnM').onclick = () => openUsers('master'); $('pnB').onclick = openBoxes; $('pnF').onclick = openFest; $('pnT').onclick = openMusic; $('pnQ').onclick = openRainAdmin; $('pnD').onclick = openDayAdmin; $('pnW').onclick = openGroupAdmin; $('pnA').onclick = openAvAdmin; $('pnG').onclick = openRoomAdmin; $('pnP').onclick = () => openPkAdmin(); $('pnX').onclick = hide;
   $('pnS').onclick = async () => { try { await api('points', { id: 'main', n: 100 }); apply(await api('me')); } catch (e) { fail(e); } };
 }
+const TUNES = { vegas: ['热闹赌场', '快，有喇叭'], casino: ['轻松爵士', '像酒店里的赌场'], bigband: ['大乐队', '很快，喇叭多'], lucky: ['开心叮当', '铃铛声，像老虎机'], rush: ['大奖倒数', '最快，很紧张，适合转的时候'], disco: ['迪斯科', '复古舞厅'], neon: ['霓虹城市', '八十年代电子'], edm: ['电子舞曲', '像夜店'], house: ['深夜舞池', '钢琴加舞曲'], funk: ['放克节奏', '很有型'], hiphop: ['街头嘻哈', '慢，鼓很重'], latin: ['拉丁热情', '手鼓和喇叭'], samba: ['嘉年华', '拉丁，很热闹'], tango: ['探戈', '有味道，很贵气'], bossa: ['沙滩酒吧', '轻松，笛子'], reggae: ['海岛慢摇', '慢，度假感觉'], rock: ['摇滚之夜', '吉他'], agent: ['神秘特工', '有点神秘'], chip: ['怀旧电玩', '以前的游戏机'], west: ['西部牛仔', '轻快好玩'], orient: ['东方好运', '中国风'], waltz: ['华丽圆舞', '像皇宫'], lounge: ['高级酒廊', '很慢，很放松'], piano: ['深夜钢琴', '最安静'] };
+function openMusic() {
+  editing = true; const C = () => SHOP.music, pick = (k, t, d) => `<div class="muR" data-mu="${k}"><button class="muP" data-try="${k}" aria-label="试听"></button><div><b>${t}</b><small>${d}</small></div><button class="muB" data-bg="${k}">平时</button><button class="muB" data-sp="${k}">转</button></div>`;
+  show(`<h2>音乐</h2><div class="d">按 ▶ 试听。按「平时」就是平时放这首，按「转」就是转的时候放这首。一按就保存，全部玩家都会换。</div><div class="muT"><label><input type="checkbox" id="muF"> 节日的时候也放音乐</label></div>
+    <div class="muR" data-mu=""><div><b>不放音乐 / 跟平时一样</b><small>「平时」= 平时没有音乐；「转」= 跟平时同一首</small></div><button class="muB" data-bg="">平时</button><button class="muB" data-sp="">转</button></div>
+    ${__mus.list.map(k => pick(k, ...TUNES[k])).join('')}<div class="row pdR"><button class="btn alt" id="muX">返回</button></div>`, true);
+  const box = $('modal'), draw = () => { const c = C(); $('muF').checked = c.fest; box.querySelectorAll('.muB').forEach(b => { const n = 'bg' in b.dataset ? b.dataset.bg === c.bg : b.dataset.sp === c.spin; b.classList.toggle('on', n); b.setAttribute('aria-pressed', n); }); box.querySelectorAll('.muP').forEach(b => { const n = b.dataset.try === __mus.trying(); b.textContent = n ? '■' : '▶'; b.classList.toggle('on', n); }); };
+  const keep = async x => { try { const y = box.scrollTop; apply(await api('saveMusic', { ...C(), ...x })); draw(); box.scrollTop = y; } catch (e) { fail(e); draw(); } };
+  box.querySelectorAll('.muP').forEach(b => b.onclick = () => { __mus.test(b.dataset.try === __mus.trying() ? '' : b.dataset.try); draw(); });
+  box.querySelectorAll('.muB').forEach(b => b.onclick = () => keep('bg' in b.dataset ? { bg: b.dataset.bg } : { spin: b.dataset.sp }));
+  $('muF').onchange = () => keep({ fest: $('muF').checked }); $('muX').onclick = openPanel; draw();
+}
+// the trial tune ends when the music page is left, however that happens
+new MutationObserver(() => { if (window.__mus && __mus.trying() && !($('muF') && $('ov').classList.contains('show'))) __mus.test(''); }).observe($('ov'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 async function openSec() {
   let j; try { j = await api('sec'); } catch (e) { return fail(e); } editing = false; const others = j.on.filter(x => !x.me).length;
   show(`<h2>安全</h2>${j.weak ? '<div class="warn">Main 的密码太短，容易被猜到。请到 Railway 的 Variables 改长一点，最少 12 个字。</div>' : ''}
@@ -1126,7 +1140,7 @@ setInterval(refresh, 30000); document.addEventListener('visibilitychange', refre
 
 // ---------- sound and big-win effects
 (function(){
-  let ac = null, out = null, loop = null, beat = 0, next = 0, lastDing = 0, off = false;
+  let ac = null, out = null, loop = null, beat = 0, next = 0, slow = 0, lastDing = 0, off = false;
   try{ off = localStorage.getItem('luxora-mute') === '1'; }catch(e){}
   function init(){
     try{
@@ -1144,35 +1158,31 @@ setInterval(refresh, 30000); document.addEventListener('visibilitychange', refre
   function note(m, t, len, vol, type, to){
     const o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'triangle';
     o.frequency.setValueAtTime(hz(m), t); if(to) o.frequency.exponentialRampToValueAtTime(hz(to), t + len);
-    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(.01, len / 4)); g.gain.exponentialRampToValueAtTime(.0001, t + len);
     o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .02);
   }
-  function noise(t, len, vol, freq){
+  function noise(t, len, vol, freq, q){
     const b = ac.createBuffer(1, Math.ceil(ac.sampleRate * len), ac.sampleRate), d = b.getChannelData(0);
     for(let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
     const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-    s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; g.gain.value = vol; s.connect(f); f.connect(g); g.connect(out); s.start(t);
+    s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q || 1; g.gain.value = vol; s.connect(f); f.connect(g); g.connect(out); s.start(t);
   }
-  const ROOT = [60, 57, 65, 67], ARP = [0, 7, 12, 16, 19, 16, 12, 7];
+  // the machine itself: the handle, the reels clicking past, a reel stopping
+  const tick = (t, i) => { noise(t, .022, 1.1, i % 4 ? 2600 : 3300, 3); note(i % 4 ? 79 : 84, t, .028, .1, 'square'); note(50, t, .03, .16, 'sine'); };
+  const pull = t => { noise(t, .07, 1.4, 500); note(45, t, .12, .5, 'sine', 33); for(let i = 0; i < 6; i++) noise(t + .08 + i * .035, .02, .8, 1800 + i * 200, 3); noise(t + .32, .09, 1.5, 420); note(43, t + .32, .16, .6, 'sine', 30); };
   function sched(){
     if(!ac) return;
     if(next < ac.currentTime) next = ac.currentTime + .03;
-    while(next < ac.currentTime + .25){
-      const r = ROOT[Math.floor(beat / 8) % 4], k = beat % 8;
-      note(r + ARP[k] + (r === 57 && ARP[k] === 16 ? -1 : 0), next, .2, .16, 'triangle');
-      if(k % 4 === 0) note(r - 24, next, .26, .32, 'sine');
-      if(k % 2 === 1) noise(next, .04, .12, 7000);
-      beat++; next += .125;
-    }
+    while(next < ac.currentTime + .25){ tick(next, beat++); const left = slow - next; next += slow && left < .7 ? .06 + Math.min(.7, .7 - left) * .16 : .06; } // slows down before the last reel stops
   }
   const S = window.__snd = {
-    start(){ S.stop(); if(!ac) return; beat = 0; next = 0; sched(); loop = setInterval(sched, 90); },
+    start(ms){ S.stop(); if(!ac) return; beat = 0; pull(ac.currentTime); next = ac.currentTime + .42; slow = ms ? ac.currentTime + ms / 1000 : 0; sched(); loop = setInterval(sched, 90); },
     stop(){ if(loop){ clearInterval(loop); loop = null; } },
     ding(sp, i){
       if(navigator.vibrate) try{ navigator.vibrate(sp ? 80 : 15); }catch(e){}
       if(!ac || performance.now() - lastDing < 60) return; lastDing = performance.now();
       const t = ac.currentTime, m = 84 + [0, 2, 4, 7, 9][i % 5];
-      note(m, t, .5, .4, 'sine'); note(m + 12, t, .3, .14, 'sine');
+      noise(t, .06, 1.5, 700); note(48, t, .13, .6, 'sine', 34); note(m, t, .5, .34, 'sine'); note(m + 12, t, .3, .12, 'sine');
       if(sp) [0, 4, 7, 12].forEach((x, k) => note(84 + x, t + .08 * k, .5, .3, 'triangle'));
     },
     end(){ S.stop(); if(ac) [72, 76, 79].forEach((m, k) => note(m, ac.currentTime + .06 * k, .5, .25)); },
